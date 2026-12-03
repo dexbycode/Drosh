@@ -127,9 +127,12 @@ jobs:
           unzip -l "$APK" | grep -q "assets/libchrootng.so"
           echo "$APK contains libchrootng.so"
 
+      # The checksum asset is named after the asset it hashes (`app-<abi>-release.apk.sha256`),
+      # which is how the in-app updater finds it beside the APK. A different
+      # name is a digest the app never reads, and an update it never offers.
       - name: Generate release SHA-256
-        working-directory: android
-        run: sha256sum app/build/outputs/apk/release/app-arm64-v8a-release.apk > app/build/outputs/apk/release/drosh-release-arm64-v8a-release.apk.sha256
+        working-directory: android/app/build/outputs/apk/release
+        run: sha256sum app-arm64-v8a-release.apk > app-arm64-v8a-release.apk.sha256
 
       - name: Upload release APK + SHA-256
         uses: actions/upload-artifact@v4
@@ -137,7 +140,7 @@ jobs:
           name: drosh-release-arm64-v8a-apk
           path: |
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
-            android/app/build/outputs/apk/release/drosh-release-arm64-v8a-release.apk.sha256
+            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk.sha256
           if-no-files-found: warn
           retention-days: 1
 
@@ -162,7 +165,11 @@ jobs:
         with:
           files: |
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
-            android/app/build/outputs/apk/release/drosh-release-arm64-v8a-release.apk.sha256
+            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk.sha256
           body_path: release-notes.md
+          # A hyphen in the tag (`v0.1.0-alpha1`) means a preview. The app's
+          # stable channel reads this flag and skips it, so the marking has to
+          # be explicit rather than left to the action's own guess.
+          prerelease: ${{ contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

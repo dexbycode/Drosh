@@ -72,9 +72,12 @@ jobs:
           set -euo pipefail
           ./gradlew clean assembleRelease --no-daemon --stacktrace --parallel --max-workers=4
 
+      # Same name the stable release uses, because the updater looks for the
+      # checksum beside the APK (`app-<abi>-release.apk.sha256`), not for a
+      # per-channel name.
       - name: Generate nightly SHA-256
-        working-directory: android
-        run: sha256sum app/build/outputs/apk/release/app-arm64-v8a-release.apk > app/build/outputs/apk/release/drosh-nightly-arm64-v8a-release.apk.sha256
+        working-directory: android/app/build/outputs/apk/release
+        run: sha256sum app-arm64-v8a-release.apk > app-arm64-v8a-release.apk.sha256
 
       - name: Publish nightly release
         env:
@@ -83,11 +86,11 @@ jobs:
           set -euo pipefail
           TAG="nightly-$(date -u +%Y%m%d)"
           APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
-          SUM="android/app/build/outputs/apk/release/drosh-nightly-arm64-v8a-release.apk.sha256"
+          SUM="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk.sha256"
           test -f "$APK"
-          if gh release view "$TAG" --repo mmuhofy/Drosh >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" "$SUM" --repo mmuhofy/Drosh --clobber
+          if gh release view "$TAG" --repo dexbycode/Drosh >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$SUM" --repo dexbycode/Drosh --clobber
           else
             gh release create "$TAG" "$APK" "$SUM" \
-              --repo mmuhofy/Drosh --title "$TAG" --notes "Nightly build of $(git rev-parse HEAD)"
+              --repo dexbycode/Drosh --title "$TAG" --notes "Nightly build of $(git rev-parse HEAD)"
           fi
