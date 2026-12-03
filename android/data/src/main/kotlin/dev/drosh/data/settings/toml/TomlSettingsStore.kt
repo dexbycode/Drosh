@@ -23,12 +23,15 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -53,6 +56,13 @@ import javax.inject.Singleton
  * The app's own writes fire the same event; [reload] compares before
  * emitting, so they settle instead of looping.
  *
+ * **Writing.** One writer, and it waits for the changes to stop: a slider
+ * emits a value per frame, and a drag used to render and replace both files
+ * on every one of them. The state the UI reads is still updated at once; the
+ * file catches up with the value the user settled on ([WRITE_COALESCE_MS]).
+ * [update] and [reload] serialise on one mutex, so two changes can neither
+ * interleave their renders nor lose one another.
+ *
  * **Migration.** With neither file present — a fresh install, or the first
  * launch after this system replaced DataStore — the legacy DataStore values
  * are read once and written out as the TOML file, then never read again.
@@ -70,6 +80,15 @@ class TomlSettingsStore @Inject constructor(
     override val settings: StateFlow<DroshSettings> = _settings.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Serialises the transform-and-emit pair with the disk writes. */
+    private val writeMutex = Mutex()
+
+    /** The newest snapshot the writer has not put on disk yet. */
+    private var pendingWrite: DroshSettings? = null
+
+    /** Whether the writer coroutine is already waiting to pick the above up. */
+    private var writerScheduled = false
 
     /** When this process last wrote the file - see [reload]. */
     private var lastWriteElapsed = 0L
@@ -111,14 +130,12 @@ class TomlSettingsStore @Inject constructor(
     }
 
     override suspend fun update(transform: (DroshSettings) -> DroshSettings) {
-        val next = transform(_settings.value)
-        _settings.value = next
-        val written = withContext(Dispatchers.IO) { write(next) }
-        if (!written) {
-            // The value stands: a toggle that snapped back because the disk
-            // said no is worse than one that has not been saved yet. The next
-            // successful write carries it.
-            Timber.w("settings: could not persist the file; the value is held in memory")
+        writeMutex.withLock {
+            val next = transform(_settings.value)
+            // The value stands even if the disk later says no: a toggle that
+            // snapped back is worse than one that has not been saved yet.
+            _settings.value = next
+            requestWrite(next)
         }
     }
 
@@ -127,22 +144,38 @@ class TomlSettingsStore @Inject constructor(
         // appeared since startup - the resume path runs this on every
         // onStart.
         watch()
-        // Two guards against reading our own write as an external edit. The
-        // observer watches the directory this class writes into, so a write
-        // from the app arrives here too, and a reload that races it reads the
-        // previous contents and calls the difference somebody else's:
-        //
-        //  - a quiet window after each write, which covers the rename's
-        //    two-step (write the sibling, rename over the target);
-        //  - the file's own modification time against the moment of our last
-        //    write, which covers everything the window does not — an edit
-        //    made a minute later still compares the way it should.
+        withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                // A change still inside its quiet period is newer than the
+                // file. Land it first, or this reload reads the previous value
+                // back in and reports it as somebody else's edit.
+                flushPendingWrite()
+                reloadFromDisk()
+            }
+        }
+    }
+
+    /**
+     * Two guards against reading our own write as an external edit. The
+     * observer watches the directory this class writes into, so a write from
+     * the app arrives here too, and a reload that races it reads the previous
+     * contents and calls the difference somebody else's:
+     *
+     *  - a quiet window after each write, which covers the rename's two-step
+     *    (write the sibling, rename over the target);
+     *  - the file's own modification time against the moment of our last
+     *    write, which covers everything the window does not — an edit made a
+     *    minute later still compares the way it should.
+     *
+     * Called with [writeMutex] held, on the IO dispatcher.
+     */
+    private fun reloadFromDisk() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (lastWriteElapsed != 0L && now - lastWriteElapsed < WRITE_QUIET_WINDOW_MS) return
-        val mtime = withContext(Dispatchers.IO) { readFileModified() }
+        val mtime = readFileModified()
         if (mtime in 1 until lastWriteAtWallClock) return
 
-        val read = withContext(Dispatchers.IO) { readFile() }
+        val read = readFile()
         val parsed = read?.let { runCatching { TomlDocument.parse(it) }.getOrNull() }
             ?: return
         val next = DroshSettingsToml.fromDocument(parsed)
@@ -188,17 +221,17 @@ class TomlSettingsStore @Inject constructor(
             // The rootfs copy is the one that should exist; restoring it here
             // is what makes the next external edit land in the right place.
             if (paths.primaryFile.parentFile?.exists() == true) {
-                write(loaded)
+                persist(loaded)
             }
             return LoadResult(loaded, recoveredFromBackup = true)
         }
 
         val migrated = migrateFromLegacyDataStore()
         if (migrated != null) {
-            write(migrated)
+            persist(migrated)
             return LoadResult(migrated, migrated = true)
         }
-        write(DroshSettings.DEFAULT)
+        persist(DroshSettings.DEFAULT)
         return LoadResult(DroshSettings.DEFAULT)
     }
 
@@ -263,8 +296,51 @@ class TomlSettingsStore @Inject constructor(
 
     // ── writing ───────────────────────────────────────────────────────────────
 
-    /** Atomic: write a sibling temp file, then rename over the target. */
-    private fun write(settings: DroshSettings): Boolean {
+    /**
+     * Schedules the file for [snapshot], coalescing a burst.
+     *
+     * Called with [writeMutex] held. If the writer is already waiting it will
+     * pick the newer snapshot up before it releases the lock, so a drag writes
+     * once instead of once per frame; if it is not, this schedules it.
+     */
+    private fun requestWrite(snapshot: DroshSettings) {
+        pendingWrite = snapshot
+        if (writerScheduled) return
+        writerScheduled = true
+        scope.launch {
+            delay(WRITE_COALESCE_MS)
+            writeMutex.withLock {
+                val next = pendingWrite
+                pendingWrite = null
+                writerScheduled = false
+                if (next != null) {
+                    try {
+                        persist(next)
+                    } catch (e: RuntimeException) {
+                        // A background writer that dies takes every later save
+                        // with it, and nothing on screen would say why.
+                        Timber.w(e, "settings: the write failed unexpectedly")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Writes the pending snapshot now; no-op when there is none. */
+    private fun flushPendingWrite() {
+        val snapshot = pendingWrite ?: return
+        pendingWrite = null
+        persist(snapshot)
+    }
+
+    /**
+     * Renders the whole file to both copies.
+     *
+     * The backup is the fallback, not a second requirement: before the rootfs
+     * exists the primary cannot be written at all, and the settings are still
+     * saved. Only losing both is a failure worth saying out loud.
+     */
+    private fun persist(settings: DroshSettings) {
         val text = SETTINGS_FILE_HEADER + "\n\n" + DroshSettingsToml.toDocument(settings).render()
         val primaryOk = writeAtomically(paths.primaryFile, text)
         val backupOk = writeAtomically(paths.backupFile, text)
@@ -276,8 +352,9 @@ class TomlSettingsStore @Inject constructor(
             // reload makes.
             lastWriteAtWallClock = System.currentTimeMillis()
             lastWriteElapsed = android.os.SystemClock.elapsedRealtime()
+        } else {
+            Timber.w("settings: neither copy could be written; the value is held in memory")
         }
-        return primaryOk && backupOk
     }
 
     /** The primary file's modification time, or 0 when there is none. */
@@ -285,20 +362,29 @@ class TomlSettingsStore @Inject constructor(
         paths.primaryFile.lastModified().takeIf { it > 0 }
             ?: paths.backupFile.lastModified()
 
-    private fun writeAtomically(target: File, text: String): Boolean = try {
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(target)) {
-            // renameTo fails when the target exists on some filesystems; the
-            // delete-then-rename pair is the documented dance for that.
-            target.delete()
-            tmp.renameTo(target)
+    private fun writeAtomically(target: File, text: String): Boolean {
+        val dir = target.parentFile ?: return false
+        return try {
+            dir.mkdirs()
+            // A temp file of this write's own. A fixed `settings.toml.tmp` is
+            // one file two writers can share: the second truncates the text
+            // the first is still writing, and the rename publishes half of it.
+            val tmp = File.createTempFile("${target.name}.", ".tmp", dir)
+            try {
+                tmp.writeText(text)
+                // renameTo fails when the target exists on some filesystems;
+                // the delete-then-rename pair is the documented dance for
+                // that. The second rename is the one that decides the answer:
+                // saying `true` after a failed rename is a save the user is
+                // told about and does not have.
+                tmp.renameTo(target) || (target.delete() && tmp.renameTo(target))
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
+        } catch (e: IOException) {
+            Timber.w(e, "settings: could not write ${target.path}")
+            false
         }
-        true
-    } catch (e: IOException) {
-        Timber.w(e, "settings: could not write ${target.path}")
-        false
     }
 
     private fun File.readTextOrNull(): String? = try {
@@ -346,6 +432,13 @@ class TomlSettingsStore @Inject constructor(
     private companion object {
         /** How long after our own write a reload stays quiet. */
         const val WRITE_QUIET_WINDOW_MS = 2_000L
+
+        /**
+         * How long a change waits for the next one before the file is
+         * rendered. Long enough to collapse a drag or a typed word, short
+         * enough that leaving the screen does not lose the value.
+         */
+        const val WRITE_COALESCE_MS = 200L
 
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_FONT_PACK = stringPreferencesKey("font_pack")
