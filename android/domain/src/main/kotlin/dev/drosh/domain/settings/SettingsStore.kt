@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.StateFlow
  * Writes are whole-snapshot: [update] transforms the value and the whole file
  * is re-rendered and replaced atomically. There is no per-key write to get
  * half-applied, and a reader — in-app or from the shell — never sees a
- * half-written file.
+ * half-written file. A burst of changes (a slider dragged, a field typed
+ * into) is coalesced into one render of the value the user settled on, so the
+ * flow emits at once and the file catches up a moment later.
  */
 interface SettingsStore {
 
@@ -28,7 +30,9 @@ interface SettingsStore {
      *
      * The flow emits the new value even if the write fails — a setting the
      * user just toggled should not snap back because the disk is full — and
-     * the failure is logged, not thrown.
+     * the failure is logged, not thrown. The write itself is coalesced, so a
+     * caller cannot assume the file is already on disk when this returns;
+     * [reload] flushes a pending write before it reads.
      */
     suspend fun update(transform: (DroshSettings) -> DroshSettings)
 
