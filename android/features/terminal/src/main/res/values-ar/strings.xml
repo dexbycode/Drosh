@@ -13,5 +13,4 @@
     <string name="terminal_setting_up">جارٍ إعداد الطرفية</string>
     <string name="terminal_setup_failed">فشل إعداد الطرفية</string>
     <string name="motd_dismiss">إخفاء MOTD</string>
-    <string name="topbar_open_sessions">فتح الـ session</string>
 </resources>

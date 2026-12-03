@@ -242,20 +242,24 @@ fun TerminalTopBar(
     /** Where the terminal sits in root space, so a pill can find its slice. */
     terminalBounds: Rect?,
     viewModel: SessionSwitcherViewModel,
-    onOpenSidebar: () -> Unit,
+    /**
+     * The terminal's own tools. They used to be a drawer's four tiles; a
+     * session grid is the navigation now, so they live on the menu that
+     * already floats over the output instead of behind a hamburger.
+     */
+    onOpenTools: (TerminalTool) -> Unit,
     onFindInOutput: () -> Unit,
     /** Scroll to the shell's previous prompt. */
     onPreviousPrompt: () -> Unit = {},
     /** Scroll to the shell's next prompt. */
     onNextPrompt: () -> Unit = {},
     onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit,
     /**
      * Opens the session grid.
      *
-     * This slot used to open the agent screen. The agent is reachable from the
-     * drawer's navigation instead, and the grid is the control the row is
-     * missing: switching sessions is what the top of a terminal is for.
+     * This slot used to open the agent screen. The grid is the control the
+     * row was missing: switching sessions is what the top of a terminal is
+     * for, and the name beside it opens the same grid by its recents.
      */
     onOpenSessions: () -> Unit,
     /** True while a second pane is open. */
@@ -378,38 +382,22 @@ fun TerminalTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Start,
         ) {
-            // ── Left: sessions button ──────────────────────────────────────
+            // ── Left: the session switcher ─────────────────────────────────
             // Pinned to [rowHeight] so it cannot settle a different height from
             // the pair on the other side. Two clusters in one Row share a centre
             // only for as long as they are the same height; this makes it true by
             // construction rather than by what happens to be inside them.
             //
-            // The name is gone from the row. It was a second switcher beside a
-            // button that already opens the grid, and two doors to the same
-            // list made the row read as three controls where two are enough.
-            // The name still titles the overflow menu, so the row does say
-            // which terminal is on screen.
-            // ── Left: the drawer, then the session switcher ────────────────
-            //
-            // The switcher is the active session's name with a chevron, not a
-            // count in a square: the row should say *which* terminal is on
-            // screen, and the list behind the name is the same list the square
-            // opened. A count that has to be decoded is not a name.
+            // No drawer button beside it: the grid is the app's navigation, and
+            // the name already opens it. The name is the active session with a
+            // chevron, not a count in a square — the row should say *which*
+            // terminal is on screen, and a count that has to be decoded is not
+            // a name.
             Row(
                 modifier = Modifier.height(rowHeight),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                GlassPillButton(
-                    backdrop = backdrop,
-                    terminalBounds = terminalBounds,
-                    icon = DroshIcons.PanelLeft,
-                    contentDescription = stringResource(R.string.topbar_open_sessions),
-                    height = rowHeight,
-                    iconSize = pillIconSize,
-                    onClick = onOpenSidebar,
-                )
-
                 Box {
                     GlassSurface(
                         backdrop = backdrop,
@@ -540,6 +528,7 @@ fun TerminalTopBar(
                 onNextPrompt = onNextPrompt,
                 onRefresh = onRefresh,
                 onToggleButtons = { buttonsHidden = !buttonsHidden },
+                onOpenTools = onOpenTools,
             )
         }
     }
@@ -548,9 +537,10 @@ fun TerminalTopBar(
 /**
  * The overflow menu.
  *
- * Two entries, and both are about the output rather than about the app's
- * arrangement: refresh it, or find in it. Everything that acts on a second
- * pane moved to the drawer, where the pane it acts on is on screen.
+ * Entries about the output and about the terminal itself: refresh it, find
+ * in it, jump through its history, hide its row — and the four tools that act
+ * on the screen in front of you. Nothing here chooses a session; the grid
+ * does that.
  *
  * The session's name is the menu's title: these actions act on that terminal, and
  * a menu that does not say which one is a menu the user has to remember the
@@ -569,6 +559,7 @@ private fun MoreActionsDropdown(
     onToggleButtons: () -> Unit,
     onPreviousPrompt: () -> Unit,
     onNextPrompt: () -> Unit,
+    onOpenTools: (TerminalTool) -> Unit,
 ) {
     DroshDropdownMenu(
         expanded = expanded,
@@ -589,11 +580,9 @@ private fun MoreActionsDropdown(
             // Three sections, in the order the actions are reached for.
             //
             // ── Finding what is on screen ─────────────────────────────────
-            // The split actions are gone from here. They live in the drawer,
-            // beside the pair they act on — a control for a second pane that
-            // sits in a menu for the first one is a control the user has to
-            // reason their way to, and it was two screens' worth of entries
-            // in one four-item list.
+            // The split actions are not here. A control for a second pane
+            // that sits in a menu for the first one is a control the user has
+            // to reason their way to; the panes' own controls sit with them.
             add(DroshMenuItem(label = stringResource(R.string.topbar_find), icon = DroshIcons.Search, id = MENU_FIND))
             add(DroshMenuItem(label = stringResource(R.string.topbar_refresh), icon = DroshIcons.RotateCw, id = MENU_REFRESH))
             // ── Moving through the history ────────────────────────────────
@@ -609,9 +598,15 @@ private fun MoreActionsDropdown(
             // it separates the one control that acts on the chrome from the
             // ones that act on the output.
             add(DroshMenuItem(label = stringResource(R.string.topbar_shrink_buttons), icon = DroshIcons.EyeOff, id = MENU_SHRINK, dividerBefore = true))
-            // Settings is gone from here. It is reachable from the drawer, and
-            // an overflow entry that duplicates a drawer item gives two ways to
-            // open the same screen.
+            // ── The terminal's tools ─────────────────────────────────────
+            // The four things the drawer used to hide. None of them is about
+            // choosing a terminal, which is why none of them is in the grid;
+            // they are about the screen in front of you, which is what this
+            // menu is for.
+            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_processes), icon = DroshIcons.Terminal, id = MENU_PROCESSES, dividerBefore = true))
+            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_resources), icon = DroshIcons.Gauge, id = MENU_RESOURCES))
+            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_keyboard), icon = DroshIcons.Keyboard, id = MENU_KEYBOARD))
+            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_settings), icon = DroshIcons.Settings, id = MENU_SETTINGS))
         },
         onItemClick = { item ->
             onDismiss()
@@ -621,6 +616,10 @@ private fun MoreActionsDropdown(
                 MENU_PREVIOUS_PROMPT -> onPreviousPrompt()
                 MENU_NEXT_PROMPT -> onNextPrompt()
                 MENU_SHRINK -> onToggleButtons()
+                MENU_PROCESSES -> onOpenTools(TerminalTool.Processes)
+                MENU_RESOURCES -> onOpenTools(TerminalTool.Resources)
+                MENU_KEYBOARD -> onOpenTools(TerminalTool.Keyboard)
+                MENU_SETTINGS -> onOpenTools(TerminalTool.Settings)
             }
         },
     )
@@ -632,4 +631,17 @@ private const val MENU_FIND = "find"
 private const val MENU_PREVIOUS_PROMPT = "prev_prompt"
 private const val MENU_NEXT_PROMPT = "next_prompt"
 private const val MENU_SHRINK = "shrink"
+private const val MENU_PROCESSES = "processes"
+private const val MENU_RESOURCES = "resources"
+private const val MENU_KEYBOARD = "keyboard"
+private const val MENU_SETTINGS = "settings"
 private const val MENU_ALL_SESSIONS = "all_sessions"
+
+/**
+ * The terminal's own tools, reached from the overflow menu.
+ *
+ * These are the four entries the dashboard drawer carried. They are not about
+ * which session is on screen — the grid owns that — so they belong to the
+ * terminal's own menu, where they act on the terminal the menu titles.
+ */
+enum class TerminalTool { Processes, Resources, Keyboard, Settings }

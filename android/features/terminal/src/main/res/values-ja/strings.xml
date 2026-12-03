@@ -13,5 +13,4 @@
     <string name="terminal_setting_up">ターミナルをセットアップ中</string>
     <string name="terminal_setup_failed">ターミナルのセットアップに失敗しました</string>
     <string name="motd_dismiss">MOTD を閉じる</string>
-    <string name="topbar_open_sessions">session を開く</string>
 </resources>

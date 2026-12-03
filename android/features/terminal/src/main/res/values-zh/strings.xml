@@ -13,5 +13,4 @@
     <string name="terminal_setting_up">正在设置终端</string>
     <string name="terminal_setup_failed">终端设置失败</string>
     <string name="motd_dismiss">关闭 MOTD</string>
-    <string name="topbar_open_sessions">打开 session</string>
 </resources>

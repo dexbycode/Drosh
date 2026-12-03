@@ -13,5 +13,4 @@
     <string name="terminal_setting_up">Sineset up ang terminal</string>
     <string name="terminal_setup_failed">Nabigo ang pag-setup ng terminal</string>
     <string name="motd_dismiss">Isara ang MOTD</string>
-    <string name="topbar_open_sessions">Buksan ang mga session</string>
 </resources>

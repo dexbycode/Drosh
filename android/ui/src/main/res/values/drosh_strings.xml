@@ -318,7 +318,6 @@ no terminal session needed.</string>
     <string name="sidebar_split_below">Split below</string>
     <string name="sidebar_ssh">SSH</string>
     <string name="sidebar_swap_split">Swap into split</string>
-    <string name="sidebar_this_device">This device</string>
     <string name="app_name">Drosh</string>
     <string name="about_tagline">Your phone is a Unix machine.</string>
     <string name="about_section_app">App</string>
@@ -352,7 +351,6 @@ no terminal session needed.</string>
     <string name="settings_theme_remove_body">The theme file leaves .drosh. The colours on screen go back to the built-in Drosh palette.</string>
     <string name="settings_theme_remove_confirm">Remove</string>
     <string name="sidebar_menu">Session menu</string>
-    <string name="sidebar_drop_to_split">Drop to split</string>
     <string name="settings_immersive">Immersive mode</string>
     <string name="settings_immersive_desc">Hide the status bar and pill row while you scroll the terminal</string>
     <string name="settings_bell">Bell</string>

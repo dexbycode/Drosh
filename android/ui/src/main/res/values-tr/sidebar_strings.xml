@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Yan menü, süreç listesi ve kaynak izleyici metinleri. -->
+<!-- Süreç listesi ve kaynak izleyici metinleri. -->
 <resources>
-    <string name="sidebar_close">Menüyü kapat</string>
-    <string name="sidebar_dashboard_brand">DROSH</string>
-    <string name="sidebar_dashboard_section">Özellikler</string>
 
     <string name="sidebar_processes_title">Süreçler</string>
     <string name="sidebar_processes_desc">Açık oturumlar, süreç kimlikleri ve çalışan işleri.</string>
@@ -26,13 +23,4 @@
     <string name="sidebar_resource_gpu_unavailable">Stok Android\'de GPU kullanım verisi yok.</string>
     <string name="sidebar_resource_diagnostics">Tanılamayı aç</string>
     <string name="sidebar_resource_diagnostics_note">Terminal ekranının ürettiği tam motor raporu.</string>
-
-    <string name="sidebar_tile_keyboard">Klavye</string>
-    <string name="sidebar_tile_keyboard_subtitle">Drosh klavye ayarlarını aç</string>
-    <string name="sidebar_tile_processes">Süreçler</string>
-    <string name="sidebar_tile_processes_subtitle">Oturumları, PID\'leri ve işlerini aç</string>
-    <string name="sidebar_tile_resources">Kaynak İzleyici</string>
-    <string name="sidebar_tile_resources_subtitle">İşlemci, bellek ve kare süresi</string>
-    <string name="sidebar_tile_settings">Ayarlar</string>
-    <string name="sidebar_tile_settings_subtitle">Görünüm, terminal ve uygulama ayarları</string>
 </resources>

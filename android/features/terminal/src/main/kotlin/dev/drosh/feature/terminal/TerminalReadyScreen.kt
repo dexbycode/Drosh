@@ -14,14 +14,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,7 +28,6 @@ import dev.drosh.ui.keyboard.droshImePadding
 import dev.drosh.ui.keyboard.droshNavigationBarPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -44,7 +39,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -84,10 +78,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
-import dev.drosh.ui.DroshIcons
 import dev.drosh.terminal.engine.native.NativeSearch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,7 +90,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextSecondary
@@ -121,17 +112,17 @@ import dev.drosh.ui.pane.PaneLayoutViewModel
 import dev.drosh.ui.pane.SplitPaneHost
 import dev.drosh.domain.session.SessionState
 import dev.drosh.ui.session.SessionScreen
+import dev.drosh.ui.session.ProcessesSheet
+import dev.drosh.ui.session.ResourceMonitorSheet
 import dev.drosh.ui.session.SessionLogTarget
-import dev.drosh.ui.session.Sidebar
 import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.ui.session.rememberSidebarPushState
-import dev.drosh.ui.session.sidebarPush
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
 import dev.drosh.feature.terminal.topbar.rememberTerminalTopPadding
+import dev.drosh.feature.terminal.topbar.TerminalTool
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
 import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop
@@ -360,7 +351,13 @@ internal fun ReadyScreen(
     // navigation bar on scroll; both are gone so the two owners cannot fight.
     // `immersive` still drives the pill row's position and the grid's clearance.
 
-    var sidebarOpen by remember { mutableStateOf(false) }
+    /**
+     * The terminal's own tool that is open, or null.
+     *
+     * One at a time: two sheets stacked is two things to dismiss, and the
+     * menu that opens them is the only place that names the one on screen.
+     */
+    var toolsSheet by remember { mutableStateOf<TerminalTool?>(null) }
     // Resource Monitor'un açtığı engine diagnostics raporu.
     var resourceDiagnosticsOpen by remember { mutableStateOf(false) }
     var resourceDiagnosticsText by remember { mutableStateOf("") }
@@ -374,29 +371,38 @@ internal fun ReadyScreen(
      * card is the dismissal.
      */
     var sessionsGridOpen by remember { mutableStateOf(false) }
+
+    /**
+     * Whether the launch decision has been made, so it is made once.
+     *
+     * Restored sessions are what the app opens on, and which terminal to be in
+     * is the first question when there is more than one: that is the grid. A
+     * single session has nothing to choose between, so it opens directly. The
+     * flag never resets — creating a session from the grid must not bounce the
+     * user back to it.
+     */
+    var launchRouted by remember { mutableStateOf(false) }
+    LaunchedEffect(sessions, launchRouted) {
+        if (launchRouted) return@LaunchedEffect
+        val live = sessions.count { it.state != SessionState.Closed }
+        if (live == 0) return@LaunchedEffect
+        launchRouted = true
+        sessionsGridOpen = live > 1
+    }
+
     /**
      * The program each session has in the foreground, refreshed while the grid
      * is open. Empty outside the grid: nothing else draws a card.
      */
     var sessionPrograms by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val sidebarPush = rememberSidebarPushState(sidebarOpen)
-    /**
-     * The session the drawer is carrying, or null.
-     *
-     * The drawer owns the gesture and the terminal owns the screen, so the one
-     * thing that crosses between them is this: which session is in the air. It
-     * is what turns the terminal into a drop target without the two of them
-     * having to agree on where the finger is.
-     */
-    var heldSessionId by remember { mutableStateOf<String?>(null) }
     var browserUrl by remember { mutableStateOf<String?>(null) }
 
     /**
      * Whether the session-log sheet is open.
      *
-     * Owned here rather than by the sheet because two things reach it from
-     * outside: the drawer footer opens it, and the sheet's own confirmation asks
-     * for the agent screen afterwards.
+     * Owned here rather than by the sheet because the sheet's own confirmation
+     * asks for the agent screen afterwards, and that is a navigation the sheet
+     * cannot perform on its own.
      */
 
     var searchActive by remember { mutableStateOf(false) }
@@ -1023,30 +1029,17 @@ internal fun ReadyScreen(
     val appearAlpha = 1f
 
     Box(
-        // The root is painted with the drawer's own surface. Without it, the
-        // terminal's card — inset by the drawer's progress and rounded to match
-        // it — showed its corners straight through to whatever was behind the
-        // window, which on a device with a dark wallpaper reads as the app
-        // having emptied itself out.
+        // One surface behind the terminal and the grid. The grid slides over
+        // it, so a light terminal must not be able to show the window through
+        // a gap at the screen's edges.
         modifier = Modifier
             .fillMaxSize()
             .background(DroshSurface),
     ) {
     Box(
         modifier = Modifier
-        .fillMaxSize()
-        .sidebarPush(sidebarPush)
-        // The frame the terminal sits inside was a different surface from the
-        // drawer, so the seam between them showed as a step of grey. Same
-        // surface as the panel, so the two read as one. The first
-        // .background(DroshBackground) was also dead — the next line covered
-        // it entirely.
-        .background(DroshSurface)
-        .padding(
-            top = 20.dp * sidebarPush.progress,
-            bottom = 20.dp * sidebarPush.progress,
-        )
-        .clip(RoundedCornerShape(20.dp * sidebarPush.progress))
+            .fillMaxSize()
+            .background(DroshSurface)
         // The terminal's own colour, and not the app's.
         //
         // This is the ground of the whole terminal screen, and the chrome
@@ -1259,11 +1252,16 @@ internal fun ReadyScreen(
                 backdrop = backdrop,
                 terminalBounds = terminalBounds,
                 viewModel = sessionSwitcherViewModel,
-                onOpenSidebar = {
-                    hideKeyboard()
-                    scope.launch {
-                        delay(100)
-                        sidebarOpen = true
+                onOpenTools = { tool ->
+                    // Settings leaves the terminal; the rest are surfaces over
+                    // it. The keyboard is the one tool that does not want the
+                    // keyboard dismissed first.
+                    if (tool == TerminalTool.Settings) {
+                        hideKeyboard()
+                        onOpenSettings()
+                    } else {
+                        if (tool != TerminalTool.Keyboard) hideKeyboard()
+                        toolsSheet = tool
                     }
                 },
                 onPreviousPrompt = {
@@ -1299,22 +1297,11 @@ internal fun ReadyScreen(
                         terminalManager.restartCurrentTab()
                     }
                 },
-                onOpenSettings = onOpenSettings,
                 onOpenSessions = {
                     hideKeyboard()
                     sessionsGridOpen = true
                 },
         )
-
-        // Slider overlay trigger — BackHandler kalıyor, SessionSidebar
-        // çağrısı bu transformlu Box'ın DIŞINA taşındı (aşağıda), çünkü bu
-        // Box zaten .sidebarPush() ile translateX alıyor ve sidebar bunu
-        // miras alıp yanlış konuma kayıyordu.
-        if (sidebarOpen) {
-            BackHandler {
-                sidebarOpen = false
-            }
-        }
 
         if (browserUrl != null) {
             BackHandler {
@@ -1384,10 +1371,9 @@ internal fun ReadyScreen(
 
         // The session grid, over everything.
         //
-        // Drawn before the drawer in the Box, so a drawer opened from inside the
-        // grid (there is no such path today, but the nav rows are the reason
-        // this could change) still wins. It is a sibling of the terminal rather
-        // than a sheet because it wants the whole screen for its cards.
+        // Drawn last in the Box, so it covers the terminal and its chrome. It
+        // is a sibling of the terminal rather than a sheet because it wants
+        // the whole screen for its cards.
         // The grid comes up over the terminal and goes back down into it, so
         // the two read as one screen changing rather than one replacing
         // another. The exit has to keep the grid in the composition until the
@@ -1436,9 +1422,9 @@ internal fun ReadyScreen(
                         .forEach { sessionSwitcherViewModel.delete(it.id) }
                 },
                 onGroupSessions = { anchor, partner ->
-                    // The same call the drawer's drop makes, and the same one the
-                    // row menu makes: a split is a pair, and the terminal owns
-                    // which pane each session lands in.
+                    // The same call the grid's split preview makes: a split is
+                    // a pair, and the terminal owns which pane each session
+                    // lands in.
                     //
                     // The anchor goes to the primary pane, and the primary
                     // pane shows the *active* session — so the anchor has to
@@ -1495,67 +1481,6 @@ internal fun ReadyScreen(
                     sessionSwitcherViewModel.setThumbnail(session.id, bitmap)
                 }
                 delay(PREVIEW_POLL_MILLIS)
-            }
-        }
-
-        // Sidebar açıkken terminal'le HİÇBİR etkileşim olmasın — sadece
-        // tıklayıp kapatma değil, scroll/drag/tap dahil tüm pointer input'u
-        // burada tüketip terminal'e hiç ulaştırmıyoruz. Görünmez, tam kaplı.
-        if (sidebarOpen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                        onClick = { sidebarOpen = false },
-                    ),
-            )
-        }
-
-        // A card carried out of the drawer lights the terminal as the place it
-        // will land. Purely visual: the gesture belongs to the row, and a target
-        // that consumed touches would end the very drag it is advertising.
-        //
-        // It sits at the drawer's far edge rather than the screen's middle,
-        // because the drawer is over the middle — the visible terminal is the
-        // strip beside it, and a target under the drawer is a target nobody
-        // can drop on.
-        if (sidebarOpen && heldSessionId != null) {
-            val held = sessions.firstOrNull { it.id == heldSessionId }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 20.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(DroshPrimary.copy(alpha = 0.12f))
-                    .border(1.dp, DroshPrimary, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = DroshIcons.PanelBottom,
-                        contentDescription = null,
-                        tint = DroshPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(dev.drosh.ui.R.string.sidebar_drop_to_split),
-                        color = DroshPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (held != null) {
-                        Text(
-                            text = held.name,
-                            color = DroshTextSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
             }
         }
 
@@ -1715,18 +1640,31 @@ internal fun ReadyScreen(
         }
     }
 
-    Sidebar(
-        isOpen = sidebarOpen,
-        onClose = { sidebarOpen = false },
-        onOpenDiagnostics = {
-            sidebarOpen = false
-            resourceDiagnosticsText =
-                dev.drosh.terminal.engine.diagnostics.EngineDiagnostics.report()
-            resourceDiagnosticsOpen = true
-        },
-        onOpenSettings = onOpenSettings,
-        onOpenKeyboard = { toggleKeyboard() },
-    )
+    // The terminal's tools, over the output. Processes and the resource
+    // monitor are sheets; the keyboard is a toggle rather than a surface, so
+    // asking for it once and forgetting it is the whole interaction.
+    when (toolsSheet) {
+        TerminalTool.Processes -> ProcessesSheet(onDismiss = { toolsSheet = null })
+
+        TerminalTool.Resources -> ResourceMonitorSheet(
+            onDismiss = { toolsSheet = null },
+            onOpenDiagnostics = {
+                toolsSheet = null
+                resourceDiagnosticsText =
+                    dev.drosh.terminal.engine.diagnostics.EngineDiagnostics.report()
+                resourceDiagnosticsOpen = true
+            },
+        )
+
+        else -> Unit
+    }
+
+    LaunchedEffect(toolsSheet) {
+        if (toolsSheet == TerminalTool.Keyboard) {
+            toolsSheet = null
+            toggleKeyboard()
+        }
+    }
 
     if (resourceDiagnosticsOpen) {
         AlertDialog(

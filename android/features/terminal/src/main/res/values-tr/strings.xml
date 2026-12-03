@@ -4,6 +4,10 @@
     <string name="topbar_find">Çıktıda ara</string>
     <string name="topbar_previous_prompt">Önceki komut</string>
     <string name="topbar_next_prompt">Sonraki komut</string>
+    <string name="topbar_tool_processes">Süreçler</string>
+    <string name="topbar_tool_resources">Kaynak İzleyici</string>
+    <string name="topbar_tool_keyboard">Klavye</string>
+    <string name="topbar_tool_settings">Ayarlar</string>
     <string name="terminal_delete_last_session_title">Son oturum silinsin mi?</string>
     <string name="terminal_guest_runtime_missing_title">Terminal başlatılamadı</string>
     <string name="terminal_guest_runtime_missing_dismiss">Tamam</string>
@@ -23,6 +27,5 @@
     <string name="terminal_find_no_matches">Eşleşme yok</string>
     <string name="terminal_preparing">Hazırlanıyor…</string>
     <string name="terminal_ready">Hazır</string>
-    <string name="topbar_open_sessions">Oturumları aç</string>
     <string name="motd_dismiss">MOTD\'u kapat</string>
 </resources>

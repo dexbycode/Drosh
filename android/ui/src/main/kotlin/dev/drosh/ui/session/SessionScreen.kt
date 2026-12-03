@@ -1,8 +1,12 @@
 package dev.drosh.ui.session
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,11 +37,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,11 +57,13 @@ import dev.drosh.domain.session.SessionSnapshot
 import dev.drosh.domain.session.SessionState
 import dev.drosh.theme.DroshBorderSubtle
 import dev.drosh.theme.DroshPrimary
+import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
+import kotlin.math.roundToInt
 
 /**
  * The two views of the grid.
@@ -148,6 +162,36 @@ fun SessionScreen(
 
     /** Every card's rectangle, in root coordinates, for drop hit-testing. */
     val bounds = remember { mutableMapOf<String, Rect>() }
+
+    /** The card growing into its terminal, and the rectangle it grew from. */
+    var opening by remember { mutableStateOf<SessionOpening?>(null) }
+    val openZoom = remember { Animatable(0f) }
+
+    // One animation, then the open. The card's own picture is stretched to the
+    // screen, so the session swap happens behind a full-screen frame of the
+    // terminal the user chose — never behind the one they left.
+    //
+    // [opening] is deliberately not cleared afterwards: the grid is closed by
+    // [onOpen], and the full-screen frame rides that exit instead of popping
+    // back to the grid for the length of the fade. Both callers of this screen
+    // close it on open, and the state dies with the composable when they do.
+    LaunchedEffect(opening) {
+        val target = opening ?: return@LaunchedEffect
+        openZoom.snapTo(0f)
+        openZoom.animateTo(1f, tween(OPEN_ZOOM_MILLIS, easing = FastOutSlowInEasing))
+        onOpen(target.id)
+    }
+
+    /**
+     * Opens [id], growing its card into the screen first.
+     *
+     * A card whose rectangle has not been reported yet — the first frame after
+     * a restore, before layout — opens directly rather than from nowhere.
+     */
+    fun openSession(id: String) {
+        val rect = bounds[id]
+        if (rect == null) onOpen(id) else opening = SessionOpening(id, rect)
+    }
 
     val live = remember(sessions) {
         sessions
@@ -323,7 +367,7 @@ fun SessionScreen(
                                     onBounds = { bounds[item.slotId] = it },
                                     onTap = {
                                         when {
-                                            splitSourceId == null -> onOpen(session.id)
+                                            splitSourceId == null -> openSession(session.id)
                                             session.id == splitSourceId -> Unit
                                             else -> splitPartnerId = session.id
                                         }
@@ -468,7 +512,7 @@ fun SessionScreen(
                     onDismiss = { panelGroupSlot = null },
                     onOpen = { id ->
                         panelGroupSlot = null
-                        onOpen(id)
+                        openSession(id)
                     },
                     onRename = { name -> switcherViewModel.renameGroup(panelGroup.memberIds, name) },
                     onMove = { id, offset ->
@@ -492,6 +536,54 @@ fun SessionScreen(
                         panelGroupSlot = null
                     },
                 )
+            }
+        }
+
+        // The card, growing into the screen.
+        //
+        // The cards report their rectangles in root coordinates, which is the
+        // space this Canvas draws in: the first frame is the card the finger
+        // left, the last is the whole terminal screen.
+        val zoomTarget = opening
+        if (zoomTarget != null) {
+            val zoomFill = DroshSurface
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Read in the draw phase: the animation redraws, it does not
+                // recompose the grid behind it.
+                val progress = openZoom.value
+                val rect = zoomTarget.bounds
+                val left = lerp(rect.left, 0f, progress)
+                val top = lerp(rect.top, 0f, progress)
+                val width = lerp(rect.width, size.width, progress)
+                val height = lerp(rect.height, size.height, progress)
+                val frame = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = left,
+                            top = top,
+                            right = left + width,
+                            bottom = top + height,
+                            cornerRadius = CornerRadius(lerp(CARD_ZOOM_RADIUS.toPx(), 0f, progress)),
+                        ),
+                    )
+                }
+                clipPath(frame) {
+                    drawRect(color = zoomFill)
+                    val image = thumbnails[zoomTarget.id]
+                    if (image != null && width >= 1f && height >= 1f) {
+                        val source = cropToAspect(image.width, image.height, width / height)
+                        drawImage(
+                            image = image,
+                            srcOffset = IntOffset(
+                                (image.width - source.width) / 2,
+                                (image.height - source.height) / 2,
+                            ),
+                            srcSize = source,
+                            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                            dstSize = IntSize(width.roundToInt(), height.roundToInt()),
+                        )
+                    }
+                }
             }
         }
     }
@@ -568,5 +660,31 @@ internal sealed interface SessionGridItem {
         override val key: String get() = "group:${group.slotId}"
         override val slotId: String get() = group.slotId
         override val memberIds: List<String> get() = group.memberIds
+    }
+}
+
+/** A card on its way to becoming the screen, and the rectangle it started from. */
+private data class SessionOpening(val id: String, val bounds: Rect)
+
+/** How long a card takes to become the terminal it shows. */
+private const val OPEN_ZOOM_MILLIS = 240
+
+/** The card's own corner, so the zoom starts on the shape the finger left. */
+private val CARD_ZOOM_RADIUS = 16.dp
+
+/**
+ * The largest source rectangle of [aspect], centred.
+ *
+ * The same crop a card's preview makes: a terminal frame is not the screen's
+ * shape, and stretching it would distort the text on the way in.
+ */
+private fun cropToAspect(width: Int, height: Int, aspect: Float): IntSize {
+    if (width <= 0 || height <= 0 || aspect <= 0f) {
+        return IntSize(width.coerceAtLeast(1), height.coerceAtLeast(1))
+    }
+    return if (width.toFloat() / height > aspect) {
+        IntSize((height * aspect).roundToInt().coerceAtLeast(1), height)
+    } else {
+        IntSize(width, (width / aspect).roundToInt().coerceAtLeast(1))
     }
 }

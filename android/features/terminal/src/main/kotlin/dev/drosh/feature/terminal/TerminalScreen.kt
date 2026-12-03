@@ -119,10 +119,7 @@ import dev.drosh.ui.pane.SplitPaneHost
 import dev.drosh.domain.session.SessionState
 import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.SessionLogTarget
-import dev.drosh.ui.session.Sidebar
 import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.ui.session.rememberSidebarPushState
-import dev.drosh.ui.session.sidebarPush
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed

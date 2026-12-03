@@ -13,5 +13,4 @@
     <string name="terminal_setting_up">Configurando o terminal</string>
     <string name="terminal_setup_failed">Falha ao configurar o terminal</string>
     <string name="motd_dismiss">Dispensar MOTD</string>
-    <string name="topbar_open_sessions">Abrir sessões</string>
 </resources>
