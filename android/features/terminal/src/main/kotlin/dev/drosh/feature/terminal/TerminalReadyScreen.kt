@@ -373,24 +373,6 @@ internal fun ReadyScreen(
     var sessionsGridOpen by remember { mutableStateOf(false) }
 
     /**
-     * Whether the launch decision has been made, so it is made once.
-     *
-     * Restored sessions are what the app opens on, and which terminal to be in
-     * is the first question when there is more than one: that is the grid. A
-     * single session has nothing to choose between, so it opens directly. The
-     * flag never resets — creating a session from the grid must not bounce the
-     * user back to it.
-     */
-    var launchRouted by remember { mutableStateOf(false) }
-    LaunchedEffect(sessions, launchRouted) {
-        if (launchRouted) return@LaunchedEffect
-        val live = sessions.count { it.state != SessionState.Closed }
-        if (live == 0) return@LaunchedEffect
-        launchRouted = true
-        sessionsGridOpen = live > 1
-    }
-
-    /**
      * The program each session has in the foreground, refreshed while the grid
      * is open. Empty outside the grid: nothing else draws a card.
      */
@@ -490,6 +472,24 @@ internal fun ReadyScreen(
     // there, a shell puts the directory.
     val sessionTitles by terminalManager.sessionTitles.collectAsStateWithLifecycle()
     val sessionIcons by terminalManager.sessionIcons.collectAsStateWithLifecycle()
+
+    /**
+     * Whether the launch decision has been made, so it is made once.
+     *
+     * Restored sessions are what the app opens on, and which terminal to be in
+     * is the first question when there is more than one: that is the grid. A
+     * single session has nothing to choose between, so it opens directly. The
+     * flag never resets — creating a session from the grid must not bounce the
+     * user back to it.
+     */
+    var launchRouted by remember { mutableStateOf(false) }
+    LaunchedEffect(sessions, launchRouted) {
+        if (launchRouted) return@LaunchedEffect
+        val live = sessions.count { it.state != SessionState.Closed }
+        if (live == 0) return@LaunchedEffect
+        launchRouted = true
+        sessionsGridOpen = live > 1
+    }
 
     /**
      * The sessions a log can be taken from, most recently used first.
