@@ -23,7 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.theme.DroshBackground
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.core.ShellLocaleCatalog
+import dev.drosh.domain.settings.ShellKind
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.ui.DroshIcons
@@ -264,9 +264,13 @@ private fun inputSummary(settings: DroshSettings): String =
     }
 
 @Composable
-private fun shellSummary(settings: DroshSettings): String =
-    ShellLocaleCatalog.displayName(settings.shell.locale)
-        .ifBlank { stringResource(R.string.settings_motd_message) }
+private fun shellSummary(settings: DroshSettings): String = when (settings.shell.kind) {
+    ShellKind.BASH -> stringResource(R.string.settings_shell_bash)
+    ShellKind.ZSH -> stringResource(R.string.settings_shell_zsh)
+    ShellKind.FISH -> stringResource(R.string.settings_shell_fish)
+    ShellKind.DASH -> stringResource(R.string.settings_shell_dash)
+    ShellKind.SH -> stringResource(R.string.settings_shell_sh)
+}
 
 @Composable
 private fun securitySummary(settings: DroshSettings): String =

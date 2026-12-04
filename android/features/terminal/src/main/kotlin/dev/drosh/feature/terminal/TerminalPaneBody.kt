@@ -126,7 +126,6 @@ import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.domain.settings.AboutInfo
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
@@ -209,11 +208,6 @@ internal fun TerminalPaneBody(
      */
     topPadding: Dp,
     inputBarState: dev.drosh.ui.input.InputBarUiState,
-    motdMode: MotdMode,
-    motdText: String,
-    systemInfo: SystemInfo,
-    motdDismissed: Boolean,
-    onDismissMotd: () -> Unit,
     awaitingShellInput: Boolean,
     searchActive: Boolean,
     searchQuery: String,

@@ -24,14 +24,14 @@ import kotlinx.coroutines.flow.stateIn
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.block.ShellStateSource
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
-import dev.drosh.domain.settings.MotdDefaults
 import dev.drosh.domain.settings.BackgroundImageStore
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.settings.ShellKind
 import dev.drosh.domain.terminal.PaneSessionBinder
 import dev.drosh.domain.settings.GuestIsolation
 import dev.drosh.domain.terminal.PaneSlot
+import dev.drosh.domain.terminal.ShellIntegrationLevel
 import dev.drosh.linux.BootstrapStatePort
 import dev.drosh.linux.ChrootNgRunner
 import dev.drosh.linux.GuestCommand
@@ -154,7 +154,7 @@ class TerminalSessionCoordinator(
         // focus — that is the one a keystroke is going to. The engine's session
         // is the only kind there is now.
         val focusedSession = enginePanes[focusedPane.value]?.shellSession()
-        commandState.bind(focusedSession)
+        commandState.bind(focusedSession, shellIntegrationLevel)
         // Same reasoning: `dedit` is a command, so it belongs to the session that
         // ran it — the focused one — not to whichever tab happens to be showing.
         editorRequests.bind(focusedSession)
@@ -983,8 +983,18 @@ class TerminalSessionCoordinator(
     /** The shell's locale, from the file; "" leaves the image's default. */
     private var shellLocale: String = ""
 
-    private var motdMode: MotdMode = MotdMode.PlainText
-    private var motdText: String = MotdDefaults.DEFAULT_MOTD_TEXT
+    /** The guest shell path, from the settings file. */
+    private var shellPath: String = ShellKind.DEFAULT.path
+
+    /**
+     * What the shell Drosh last launched is able to report.
+     *
+     * Updated when the guest command is built, so the command state publisher
+     * describes the shell that is actually running rather than the one in the
+     * settings file.
+     */
+    private var shellIntegrationLevel: ShellIntegrationLevel =
+        ShellKind.DEFAULT.integrationLevel
 
     var projectPath: String? = null
 
@@ -996,8 +1006,22 @@ class TerminalSessionCoordinator(
         // Termux fallback sessions removed — engine panes handle their own.
     }
 
-    /** Setup installs bash and nothing else, so sessions always exec bash. */
-    private fun effectiveShellPath(): String = "/bin/bash"
+    /**
+     * The shell to run, falling back to bash when the chosen one is not in the
+     * rootfs.
+     *
+     * The picker offers shells the rootfs may not have: setup installs bash and
+     * only adds the others when asked. Falling back to bash keeps the session
+     * usable and is reported in the log; a session that died with ENOENT would
+     * say nothing about which setting caused it.
+     */
+    private fun effectiveShellPath(): String {
+        val chosen = shellPath.ifBlank { ShellKind.DEFAULT.path }
+        val installed = File(ubuntuBootstrap.rootfsDir, chosen.removePrefix("/")).isFile
+        if (installed) return chosen
+        Log.w(TAG, "configured shell $chosen is not in the rootfs; starting ${ShellKind.DEFAULT.path}")
+        return ShellKind.DEFAULT.path
+    }
 
     init {
         // The guest's launchers are staged on their own, in the background:
@@ -1020,6 +1044,10 @@ class TerminalSessionCoordinator(
 
         settingsRepository.guestStartCommand
             .onEach { cmd -> guestStartCommand = cmd }
+            .launchIn(managerScope)
+
+        settingsRepository.shellPath
+            .onEach { path -> shellPath = path }
             .launchIn(managerScope)
 
         settingsRepository.cursorStyle
@@ -1062,10 +1090,6 @@ class TerminalSessionCoordinator(
             }
             .launchIn(managerScope)
 
-        settingsRepository.motdMode
-            .onEach { mode -> motdMode = mode }
-            .launchIn(managerScope)
-
         settingsRepository.useBlockEngine
             .onEach { enabled ->
                 if (blockEngineEnabled == enabled) return@onEach
@@ -1076,10 +1100,6 @@ class TerminalSessionCoordinator(
                 // the switch.
                 if (enabled) reanchorBlockWire()
             }
-            .launchIn(managerScope)
-
-        settingsRepository.motdText
-            .onEach { text -> motdText = text }
             .launchIn(managerScope)
 
         bootstrapStatePort.state
@@ -1144,10 +1164,6 @@ class TerminalSessionCoordinator(
     ) {
         if (!blockEngineEnabled) return
         blockEngineWire?.onSessionChanged(sessionId, shellState)
-    }
-
-    fun updateProotStartCommand(command: String) {
-        guestStartCommand = command
     }
 
     /**
@@ -2406,13 +2422,15 @@ class TerminalSessionCoordinator(
             return null
         }
 
-        ensureShellRc()
-
         val guestWd = if (projectPath != null) {
             "/sdcard/dev.drosh/${File(projectPath!!).name}"
         } else null
 
         val shell = effectiveShellPath()
+        val kind = ShellKind.fromPath(shell)
+        shellIntegrationLevel = kind.integrationLevel
+        ensureShellRc(kind)
+
         // The startup command rides in the rc script, not in `command`: the
         // session is an interactive shell, and `bash -c` would run the command
         // and exit, leaving the pane on a closed prompt.
@@ -2485,54 +2503,31 @@ class TerminalSessionCoordinator(
         _processExitEvent.value = ProcessExitEvent(EXIT_RUNTIME_MISSING, engine)
     }
 
-    private fun ensureShellRc() {
-        val d = "${'$'}"
+    /**
+     * Makes sure the selected shell has a starting configuration.
+     *
+     * Setup writes bash's `.bashrc`. The other shells are optional packages,
+     * and a user who installed one by hand may still have no config. Each file
+     * is only created when absent, so a user's own dotfile is never replaced.
+     */
+    private fun ensureShellRc(kind: ShellKind) {
+        val rc = kind.rcFile ?: return
+        val body = when (kind) {
+            // setup.sh owns .bashrc; it is the one shell the installer writes.
+            ShellKind.BASH -> return
+            ShellKind.ZSH -> ZSH_RC
+            ShellKind.FISH -> FISH_RC
+            ShellKind.DASH, ShellKind.SH -> POSIX_PROFILE
+        }
         val homeDir = File(ubuntuBootstrap.rootfsDir, "home")
-        val zshrc = File(homeDir, ".zshrc")
-        val omzPath = File(homeDir, ".oh-my-zsh")
+        if (!homeDir.isDirectory) return
+        ensureFile(File(homeDir, rc), body)
+    }
 
-        // A pre-existing full .zshrc (from an older install or the user) is
-        // theirs — setup no longer writes one, so never clobber it.
-        if (zshrc.exists() && omzPath.exists()) return
-
-        // ── MOTD file ──────────────────────────────────────────────────────────
-        // When mode is PlainText, write the custom MOTD text to a separate file
-        // that .zshrc sources on shell startup. For Compose/Disabled modes,
-        // remove any stale MOTD file so the shell stays clean.
-        val motdFile = File(homeDir, ".drosh_motd")
-        if (motdMode == MotdMode.PlainText) {
-            motdFile.writeText(motdText)
-        } else {
-            if (motdFile.exists()) motdFile.delete()
-        }
-
-        val cleanTemplate = """
-                export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-                export HOME=/home
-                export TERM=xterm-256color
-                export LANG=C.UTF-8
-                export TMPDIR=/tmp
-
-                HISTSIZE=5000
-                HISTFILESIZE=10000
-
-                alias ll='ls -la'
-                alias la='ls -A'
-                alias l='ls -CF'
-                alias ..='cd ..'
-                alias grep='grep --color=auto'
-
-                PROMPT='%F{yellow}%n@drosh%f:%F{blue}%~%f${d} '
-
-                if [[ -f "${d}HOME/.drosh_motd" ]]; then
-                    cat "${d}HOME/.drosh_motd"
-                    echo ""
-                fi
-        """.trimIndent() + "\n"
-
-        if (!zshrc.exists()) {
-            zshrc.writeText(cleanTemplate)
-        }
+    private fun ensureFile(file: File, body: String) {
+        if (file.exists()) return
+        file.parentFile?.mkdirs()
+        file.writeText(body.trimIndent() + "\n")
     }
 
     /**
@@ -2712,6 +2707,75 @@ class TerminalSessionCoordinator(
          * the same order as the blink clock the manager already runs.
          */
         const val ENGINE_SCROLL_POLL_MILLIS = 100L
+
+        /** The config Drosh writes for a zsh home that has none. */
+        val ZSH_RC = """
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            export HOME=/home
+            export TERM=xterm-256color
+            export LANG=C.UTF-8
+            export TMPDIR=/tmp
+
+            HISTSIZE=5000
+            HISTFILESIZE=10000
+
+            alias ll='ls -la'
+            alias la='ls -A'
+            alias l='ls -CF'
+            alias ..='cd ..'
+            alias grep='grep --color=auto'
+
+            PROMPT='%F{yellow}%n@drosh%f:%F{blue}%~%f${'$'} '
+        """
+
+        /** The config Drosh writes for a fish home that has none. */
+        val FISH_RC = """
+            # ─── Drosh config.fish ───────────────────────────────────────────
+            set -gx PATH /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin
+            set -gx HOME /home
+            set -gx TERM xterm-256color
+            set -gx LANG C.UTF-8
+            set -gx TMPDIR /tmp
+
+            set -g fish_greeting ""
+
+            alias ll 'ls -la'
+            alias la 'ls -A'
+            alias l 'ls -CF'
+            alias .. 'cd ..'
+            alias grep 'grep --color=auto'
+
+            function fish_prompt
+                set_color yellow
+                printf '%s@drosh' ${'$'}USER
+                set_color normal
+                printf ':'
+                set_color blue
+                printf '%s' (prompt_pwd)
+                set_color normal
+                printf ' ${'$'} '
+            end
+        """
+
+        /** The profile Drosh writes for a dash/sh home that has none. */
+        val POSIX_PROFILE = """
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            export HOME=/home
+            export TERM=xterm-256color
+            export LANG=C.UTF-8
+            export TMPDIR=/tmp
+
+            HISTSIZE=5000
+            HISTFILESIZE=10000
+
+            alias ll='ls -la'
+            alias la='ls -A'
+            alias l='ls -CF'
+            alias ..='cd ..'
+            alias grep='grep --color=auto'
+
+            PS1='${'$'}{USER:-user}@drosh:${'$'}{PWD}${'$'} '
+        """
     }
 }
 

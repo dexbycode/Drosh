@@ -335,7 +335,7 @@ release when it ships.
   Rust core. The root `LICENSE` is Apache-2.0, Ghostty's MIT text is bundled,
   and the license map no longer describes a Termux/PRoot-derived APK
 - The chroot-ng story is stated plainly: upstream `sylirre/fake-chroot-ng`,
-  Drosh's fork `mmuhofy/chroot-ng`, pinned and verified; local patches are
+  Drosh's fork `dexbycode/chroot-ng`, pinned and verified; local patches are
   planned and the reason for the move (ptrace overhead) is documented
 - The broken i18n tools and the stale translation manifest are gone from the
   repository; the translations themselves remain in the resource files

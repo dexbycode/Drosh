@@ -1,8 +1,6 @@
 package dev.drosh.feature.terminal
 
-import android.app.ActivityManager
 import android.content.Context
-import android.os.StatFs
 import android.util.Log
 import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
@@ -120,8 +118,6 @@ import dev.drosh.domain.session.SessionState
 import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.domain.settings.AboutInfo
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
@@ -313,53 +309,6 @@ private val ZOOM_CHIP_ESTIMATED_HEIGHT = 40.dp
 
 /** How far above the fingers the chip sits. */
 private val ZOOM_CHIP_OFFSET = 48.dp
-internal fun humanReadableBytes(bytes: Long): String {
-    val unit = 1024L
-    if (bytes < unit) return "$bytes B"
-    val exp = (Math.log(bytes.toDouble()) / Math.log(unit.toDouble())).toInt()
-    val prefix = "KMGTPE"[exp - 1]
-    val value = bytes.toDouble() / Math.pow(unit.toDouble(), exp.toDouble())
-    return String.format("%.1f %cB", value, prefix)
-}
-
-internal fun buildSystemInfo(
-    context: Context,
-    appInfo: AboutInfo?,
-): SystemInfo {
-    val version = appInfo?.version ?: "—"
-
-    var ramTotal: String
-    var ramAvailable: String
-    try {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memInfo = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memInfo)
-        ramTotal = humanReadableBytes(memInfo.totalMem)
-        ramAvailable = humanReadableBytes(memInfo.availMem)
-    } catch (e: Exception) {
-        ramTotal = "—"
-        ramAvailable = "—"
-    }
-
-    var storageTotal: String
-    var storageAvailable: String
-    try {
-        val sf = StatFs(context.filesDir.absolutePath)
-        storageTotal = humanReadableBytes(sf.totalBytes)
-        storageAvailable = humanReadableBytes(sf.availableBytes)
-    } catch (e: Exception) {
-        storageTotal = "—"
-        storageAvailable = "—"
-    }
-
-    return SystemInfo(
-        version = version,
-        ramTotal = ramTotal,
-        ramAvailable = ramAvailable,
-        storageTotal = storageTotal,
-        storageAvailable = storageAvailable,
-    )
-}
 
 /**
  * How long the session grid takes to come and go.

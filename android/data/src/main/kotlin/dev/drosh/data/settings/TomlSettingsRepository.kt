@@ -7,7 +7,6 @@ import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.GuestIsolation
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.TerminalMode
@@ -126,6 +125,12 @@ class TomlSettingsRepository @Inject constructor(
         store.update { it.copy(terminal = it.terminal.copy(palette = it.terminal.palette.copy(foreground = hex))) }
     }
 
+    override val shellPath: Flow<String> = settings.map { it.shell.shell }
+
+    override suspend fun setShellPath(path: String) {
+        store.update { it.copy(shell = it.shell.copy(shell = path)) }
+    }
+
     override val guestStartCommand: Flow<String> = settings.map { it.shell.startupCommand }
 
     override suspend fun setGuestStartCommand(command: String) {
@@ -174,19 +179,5 @@ class TomlSettingsRepository @Inject constructor(
 
     override suspend fun setLocale(tag: String) {
         store.update { it.copy(appearance = it.appearance.copy(language = tag)) }
-    }
-
-    // ── MOTD ─────────────────────────────────────────────────────────────────
-
-    override val motdMode: Flow<MotdMode> = settings.map { it.shell.motdMode }
-
-    override suspend fun setMotdMode(mode: MotdMode) {
-        store.update { it.copy(shell = it.shell.copy(motdMode = mode)) }
-    }
-
-    override val motdText: Flow<String> = settings.map { it.shell.motdText }
-
-    override suspend fun setMotdText(text: String) {
-        store.update { it.copy(shell = it.shell.copy(motdText = text)) }
     }
 }

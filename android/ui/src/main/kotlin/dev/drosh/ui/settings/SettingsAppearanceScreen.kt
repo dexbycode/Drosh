@@ -43,8 +43,6 @@ import dev.drosh.core.ShellLocaleCatalog
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.domain.settings.MotdDefaults
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.font.TerminalFontCatalog
 import dev.drosh.domain.settings.TerminalMode

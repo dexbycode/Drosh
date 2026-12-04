@@ -69,15 +69,17 @@ jobs:
           fi
           ls -l "$dest"
 
-      # chroot-ng — the guest runtime — is not in this repository. It is built
-      # and published by its own project, and the APK carries the published
-      # asset. The tag pins the release; the hash pins the bytes, because the
-      # build is not byte-reproducible (the debug info differs between runs), so
-      # rebuilding it would not give the same file. The hash is the one in the
-      # release's notes.
+      # chroot-ng — the guest runtime — is vendored here as a pinned release
+      # asset from its own project. The hash pins the bytes, because the build
+      # is not byte-reproducible (the debug info differs between runs), so
+      # rebuilding it would not give the same file.
+      #
+      # The app targets SDK 28: Android 10+ blocks exec from the app's writable
+      # storage for apps targeting API 29 and up (W^X), and the staged runtime
+      # could not be launched.
       - name: Check the chroot-ng guest runtime
         env:
-          CHROOT_NG_SHA256: 29473e3609c9e7692a3b9ab3613129dbdb46f9a1fa393c52b49fc601d2c7a01e
+          CHROOT_NG_SHA256: 214ed9744d5540afd3504d343dc845519d07cf3de7b2d5f36a189420d6ad2e8e
         run: |
           set -euo pipefail
           # The runtime ships in the repository: it is a third-party binary that

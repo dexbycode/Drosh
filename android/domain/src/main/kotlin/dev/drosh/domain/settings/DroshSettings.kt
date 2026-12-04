@@ -230,25 +230,22 @@ data class InputSettings(
 }
 
 /**
- * The Linux environment's shell, prompt and greeting.
+ * The Linux environment's shell and locale.
  *
- * Only what the app actually controls at runtime: the shell it launches,
- * how it greets, and the language it speaks. Anything else — zsh themes,
- * plugins, history size — belongs to the user's dotfiles, which are
- * theirs, not ours to duplicate.
+ * Only what the app actually controls at runtime: the shell it launches and
+ * the language it speaks. Anything else — themes, plugins, history size —
+ * belongs to the user's dotfiles, which are theirs, not ours to duplicate.
  */
 data class ShellSettings(
     /**
-     * The greeting, off unless the user asks for it.
+     * The guest shell, as an absolute path (`/bin/bash`, `/usr/bin/zsh`, …).
      *
-     * It used to be plain text by default, which put a card in front of the
-     * prompt on every new session for a message nobody had written: a terminal
-     * that opens with a speech from the app is a terminal someone has to dismiss
-     * before they can type. The setting is still here, and one tap turns the
-     * greeting back on for whoever wants it.
+     * A path rather than an enum because it is also what `SHELL` and the
+     * launch argv carry, and a hand-edited file should be able to name a shell
+     * Drosh does not list. [ShellKind.fromPath] still gives the picker and the
+     * integration script a kind for it.
      */
-    val motdMode: MotdMode = MotdMode.Disabled,
-    val motdText: String = MotdDefaults.DEFAULT_MOTD_TEXT,
+    val shell: String = ShellKind.DEFAULT.path,
     /** Custom guest start command; "" is the default shell. */
     val startupCommand: String = "",
     /**
@@ -259,6 +256,9 @@ data class ShellSettings(
      */
     val locale: String = "",
 ) {
+    /** The kind of [shell], for the picker and the integration script. */
+    val kind: ShellKind get() = ShellKind.fromPath(shell)
+
     companion object {
         val DEFAULT = ShellSettings()
     }

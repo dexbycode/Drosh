@@ -14,7 +14,6 @@ import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.SettingsStore
@@ -268,9 +267,9 @@ class TomlSettingsStore @Inject constructor(
                 extraKeysBar = prefs[KEY_EXTRA_KEYS_BAR_VISIBLE] ?: base.input.extraKeysBar,
             ),
             shell = base.shell.copy(
-                startupCommand = prefs[KEY_PROOT_START_COMMAND] ?: base.shell.startupCommand,
-                motdMode = MotdMode.fromString(prefs[KEY_MOTD_MODE] ?: ""),
-                motdText = prefs[KEY_MOTD_TEXT] ?: base.shell.motdText,
+                // The DataStore key predates the rename; the value is the
+                // same startup command and is carried over once.
+                startupCommand = prefs[KEY_STARTUP_COMMAND] ?: base.shell.startupCommand,
             ),
             security = base.security.copy(
                 autoLock = AutoLockTimeout.fromString(prefs[KEY_AUTO_LOCK_TIMEOUT] ?: ""),
@@ -448,13 +447,12 @@ class TomlSettingsStore @Inject constructor(
         val KEY_TERMINAL_BG_COLOR = stringPreferencesKey("terminal_bg_color")
         val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
         val KEY_TERMINAL_TEXT_COLOR = stringPreferencesKey("terminal_text_color")
-        val KEY_PROOT_START_COMMAND = stringPreferencesKey("proot_start_command")
+        /** Legacy key; the setting is `shell.startup_command` in TOML now. */
+        val KEY_STARTUP_COMMAND = stringPreferencesKey("proot_start_command")
         val KEY_CURSOR_STYLE = stringPreferencesKey("cursor_style")
         val KEY_CURSOR_BLINK_RATE_MS = intPreferencesKey("cursor_blink_rate_ms")
         val KEY_AUTO_LOCK_TIMEOUT = stringPreferencesKey("auto_lock_timeout")
         val KEY_LOCALE = stringPreferencesKey("locale")
-        val KEY_MOTD_MODE = stringPreferencesKey("motd_mode")
-        val KEY_MOTD_TEXT = stringPreferencesKey("motd_text")
         val KEY_TERMINAL_FONT_SP = floatPreferencesKey("terminal_font_sp")
         val KEY_FIRST_LAUNCH_COMPLETED = booleanPreferencesKey("first_launch_completed")
         val KEY_PANE_SECONDARY_ID = stringPreferencesKey("pane_secondary_session_id")

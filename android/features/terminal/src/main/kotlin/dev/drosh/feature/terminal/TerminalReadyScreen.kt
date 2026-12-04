@@ -116,8 +116,6 @@ import dev.drosh.ui.session.ProcessesSheet
 import dev.drosh.ui.session.ResourceMonitorSheet
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.domain.settings.AboutInfo
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
@@ -561,19 +559,7 @@ internal fun ReadyScreen(
         sessions.firstOrNull { it.id == activeId }?.name.orEmpty()
     }
 
-    val motdMode by terminalViewModel.motdMode.collectAsState()
-    val motdText by terminalViewModel.motdText.collectAsState()
-    val appInfo by terminalViewModel.appInfo.collectAsState()
     val awaitingShellInput by blockEngineViewModel.awaitingShellInput.collectAsState()
-
-    var motdDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(activeId) { motdDismissed = false }
-
-    val ctx = LocalContext.current
-    val systemInfo = remember(appInfo) {
-        buildSystemInfo(ctx, appInfo)
-    }
-
 
     val sessionCount by terminalManager.sessionCountFlow.collectAsState()
 
@@ -1123,11 +1109,6 @@ internal fun ReadyScreen(
                     // constant — see rememberTerminalTopPadding.
                     topPadding = terminalTopPadding,
                     inputBarState = inputBarState,
-                    motdMode = motdMode,
-                    motdText = motdText,
-                    systemInfo = systemInfo,
-                    motdDismissed = motdDismissed,
-                    onDismissMotd = { motdDismissed = true },
                     awaitingShellInput = awaitingShellInput,
                     searchActive = searchActive,
                     searchQuery = searchQuery,
@@ -1186,14 +1167,6 @@ internal fun ReadyScreen(
                     // seam and the first row.
                     topPadding = 0.dp,
                     inputBarState = inputBarState,
-                    motdMode = motdMode,
-                    motdText = motdText,
-                    systemInfo = systemInfo,
-                    // The second pane does not repeat the welcome widget: it
-                    // would appear twice on one screen, in a box half the
-                    // width, saying nothing the first one has not.
-                    motdDismissed = true,
-                    onDismissMotd = {},
                     awaitingShellInput = awaitingShellInput,
                     searchActive = searchActive,
                     searchQuery = searchQuery,

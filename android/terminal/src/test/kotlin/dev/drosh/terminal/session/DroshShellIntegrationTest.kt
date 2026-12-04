@@ -1,6 +1,7 @@
 package dev.drosh.terminal.session
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,5 +38,55 @@ class DroshShellIntegrationTest {
         val snippet = DroshShellIntegration.startupSnippet("export FOO=1")
         val line = snippet.lines().first { it.contains("export FOO=1") }
         assertEquals("export FOO=1", line)
+    }
+
+    @Test
+    fun `the editor placeholder is replaced by the function body`() {
+        // The script is written literally, so a placeholder that survives is a
+        // command the shell tries to run and cannot find.
+        val script = DroshShellIntegration.renderScript(
+            template = """
+                if true; then
+                  __drosh_editor_function
+                fi
+            """,
+            editorFunction = "editor() {\n  :\n}",
+        )
+
+        assertFalse(script.contains("__drosh_editor_function"))
+        assertTrue(script.contains("editor() {"))
+    }
+
+    @Test
+    fun `the startup placeholder is replaced and then removed`() {
+        val script = DroshShellIntegration.renderScript(
+            template = "before\n__drosh_startup_command__\nafter",
+            editorFunction = "",
+            startup = "\n# The startup command from settings.toml.\necho hi\n",
+        )
+
+        assertFalse(script.contains("__drosh_startup_command__"))
+        assertTrue(script.contains("echo hi"))
+    }
+
+    @Test
+    fun `no startup command leaves no placeholder behind`() {
+        val script = DroshShellIntegration.renderScript(
+            template = "before\n__drosh_startup_command__\nafter",
+            editorFunction = "",
+            startup = "",
+        )
+
+        assertFalse(script.contains("__drosh_startup_command__"))
+    }
+
+    @Test
+    fun `zsh runs the startup command once before the first prompt`() {
+        val snippet = DroshShellIntegration.zshStartupSnippet("cd ~/projects")
+
+        assertTrue(snippet.contains("__drosh_startup_command()"))
+        assertTrue(snippet.contains("cd ~/projects"))
+        assertTrue(snippet.contains("precmd_functions+=(__drosh_startup_command)"))
+        assertEquals("", DroshShellIntegration.zshStartupSnippet("   "))
     }
 }

@@ -228,6 +228,8 @@ from `native/`, the pixels are drawn by our own OpenGL ES renderer, and the
 guest runs under chroot-ng instead of PRoot. The cdylib is `libdrosh.so`
 alongside `libghostty-vt.so`.
 
-The guest runtime left the repository with P4 (2026-10-20): chroot-ng is built
-and published by its own project, and Drosh consumes a pinned release asset
-(tag + SHA-256) instead of vendoring the source.
+The guest runtime's source is not in this repository: chroot-ng is built and
+published by its own project, and Drosh vendors a pinned release asset
+(tag + SHA-256) instead of the source. The binary itself is checked in at
+`android/linux/src/main/assets/libchrootng.so` so a build always carries the
+runtime the app expects.

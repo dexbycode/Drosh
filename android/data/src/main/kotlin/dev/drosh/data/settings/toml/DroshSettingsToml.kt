@@ -14,7 +14,6 @@ import dev.drosh.domain.settings.FontPack
 import dev.drosh.domain.settings.InputSettings
 import dev.drosh.domain.settings.KeyboardActivation
 import dev.drosh.domain.settings.MetaSettings
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SecuritySettings
 import dev.drosh.domain.settings.SessionSettings
 import dev.drosh.domain.settings.ShellSettings
@@ -101,8 +100,7 @@ internal object DroshSettingsToml {
             putBoolean("input", "command_prediction", commandPrediction)
         }
         with(settings.shell) {
-            putString("shell", "motd_mode", motdMode.tomlName())
-            putString("shell", "motd_text", motdText)
+            putString("shell", "shell", shell)
             putString("shell", "startup_command", startupCommand)
             putString("shell", "locale", locale)
         }
@@ -209,8 +207,7 @@ internal object DroshSettingsToml {
                 ),
             ),
             shell = base.shell.copy(
-                motdMode = MotdMode.fromString(document.getString("shell", "motd_mode", "")),
-                motdText = document.getString("shell", "motd_text", base.shell.motdText),
+                shell = document.getString("shell", "shell", base.shell.shell),
                 startupCommand = document.getString("shell", "startup_command", base.shell.startupCommand),
                 locale = document.getString("shell", "locale", base.shell.locale),
             ),
@@ -287,7 +284,6 @@ internal val SETTINGS_FILE_HEADER: String = """
 private fun ThemeMode.tomlName(): String = name.lowercase()
 private fun FontPack.tomlName(): String = name.lowercase()
 private fun CursorStyle.tomlName(): String = name.lowercase()
-private fun MotdMode.tomlName(): String = name.lowercase()
 private fun AutoLockTimeout.tomlName(): String = name.lowercase()
 private fun PanePresentation.tomlName(): String = name.lowercase()
 private fun TerminalMode.tomlName(): String = name.lowercase()

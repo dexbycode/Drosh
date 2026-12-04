@@ -41,9 +41,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # chroot-ng is vendored as a pinned release asset; the hash pins the
+      # bytes. The app targets SDK 28 so Android still allows exec from the
+      # app's writable storage (API 29+ blocks it under W^X).
       - name: Check the chroot-ng guest runtime
         env:
-          CHROOT_NG_SHA256: 29473e3609c9e7692a3b9ab3613129dbdb46f9a1fa393c52b49fc601d2c7a01e
+          CHROOT_NG_SHA256: 214ed9744d5540afd3504d343dc845519d07cf3de7b2d5f36a189420d6ad2e8e
         run: |
           set -euo pipefail
           runtime="android/linux/src/main/assets/libchrootng.so"

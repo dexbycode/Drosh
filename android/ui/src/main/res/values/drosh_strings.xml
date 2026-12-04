@@ -101,8 +101,12 @@
     <string name="settings_input_drosh_ime">Hide bar on Drosh Keyboard</string>
     <string name="settings_input_drosh_ime_desc">Drosh Keyboard has its own key row</string>
     <string name="settings_shell_choice">Shell</string>
+    <string name="settings_shell_default">Default shell</string>
     <string name="settings_shell_zsh">zsh</string>
     <string name="settings_shell_bash">bash</string>
+    <string name="settings_shell_fish">fish</string>
+    <string name="settings_shell_dash">dash</string>
+    <string name="settings_shell_sh">sh</string>
     <string name="settings_shell_choice_desc">The shell new sessions open in</string>
     <string name="settings_shell_omz_theme">Oh My Zsh theme</string>
     <string name="settings_shell_omz_plugins">Oh My Zsh plugins</string>

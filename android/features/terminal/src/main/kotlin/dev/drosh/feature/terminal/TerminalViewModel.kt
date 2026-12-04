@@ -2,11 +2,9 @@ package dev.drosh.feature.terminal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.BackgroundSettings
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.TerminalConfig
 import dev.drosh.domain.settings.ThemePalette
 import dev.drosh.domain.settings.SettingsStore
@@ -80,17 +78,6 @@ class TerminalViewModel @Inject constructor(
 
     val guestStartCommand: StateFlow<String> = settingsRepository.guestStartCommand
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
-
-    // ── MOTD ────────────────────────────────────────────────────────────────────
-
-    val motdMode: StateFlow<MotdMode> = settingsRepository.motdMode
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MotdMode.PlainText)
-
-    val motdText: StateFlow<String> = settingsRepository.motdText
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
-
-    val appInfo: StateFlow<AboutInfo?> = settingsRepository.appInfo
-        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     /**
      * Terminal colours, including a pair reserved for the text selection.

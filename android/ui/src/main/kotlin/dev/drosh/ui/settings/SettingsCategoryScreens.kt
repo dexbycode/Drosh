@@ -54,10 +54,9 @@ import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.MotdDefaults
 import dev.drosh.domain.settings.KeyboardActivation
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.PinLockRepository
+import dev.drosh.domain.settings.ShellKind
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.terminal.TerminalZoom
@@ -300,52 +299,30 @@ fun KeyboardCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSe
 
 @Composable
 fun ShellCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSettingsUpdate) {
-    var showMotdDialog by rememberSaveable { mutableStateOf(false) }
     var showStartupDialog by rememberSaveable { mutableStateOf(false) }
-    val defaultMotd = remember { MotdDefaults.DEFAULT_MOTD_TEXT }
 
     SettingsCategoryScreen(
         title = stringResource(R.string.settings_category_shell),
         onBack = onBack,
     ) {
         SettingsGroupColumn(
-            label = stringResource(R.string.settings_section_motd),
-            items = 2,
-        ) { index, cap ->
-            if (index == 0) {
-                SettingsTile(
-                    cap = cap,
-                    stacked = true,
-                    title = stringResource(R.string.settings_motd_show_as),
-                    icon = DroshIcons.Info,
-                    supporting = when (settings.shell.motdMode) {
-                        MotdMode.Disabled -> stringResource(R.string.settings_motd_disabled_desc)
-                        MotdMode.PlainText -> stringResource(R.string.settings_motd_plain_desc)
-                        MotdMode.Compose -> stringResource(R.string.settings_motd_compose_desc)
+            label = stringResource(R.string.settings_section_shell),
+            items = 1,
+        ) { _, cap ->
+            SettingsTile(
+                cap = cap,
+                stacked = true,
+                title = stringResource(R.string.settings_shell_default),
+                icon = DroshIcons.Terminal,
+                supporting = stringResource(R.string.settings_shell_choice_desc),
+            ) {
+                SettingsSegmented(
+                    options = ShellKind.choices.map { it to shellDisplayName(it) },
+                    selected = settings.shell.kind,
+                    onSelect = { kind ->
+                        onUpdate { it.copy(shell = it.shell.copy(shell = kind.path)) }
                     },
-                ) {
-                    SettingsSegmented(
-                        options = listOf(
-                            MotdMode.Disabled to stringResource(R.string.settings_motd_off),
-                            MotdMode.PlainText to stringResource(R.string.settings_motd_text),
-                            MotdMode.Compose to stringResource(R.string.settings_motd_card),
-                        ),
-                        selected = settings.shell.motdMode,
-                        onSelect = { mode ->
-                            onUpdate { it.copy(shell = it.shell.copy(motdMode = mode)) }
-                        },
-                    )
-                }
-            } else {
-                SettingsTile(
-                    cap = cap,
-                    title = stringResource(R.string.settings_motd_message),
-                    icon = DroshIcons.Pencil,
-                    supporting = settings.shell.motdText.lineSequence()
-                        .firstOrNull { it.isNotBlank() }
-                        ?: stringResource(R.string.settings_motd_empty),
-                    onClick = { showMotdDialog = true },
-                ) { SettingsChevron() }
+                )
             }
         }
 
@@ -367,19 +344,6 @@ fun ShellCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSetti
         }
     }
 
-    if (showMotdDialog) {
-        MotdTextDialog(
-            initialText = settings.shell.motdText.ifBlank { defaultMotd },
-            onDismiss = { showMotdDialog = false },
-            onConfirm = { text ->
-                onUpdate { it.copy(shell = it.shell.copy(motdText = text)) }
-            },
-            onRestoreDefault = {
-                onUpdate { it.copy(shell = it.shell.copy(motdText = defaultMotd)) }
-            },
-        )
-    }
-
     if (showStartupDialog) {
         StartupCommandDialog(
             initial = settings.shell.startupCommand,
@@ -389,6 +353,16 @@ fun ShellCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSetti
             },
         )
     }
+}
+
+/** The picker's label for a shell. The path itself is the stored value. */
+@Composable
+private fun shellDisplayName(kind: ShellKind): String = when (kind) {
+    ShellKind.BASH -> stringResource(R.string.settings_shell_bash)
+    ShellKind.ZSH -> stringResource(R.string.settings_shell_zsh)
+    ShellKind.FISH -> stringResource(R.string.settings_shell_fish)
+    ShellKind.DASH -> stringResource(R.string.settings_shell_dash)
+    ShellKind.SH -> stringResource(R.string.settings_shell_sh)
 }
 
 @Composable

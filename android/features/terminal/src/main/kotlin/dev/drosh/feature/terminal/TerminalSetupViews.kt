@@ -121,8 +121,6 @@ import dev.drosh.domain.session.SessionState
 import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.domain.settings.AboutInfo
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell

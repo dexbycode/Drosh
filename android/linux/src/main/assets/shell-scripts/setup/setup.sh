@@ -3,8 +3,9 @@
 #   setup.sh — runs INSIDE the guest via `bash -s` (see UbuntuBootstrap).
 #
 # Everything the terminal needs, in order: DNS and hosts, apt sources, the
-# bash prompt, a deb-cache purge and the completion marker. No package
-# installs, no extra shells — bash is the only guest shell.
+# bash prompt and the completion marker. Bash is the only shell installed by
+# default; DROSH_EXTRA_SHELLS may name more (e.g. "zsh fish") for a build that
+# wants the picker's other shells available without a manual apt install.
 #
 # Idempotent: every file is rewritten with a fixed value and cleaning an
 # already-empty cache is harmless, so re-running is safe.
@@ -75,6 +76,17 @@ BASHRC
 write_bashrc /root/.bashrc
 if [ -d /home ]; then
     write_bashrc /home/.bashrc
+fi
+
+# Optional extra shells. The picker offers bash, zsh, fish, dash and sh, but
+# only bash is in the image by default; a caller that wants the others can
+# name them here. Unset (the normal case) installs nothing.
+if [ -n "${DROSH_EXTRA_SHELLS:-}" ]; then
+    echo "setup: installing extra shells: ${DROSH_EXTRA_SHELLS}..."
+    DEBIAN_FRONTEND=noninteractive apt-get update
+    # Word splitting is intentional: the value is a space-separated package list.
+    # shellcheck disable=SC2086
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${DROSH_EXTRA_SHELLS}
 fi
 
 echo "setup: writing completion marker..."

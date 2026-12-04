@@ -91,7 +91,7 @@ Rust half: `native/` (`libdrosh.so`); Kotlin half: `android/terminal/.../engine/
 | Durum | Alan |
 |---|---|
 | ✅ **Var** | Ghostty VT + Rust core + OpenGL renderer; blok modu ve gerçek exit code; pinch-zoom, fling, selection, search, URL, mouse, kitty graphics; 8 agent tool + 4 protokol; SSH vault; editör + syntax highlighting; yedekleme/restore; split pane + floating window; tema store; PIN; 10 dilde kaynaklar |
-| 🔄 **Devam ediyor** | Çeviri açığı (8 dilde 336 anahtar); ligature/triangle pass'in cihazda görsel doğrulaması; büyük sınıfların kalan bölünmesi (`FrameRenderer` 1825, `TerminalReadyScreen` 1632, `TerminalSessionCoordinator` ~2763); `mmuhofy/chroot-ng` fork'una yerel patch planı; dağıtım kanalı kararı |
+| 🔄 **Devam ediyor** | Çeviri açığı (8 dilde 336 anahtar); ligature/triangle pass'in cihazda görsel doğrulaması; büyük sınıfların kalan bölünmesi (`FrameRenderer` 1825, `TerminalReadyScreen` 1632, `TerminalSessionCoordinator` ~2763); `dexbycode/chroot-ng` fork'una yerel patch planı; dağıtım kanalı kararı |
 | ⚠️ **Sorunlu / karar bekliyor** | `targetSdk` 28; debug anahtarıyla imza; ilk sürüm notları (CHANGELOG'da sürüm bölümü yok); README'de görsel yok; Play için privacy policy/data-safety; F-Droid metadata |
 | ❌ **Yok** | Ghost text, semantic output colouring, Command DNA, SSH SFTP/jump host/port forwarding, kendi imzalı release anahtarımız, F-Droid/Play varlığı, i18n doğrulama aracı (bilerek silindi) |
 
