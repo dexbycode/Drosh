@@ -14,11 +14,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The device the app is running on, for the drawer's identity row.
+ * The device the app is running on, for the settings header's identity row.
  *
  * Resolved off the composition and never on the critical path: the row
  * renders a monogram until this has an answer, and a slow or failing lookup
- * leaves it that way rather than holding the drawer open.
+ * leaves it that way rather than holding the screen open.
  */
 @HiltViewModel
 class DeviceIdentityViewModel @Inject constructor(

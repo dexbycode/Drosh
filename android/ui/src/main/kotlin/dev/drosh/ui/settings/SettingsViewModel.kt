@@ -10,7 +10,6 @@ import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.terminal.TerminalZoom
@@ -133,6 +132,9 @@ class SettingsViewModel @Inject constructor(
     val terminalTextColor: StateFlow<String> = settings.terminalTextColor
         .stateIn(viewModelScope, SharingStarted.Eagerly, "#E8E8E8")
 
+    val shellPath: StateFlow<String> = settings.shellPath
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "/bin/bash")
+
     val guestStartCommand: StateFlow<String> = settings.guestStartCommand
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
@@ -144,14 +146,6 @@ class SettingsViewModel @Inject constructor(
 
     val autoLockTimeout: StateFlow<String> = settings.autoLockTimeout
         .stateIn(viewModelScope, SharingStarted.Eagerly, "Immediately")
-
-    // ── MOTD ────────────────────────────────────────────────────────────────────
-
-    val motdMode: StateFlow<MotdMode> = settings.motdMode
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MotdMode.PlainText)
-
-    val motdText: StateFlow<String> = settings.motdText
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     // ── Setters ───────────────────────────────────────────────────────────────
 
@@ -181,6 +175,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setTerminalTextColor(hex) }
     }
 
+    fun setShellPath(path: String) {
+        viewModelScope.launch { settings.setShellPath(path) }
+    }
+
     fun setGuestStartCommand(command: String) {
         viewModelScope.launch { settings.setGuestStartCommand(command) }
     }
@@ -196,18 +194,6 @@ class SettingsViewModel @Inject constructor(
     fun setAutoLockTimeout(timeout: AutoLockTimeout) {
         viewModelScope.launch { settings.setAutoLockTimeout(timeout.name) }
     }
-
-    // ── MOTD Setters ─────────────────────────────────────────────────────────────
-
-    fun setMotdMode(mode: MotdMode) {
-        viewModelScope.launch { settings.setMotdMode(mode) }
-    }
-
-    fun setMotdText(text: String) {
-        viewModelScope.launch { settings.setMotdText(text) }
-    }
-
-    // ── App Info ────────────────────────────────────────────────────────────────
 
     // ── App Info ────────────────────────────────────────────────────────────────
 

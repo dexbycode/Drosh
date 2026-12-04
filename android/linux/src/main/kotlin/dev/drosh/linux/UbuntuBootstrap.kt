@@ -316,7 +316,10 @@ class UbuntuBootstrap(private val context: Context) {
         val pb = ProcessBuilder(argv)
         pb.environment().clear()
         pb.environment()["TERM"] = "xterm-256color"
-        pb.directory(File(rootfs))
+        // The parent, not the rootfs itself: forking inside the directory the
+        // guest is about to become root of gives the child a cwd it resolves
+        // against two different roots. ChrootNgRunner does the same.
+        pb.directory(File(rootfs).parentFile ?: File(rootfs))
         pb.redirectErrorStream(true)
 
         val process = pb.start()
@@ -386,7 +389,7 @@ class UbuntuBootstrap(private val context: Context) {
         val pb = ProcessBuilder(argv)
         pb.environment().clear()
         pb.environment()["TERM"] = "xterm-256color"
-        pb.directory(File(rootfs))
+        pb.directory(File(rootfs).parentFile ?: File(rootfs))
         pb.redirectErrorStream(true)
 
         val process = pb.start()

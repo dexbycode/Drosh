@@ -86,6 +86,11 @@ class ComponentStore(private val context: Context) {
                 temporary.delete()
                 return null
             }
+            // chroot-ng is executed, not loaded, and a downloaded copy arrives
+            // without the executable bit the APK asset staging gives it.
+            if (ComponentId.fromKey(release.id) == ComponentId.CHROOT_NG) {
+                target.setExecutable(true, false)
+            }
             InstalledState(
                 version = release.version,
                 sha256 = release.sha256.lowercase(),

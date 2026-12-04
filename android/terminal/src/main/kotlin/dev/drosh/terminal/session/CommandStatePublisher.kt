@@ -62,6 +62,15 @@ class CommandStatePublisher(
     private var bound: ShellSession? = null
 
     /**
+     * What the shell behind [bound] is able to report.
+     *
+     * A dash or sh session has no prompt hook, so the engine never sees a mark
+     * and the snapshot must not claim full integration. Kept beside the bound
+     * session so a later poll cannot pick up a level from a different pane.
+     */
+    private var boundLevel: ShellIntegrationLevel = ShellIntegrationLevel.FULL
+
+    /**
      * The snapshot of the previous poll, so a phase that has not moved does not
      * publish a new value — and so a running command keeps its start time.
      */
@@ -72,10 +81,18 @@ class CommandStatePublisher(
      *
      * The engine reports its state on demand rather than pushing it, so the
      * caller polls [poll] from the same watch that already reads the viewport.
+     *
+     * @param level the most the shell can report. It is a capability, not a
+     *   promise: a bash older than 5.1 still starts, but its marks degrade on
+     *   their own.
      */
-    fun bind(session: ShellSession?) {
-        if (bound === session) return
+    fun bind(
+        session: ShellSession?,
+        level: ShellIntegrationLevel = ShellIntegrationLevel.FULL,
+    ) {
+        if (bound === session && boundLevel == level) return
         bound = session
+        boundLevel = level
         activity.reset()
         last = CommandSnapshot()
         _state.value = CommandSnapshot()
@@ -147,7 +164,7 @@ class CommandStatePublisher(
             startedAtElapsedMs = started,
             endedAtElapsedMs = ended,
             exitCode = state.exitStatus,
-            level = ShellIntegrationLevel.FULL,
+            level = boundLevel,
             cwd = state.workingDirectory.orEmpty(),
         )
     }

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
  *  - Terminal background color (hex string)
  *  - Accent color (hex string)
  *  - Terminal text color (hex string)
- *  - MOTD mode (Disabled / PlainText / Compose) + custom text
+ *  - Guest shell path and startup command
  *
  */
 interface SettingsRepository {
@@ -55,6 +55,16 @@ interface SettingsRepository {
 
     /** Persists the mouse-reporting flag. */
     suspend fun setMouseReporting(enabled: Boolean)
+
+    /**
+     * Hot stream of the command-prediction flag. Emits true on first launch:
+     * the suggestions come from the session's own history and never leave the
+     * device, so they are on until the user says otherwise.
+     */
+    val commandPrediction: Flow<Boolean>
+
+    /** Persists the command-prediction flag. */
+    suspend fun setCommandPrediction(enabled: Boolean)
 
     /**
      * Hot stream of the bell's flag. Emits true on first launch: a terminal
@@ -101,14 +111,24 @@ interface SettingsRepository {
     suspend fun setTerminalTextColor(hex: String)
 
     /**
-     * Custom guest start command (e.g. `/bin/bash --login --norc`).
-     * Empty string = use default (shell + `--login`).
+     * The guest shell, as an absolute path (`/bin/bash`, `/usr/bin/zsh`, …).
+     * Emits `/bin/bash` on first launch.
+     */
+    val shellPath: Flow<String>
+
+    /** Persists the guest shell path. */
+    suspend fun setShellPath(path: String)
+
+    /**
+     * A command to run when an interactive session's shell starts.
      *
-     * WARNING: Experimental. Changing this can break terminal sessions.
+     * It rides in the shell-integration rc script rather than in the argv:
+     * `shell -c <command>` runs the command and exits. Empty means nothing is
+     * run.
      */
     val guestStartCommand: Flow<String>
 
-    /** Persists the custom guest start command. */
+    /** Persists the startup command. */
     suspend fun setGuestStartCommand(command: String)
 
     /** Hot stream of the cursor style preference. Emits Block on first launch. */
@@ -137,27 +157,6 @@ interface SettingsRepository {
 
     /** Persists the UI locale tag. Pass "" to follow the system locale. */
     suspend fun setLocale(tag: String)
-
-    // ── MOTD (Message of the Day) ─────────────────────────────────────────────
-
-    /**
-     * How the shell greeting (MOTD) is rendered when a PTY session connects.
-     * Default: [MotdMode.PlainText].
-     */
-    val motdMode: Flow<MotdMode>
-
-    /** Persists the MOTD rendering mode. */
-    suspend fun setMotdMode(mode: MotdMode)
-
-    /**
-     * Custom MOTD text shown when [motdMode] is [MotdMode.PlainText] (echoed by
-     * the shell) or [MotdMode.Compose] (rendered by the UI widget).
-     * Multi-line, ANSI-free. Default: the Drosh welcome banner.
-     */
-    val motdText: Flow<String>
-
-    /** Persists the MOTD text. */
-    suspend fun setMotdText(text: String)
 }
 
 /**

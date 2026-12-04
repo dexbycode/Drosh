@@ -30,11 +30,11 @@ Reports will be reviewed and investigated. Please allow time for assessment and 
 
 ### Ubuntu Runtime
 
-Drosh provides a persistent, virtual Ubuntu environment powered by a modified fork of `fake-chroot-ng`.
+Drosh provides a persistent, virtual Ubuntu environment powered by `chroot-ng`, a fork of `fake-chroot-ng` (vendored as a pinned release asset, currently v1.6.0).
 
 The current implementation:
 
-- Uses a modified upstream runtime.
+- Uses the chroot-ng runtime.
 - Does not rely on `ptrace`-based syscall tracing.
 - Starts the Ubuntu environment with the `root` user by default.
 - Maintains its filesystem state across restarts.

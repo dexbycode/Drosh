@@ -41,9 +41,9 @@ class TomlDocumentTest {
     @Test
     fun `strings survive quotes backslashes and newlines`() {
         val banner = "  welcome \"user\" \\ path\n  second line\ttabbed"
-        val document = TomlDocument().apply { putString("shell", "motd_text", banner) }
+        val document = TomlDocument().apply { putString("shell", "banner_text", banner) }
 
-        assertEquals(banner, TomlDocument.parse(document.render()).getString("shell", "motd_text", ""))
+        assertEquals(banner, TomlDocument.parse(document.render()).getString("shell", "banner_text", ""))
     }
 
     @Test
@@ -56,12 +56,12 @@ class TomlDocumentTest {
             theme_mode = "dark" # trailing comment
 
             [shell]
-            motd_text = "line with # inside"
+            banner_text = "line with # inside"
             """.trimIndent(),
         )
         assertEquals("dark", parsed.getString("appearance", "theme_mode", ""))
         // The hash inside the quotes is data, not a comment.
-        assertEquals("line with # inside", parsed.getString("shell", "motd_text", ""))
+        assertEquals("line with # inside", parsed.getString("shell", "banner_text", ""))
     }
 
     @Test
@@ -126,7 +126,7 @@ class TomlDocumentTest {
     @Test
     fun `an unknown escape is refused`() {
         try {
-            TomlDocument.parse("[shell]\nmotd_text = \"a\\qb\"\n")
+            TomlDocument.parse("[shell]\nbanner_text = \"a\\qb\"\n")
             fail("expected a TomlParseException")
         } catch (e: TomlParseException) {
             assertTrue(e.message!!.contains("unknown escape"))

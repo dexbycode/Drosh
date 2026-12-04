@@ -43,7 +43,7 @@ object ComponentLoader {
             // chroot-ng is not loaded; it is staged where it can be run. The
             // path the bootstrap uses is overridden when a downloaded copy is
             // active, so an update takes effect on the next process start.
-            stageChrootNg(context, store)
+            stageChrootNg(store)
 
             // The VT engine: a downloaded copy wins, but only if it is intact.
             val downloadedVt = store.downloadedLibrary(ComponentId.GHOSTTY_VT, null)
@@ -74,15 +74,24 @@ object ComponentLoader {
      * copy, or it fails its checksum, the bundled asset path is used and the
      * override is cleared.
      */
-    private fun stageChrootNg(context: Context, store: ComponentStore) {
+    private fun stageChrootNg(store: ComponentStore) {
         val state = store.installed(ComponentId.CHROOT_NG)
-        if (state?.source != InstallSource.DOWNLOADED) return
-        val file = store.downloadedLibrary(ComponentId.CHROOT_NG, state.sha256)
-        if (file == null) return
+        val file = state
+            ?.takeIf { it.source == InstallSource.DOWNLOADED }
+            ?.let { store.downloadedLibrary(ComponentId.CHROOT_NG, it.sha256) }
+        if (file == null) {
+            // A rolled-back or failed download must not leave a stale override
+            // behind: the bootstrap would keep running a copy the user asked
+            // to stop using.
+            System.clearProperty(CHROOT_NG_OVERRIDE)
+            return
+        }
         // The bootstrap is constructed later by the session layer; the override
         // is recorded here so it can be read without a second store lookup.
-        System.setProperty("dev.drosh.chrootNg.override", file.absolutePath)
+        System.setProperty(CHROOT_NG_OVERRIDE, file.absolutePath)
     }
+
+    private const val CHROOT_NG_OVERRIDE = "dev.drosh.chrootNg.override"
 
     /** Forget a previous failure, so a retry after an install can succeed. */
     @Synchronized

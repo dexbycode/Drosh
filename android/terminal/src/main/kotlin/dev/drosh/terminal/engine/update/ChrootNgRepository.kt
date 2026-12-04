@@ -39,7 +39,7 @@ class ChrootNgRepository : UpdateRepository {
         httpGetBytes(release.url)
 
     private suspend fun releases(): List<GhRelease>? {
-        val body = httpGetText("https://api.github.com/repos/mmuhofy/chroot-ng/releases?per_page=20")
+        val body = httpGetText("https://api.github.com/repos/dexbycode/chroot-ng/releases?per_page=20")
             ?: return null
         val list = runCatching { UpdateJson.decodeFromString<List<GhRelease>>(body) }.getOrNull()
             ?: return null

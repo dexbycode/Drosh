@@ -16,7 +16,7 @@ nor the old PRoot binary is in the tree or in the APK.
 |---|---|---|---|
 | All Drosh-authored source — app, UI, domain, data, agent, SSH, theme, core, terminal, editor wrapper, Linux guest, Rust half | `android/`, `native/` | **Apache-2.0** | written by the project; reuse without copyleft |
 | VT engine | `libghostty-vt.so`, fetched by `tools/fetch-ghostty-vt.sh` | **MIT** | Ghostty v1.4.0, checksum-verified, not committed — [`LICENSES/MIT-Ghostty.txt`](LICENSES/MIT-Ghostty.txt) |
-| Guest runtime | `android/linux/src/main/assets/libchrootng.so` | **Apache-2.0** | pinned release of `mmuhofy/chroot-ng` (a fork of [`sylirre/fake-chroot-ng`](https://github.com/sylirre/fake-chroot-ng)); copy in `android/linux/src/main/assets/licenses/chroot-ng-LICENSE.txt` |
+| Guest runtime | `android/linux/src/main/assets/libchrootng.so` | **Apache-2.0** | pinned release of `dexbycode/chroot-ng` (a fork of [`sylirre/fake-chroot-ng`](https://github.com/sylirre/fake-chroot-ng)); copy in `android/linux/src/main/assets/licenses/chroot-ng-LICENSE.txt` |
 | Editor component | `io.github.rosemoe:editor`, `language-textmate` | **LGPL-2.1-or-later** | third-party dependency, used unmodified — [`android/features/editor/NOTICE.md`](android/features/editor/NOTICE.md) |
 | TextMate grammars | `android/features/editor/src/main/assets/textmate/` | **MIT** | upstream grammars, unmodified — `PROVENANCE.md` beside them |
 | Fonts | `android/theme/src/main/res/font/` | **OFL-1.1** | Geist, Inter, JetBrains Mono — [`LICENSES/fonts/`](LICENSES/fonts/), shipped under their reserved names |
@@ -28,7 +28,7 @@ nor the old PRoot binary is in the tree or in the APK.
 interception cost too much on a phone. chroot-ng is ptrace-free: seccomp traps
 only path-bearing syscalls and its own ELF loader runs static, Go and Rust
 guest binaries. Upstream is `sylirre/fake-chroot-ng`; Drosh consumes its own
-fork, `mmuhofy/chroot-ng`, as a pinned release asset with a verified SHA-256.
+fork, `dexbycode/chroot-ng`, as a pinned release asset with a verified SHA-256.
 Local patches to that fork are planned. If a patched binary is ever shipped,
 its source stays public and the Apache-2.0 NOTICE requirements follow it —
 see [`CREDITS.md`](CREDITS.md).
