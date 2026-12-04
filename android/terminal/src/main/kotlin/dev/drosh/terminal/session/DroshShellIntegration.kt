@@ -33,7 +33,7 @@ import java.io.File
  *    then hands `ZDOTDIR` back so `.zshrc` and the rest are read as usual.
  *  - **fish** gets `--init-command`, which runs after `config.fish` and before
  *    the first prompt, so the user's configuration is already loaded.
- *  - **dash**/**sh** have no prompt hook. They only get the startup command,
+ *  - dash and sh have no prompt hook. They only get the startup command,
  *    delivered through `ENV`, and the emulator reports
  *    [dev.drosh.domain.terminal.ShellIntegrationLevel.NONE].
  *  - **anything else** gets the locale and nothing else.
