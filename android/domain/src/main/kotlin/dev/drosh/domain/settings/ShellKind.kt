@@ -23,7 +23,7 @@ enum class ShellKind(
     /** The absolute guest path, and the value stored in `settings.toml`. */
     val path: String,
     /** The shell's short name, as `/etc/shells` spells it. */
-    val name: String,
+    val shellName: String,
     /**
      * The file the shell reads for an interactive session, relative to the
      * guest home. `null` when the shell has no file Drosh should create.
@@ -33,31 +33,31 @@ enum class ShellKind(
 ) {
     BASH(
         path = "/bin/bash",
-        name = "bash",
+        shellName = "bash",
         rcFile = ".bashrc",
         integrationLevel = ShellIntegrationLevel.FULL,
     ),
     ZSH(
         path = "/usr/bin/zsh",
-        name = "zsh",
+        shellName = "zsh",
         rcFile = ".zshrc",
         integrationLevel = ShellIntegrationLevel.FULL,
     ),
     FISH(
         path = "/usr/bin/fish",
-        name = "fish",
+        shellName = "fish",
         rcFile = ".config/fish/config.fish",
         integrationLevel = ShellIntegrationLevel.FULL,
     ),
     DASH(
         path = "/bin/dash",
-        name = "dash",
+        shellName = "dash",
         rcFile = ".profile",
         integrationLevel = ShellIntegrationLevel.NONE,
     ),
     SH(
         path = "/bin/sh",
-        name = "sh",
+        shellName = "sh",
         rcFile = ".profile",
         integrationLevel = ShellIntegrationLevel.NONE,
     ),
@@ -77,7 +77,7 @@ enum class ShellKind(
          */
         fun fromPath(path: String?): ShellKind {
             val name = path?.trim()?.substringAfterLast('/')?.lowercase()
-            return entries.firstOrNull { it.name == name } ?: SH
+            return entries.firstOrNull { it.shellName == name } ?: SH
         }
 
         /** Every shell Drosh offers in the picker, in display order. */
