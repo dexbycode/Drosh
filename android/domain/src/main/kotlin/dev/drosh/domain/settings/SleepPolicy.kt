@@ -47,10 +47,23 @@ enum class ScreenSleep {
 
     /** The display stays on while a terminal pane is visible. */
     KeepAwake,
+
+    /**
+     * The terminal darkens itself after a spell with no touch.
+     *
+     * Not the system's timeout: the process keeps running and the session
+     * stays up, only the grid is covered. A terminal left on a desk reading
+     * `tail -f` should not light the room at three in the morning.
+     */
+    Veil,
     ;
 
     /** The file's spelling: the same `keep_awake` key older builds wrote. */
-    val tomlName: String get() = if (this == KeepAwake) "keep_awake" else "system"
+    val tomlName: String get() = when (this) {
+        System -> "system"
+        KeepAwake -> "keep_awake"
+        Veil -> "veil"
+    }
 
     companion object {
         fun fromToml(value: String?): ScreenSleep? {

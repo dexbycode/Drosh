@@ -179,6 +179,18 @@ class TerminalViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, TerminalAppearance.DEFAULT)
 
+    /**
+     * Writes one change to the settings file from a control on this screen.
+     *
+     * The session sheet edits the same keys the Settings app does — the
+     * working directory and the two sleeps — and it edits them through the
+     * store rather than through a copy of its own, so the file stays the one
+     * place the truth lives.
+     */
+    fun updateSettings(transform: (DroshSettings) -> DroshSettings) {
+        viewModelScope.launch { store.update(transform) }
+    }
+
     init {
         viewModelScope.launch {
             // Follows the stored default, so a change made in Settings reaches

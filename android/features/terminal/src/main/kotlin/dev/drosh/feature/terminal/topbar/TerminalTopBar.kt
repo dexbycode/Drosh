@@ -205,6 +205,13 @@ fun TerminalTopBar(
      * for, and the name beside it opens the same grid by its recents.
      */
     onOpenSessions: () -> Unit,
+    /**
+     * Opens the active session's own sheet: its directory, its sleeps and its
+     * lifecycle. The name beside the chevron is the one control that says
+     * *which* terminal is on screen, so it is the one that answers questions
+     * about it.
+     */
+    onOpenSessionSheet: () -> Unit = {},
     /** True while a second pane is open. */
     isSplit: Boolean = false,
     /** True when that second pane is floating rather than docked. */
@@ -218,16 +225,10 @@ fun TerminalTopBar(
     onToggleSystemOverlay: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // The name, and only the name: tapping it opens the session's own sheet,
+    // which carries the switcher's entry point. The dropdown that used to hang
+    // off this pill listed the same sessions the grid does, one screen early.
     val activeName by viewModel.activeName.collectAsStateWithLifecycle()
-    val activeId by viewModel.activeId.collectAsStateWithLifecycle()
-    // The switcher's list: the sessions that are actually open, newest first.
-    val sessions by viewModel.allSessions.collectAsStateWithLifecycle()
-    val openSessions = remember(sessions) {
-        sessions
-            .filter { it.state != dev.drosh.domain.session.SessionState.Closed }
-            .sortedByDescending { it.lastUsedAtMs }
-    }
-    var sessionMenuExpanded by remember { mutableStateOf(false) }
 
     val statusBarH = statusBarHeight()
 
@@ -349,7 +350,7 @@ fun TerminalTopBar(
                         modifier = Modifier
                             .height(rowHeight)
                             .widthIn(min = SESSION_SWITCHER_MIN_WIDTH, max = SESSION_SWITCHER_MAX_WIDTH),
-                        onClick = { sessionMenuExpanded = true },
+                        onClick = { onOpenSessionSheet() },
                     ) {
                         Row(
                             modifier = Modifier
@@ -377,44 +378,6 @@ fun TerminalTopBar(
                         }
                     }
 
-                    DroshDropdownMenu(
-                        expanded = sessionMenuExpanded,
-                        onDismissRequest = { sessionMenuExpanded = false },
-                        title = activeName.orEmpty(),
-                        offset = DpOffset(0.dp, 14.dp),
-                        density = DroshMenuDensity.Slim,
-                        items = buildList {
-                            openSessions.forEach { session ->
-                                add(
-                                    DroshMenuItem(
-                                        id = "session:${session.id}",
-                                        label = if (session.id == activeId) {
-                                            "✓  ${session.name}"
-                                        } else {
-                                            session.name
-                                        },
-                                        icon = DroshIcons.SquareTerminal,
-                                    ),
-                                )
-                            }
-                            add(
-                                DroshMenuItem(
-                                    id = MENU_ALL_SESSIONS,
-                                    label = stringResource(R.string.topbar_all_sessions),
-                                    icon = DroshIcons.SessionGrid,
-                                    dividerBefore = openSessions.isNotEmpty(),
-                                ),
-                            )
-                        },
-                        onItemClick = { item ->
-                            sessionMenuExpanded = false
-                            when {
-                                item.id == MENU_ALL_SESSIONS -> onOpenSessions()
-                                item.id.startsWith("session:") ->
-                                    viewModel.activate(item.id.removePrefix("session:"))
-                            }
-                        },
-                    )
                 }
             }
 

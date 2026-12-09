@@ -216,6 +216,7 @@ fun TerminalCategory(
                     options = listOf(
                         ScreenSleep.System to stringResource(R.string.settings_screen_sleep_system),
                         ScreenSleep.KeepAwake to stringResource(R.string.settings_screen_sleep_keep),
+                        ScreenSleep.Veil to stringResource(R.string.settings_screen_sleep_veil),
                     ),
                     selected = settings.terminal.screenSleep,
                     onSelect = { policy ->

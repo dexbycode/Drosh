@@ -118,6 +118,7 @@ import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.CpuSleep
+import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
@@ -129,6 +130,9 @@ import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop
 import dev.drosh.domain.settings.SettingsRepository
 // Termux view removed — engine is the only terminal now.
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Properties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -141,6 +145,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -388,6 +393,10 @@ internal fun ReadyScreen(
      * card is the dismissal.
      */
     var sessionsGridOpen by remember { mutableStateOf(false) }
+
+    /** The active session's own sheet: directory, sleeps, lifecycle. */
+    var sessionSheetOpen by remember { mutableStateOf(false) }
+    val activeSessionName by sessionSwitcherViewModel.activeName.collectAsStateWithLifecycle()
 
     /**
      * The program each session has in the foreground, refreshed while the grid
@@ -1010,6 +1019,20 @@ internal fun ReadyScreen(
      * The tab is named after the command's first words, which is what makes
      * four of them distinguishable in the session grid.
      */
+    /** Restarts the session on screen, whichever engine owns it. */
+    fun restartSession() {
+        val engine = terminalManager.focusedTerminal()
+        if (engine != null) {
+            val command = terminalManager.guestCommand()
+            if (command != null) {
+                engine.stop()
+                engine.start(command)
+            }
+        } else {
+            terminalManager.restartCurrentTab()
+        }
+    }
+
     fun runSelectionInNewTab(command: String) {
         val trimmed = command.trim()
         if (trimmed.isEmpty()) return
@@ -1045,13 +1068,45 @@ internal fun ReadyScreen(
     val appearScale = 1f
     val appearAlpha = 1f
 
+    // Every touch anywhere on the screen, for the veil's idle timer. A shared
+    // flow rather than a state read: a state at the root would recompose the
+    // whole terminal on every pointer event just to restart a countdown.
+    val touchEvents = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    var veiled by remember { mutableStateOf(false) }
+
+    LaunchedEffect(appearance.terminal.screenSleep) {
+        veiled = false
+        if (appearance.terminal.screenSleep != ScreenSleep.Veil) return@LaunchedEffect
+        while (true) {
+            // A touch restarts the countdown; no touch for the whole window
+            // means the panel has been looked away from, and the next touch
+            // both wakes it and starts over.
+            val touched = withTimeoutOrNull(VEIL_AFTER_MILLIS) { touchEvents.first() }
+            if (touched == null) {
+                veiled = true
+                touchEvents.first()
+                veiled = false
+            }
+        }
+    }
+
     Box(
         // One surface behind the terminal and the grid. The grid slides over
         // it, so a light terminal must not be able to show the window through
         // a gap at the screen's edges.
         modifier = Modifier
             .fillMaxSize()
-            .background(DroshSurface),
+            .background(DroshSurface)
+            // Observing, not consuming: the terminal, the chrome and the
+            // sheets all still get their touches.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        touchEvents.tryEmit(Unit)
+                    }
+                }
+            },
     ) {
     Box(
         modifier = Modifier
@@ -1299,26 +1354,38 @@ internal fun ReadyScreen(
                     findState = null
                     searchActive = true
                 },
-                onRefresh = {
-                    // The engine's terminal owns its session, so the refresh
-                    // restarts that session; the vendored path restarts the
-                    // session the manager owns.
-                    val engine = terminalManager.focusedTerminal()
-                    if (engine != null) {
-                        val command = terminalManager.guestCommand()
-                        if (command != null) {
-                            engine.stop()
-                            engine.start(command)
-                        }
-                    } else {
-                        terminalManager.restartCurrentTab()
-                    }
+                onRefresh = { restartSession() },
+                onOpenSessionSheet = {
+                    hideKeyboard()
+                    sessionSheetOpen = true
                 },
                 onOpenSessions = {
                     hideKeyboard()
                     sessionsGridOpen = true
                 },
         )
+
+        if (sessionSheetOpen) {
+            TerminalSessionSheet(
+                sessionName = activeSessionName.orEmpty(),
+                settings = appearance.terminal,
+                listDirectories = { path -> terminalManager.listGuestDirectories(path) },
+                onUpdate = terminalViewModel::updateSettings,
+                onDismiss = { sessionSheetOpen = false },
+                onSwitchSessions = {
+                    sessionSheetOpen = false
+                    sessionsGridOpen = true
+                },
+                onRestart = {
+                    sessionSheetOpen = false
+                    restartSession()
+                },
+                onClose = {
+                    sessionSheetOpen = false
+                    terminalManager.closeTab(terminalManager.getActiveTabIndexSnapshot())
+                },
+            )
+        }
 
         if (browserUrl != null) {
             BackHandler {
@@ -1699,8 +1766,30 @@ internal fun ReadyScreen(
         )
     }
 
+    // The veil, over everything: the guest is still running behind it, which
+    // is the whole point of covering the grid rather than letting the system
+    // turn the display off.
+    if (veiled) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.terminal_veil_hint),
+                color = Color(0xFF6E7078),
+                fontFamily = LocalFontSet.current.sans,
+                fontSize = 13.sp,
+            )
+        }
+    }
+
     }
 }
+
+/** How long the screen stays lit before the veil covers it. */
+private const val VEIL_AFTER_MILLIS = 30_000L
 
 
 /**
