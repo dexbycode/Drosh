@@ -105,7 +105,7 @@ val boundaryRules = listOf(
     // Known debt — must reach 0. `data -> terminal` clears in P3.
     // It was 22 before the guest moved to its own module: the nine imports of
     // the rootfs, the bootstrap and the archive were part of it.
-    "data|dev.drosh.terminal|16",
+    "data|dev.drosh.terminal|14",
 )
 
 // Rules inside one module: the files of a source package must not import a

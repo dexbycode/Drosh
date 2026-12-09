@@ -131,7 +131,7 @@ failure. A rule nobody can check is a comment, not a rule.
 
 | Rule | Baseline | Cleared by |
 |---|---:|---|
-| `data → terminal` | 16 | P3 |
+| `data → terminal` | 14 | P3 |
 
 ---
 
