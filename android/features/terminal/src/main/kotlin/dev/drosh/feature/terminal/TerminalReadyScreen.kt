@@ -396,7 +396,7 @@ internal fun ReadyScreen(
 
     /** The active session's own sheet: directory, sleeps, lifecycle. */
     var sessionSheetOpen by remember { mutableStateOf(false) }
-    val activeSessionName by sessionSwitcherViewModel.activeName.collectAsStateWithLifecycle()
+    val sheetSessionName by sessionSwitcherViewModel.activeName.collectAsStateWithLifecycle()
 
     /**
      * The program each session has in the foreground, refreshed while the grid
@@ -1367,7 +1367,7 @@ internal fun ReadyScreen(
 
         if (sessionSheetOpen) {
             TerminalSessionSheet(
-                sessionName = activeSessionName.orEmpty(),
+                sessionName = sheetSessionName.orEmpty(),
                 settings = appearance.terminal,
                 listDirectories = { path -> terminalManager.listGuestDirectories(path) },
                 onUpdate = terminalViewModel::updateSettings,
@@ -1777,7 +1777,7 @@ internal fun ReadyScreen(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = stringResource(R.string.terminal_veil_hint),
+                text = stringResource(dev.drosh.ui.R.string.terminal_veil_hint),
                 color = Color(0xFF6E7078),
                 fontFamily = LocalFontSet.current.sans,
                 fontSize = 13.sp,
