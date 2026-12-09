@@ -174,9 +174,10 @@ android {
 // requested without KEYSTORE_PATH / KEYSTORE_PASSWORD / KEY_ALIAS /
 // KEY_PASSWORD set is an error here, with the missing names, instead of an
 // APK that silently ships unsigned or signed with the committed debug key.
-gradle.taskGraph.whenReady { taskGraph ->
+gradle.taskGraph.whenReady {
     if (!isReleaseSigningConfigured) {
-        val requestedReleaseBuild = taskGraph.allTasks.any { task ->
+        val graph = it
+        val requestedReleaseBuild = graph.allTasks.any { task ->
             val simpleName = task.path.substringAfterLast(":").lowercase()
             task.path.startsWith(":app:") &&
                 (simpleName.startsWith("assemble") || simpleName.startsWith("bundle")) &&
