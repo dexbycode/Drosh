@@ -24,6 +24,21 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Release signing comes from the environment (CI secrets), never from a
+// committed file. KEYSTORE_PATH is resolved against the root project, so
+// `app/keystore.jks` in CI means android/app/keystore.jks; an absolute path
+// passes through unchanged. All four must be present — a partially
+// configured release key is not a configuration. `providers.environmentVariable`
+// rather than `System.getenv`, so the configuration cache records these as
+// inputs instead of baking in whatever the first run happened to see.
+val releaseKeystorePath = providers.environmentVariable("KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+val releaseStorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val isReleaseSigningConfigured =
+    releaseKeystorePath != null && releaseStorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null
+
 android {
     namespace = "dev.drosh"
 
@@ -36,14 +51,30 @@ android {
     }
 
     signingConfigs {
-        // Common debug signing config used by both debug and release builds in
-        // Phase 1 — keeps a single signing identity across all installers.
+        // The committed debug key (keystore.properties / debug-keystore):
+        // debug builds only, so CI-built and locally-built debug APKs share
+        // one signing identity and install over each other.
         if (keystoreProperties.isNotEmpty()) {
             create("debug-keystore") {
                 storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
+        // The real release key, from the environment. Deliberately separate
+        // from the debug config above: a release build must never silently
+        // fall back to signing with the committed debug key.
+        if (releaseKeystorePath != null && releaseStorePassword != null &&
+            releaseKeyAlias != null && releaseKeyPassword != null
+        ) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
                 enableV1Signing = true
                 enableV2Signing = true
             }
@@ -80,8 +111,13 @@ android {
             isShrinkResources = false
         }
         getByName("release") {
-            if (keystoreProperties.isNotEmpty()) {
-                signingConfig = signingConfigs.getByName("debug-keystore")
+            // The release key from the environment, when configured. When it
+            // is not, no signing config is attached here and the task-graph
+            // check below refuses assembleRelease/bundleRelease outright —
+            // an unsigned or debug-signed "release" must fail the build,
+            // not ship. Debug and other local builds are unaffected.
+            if (isReleaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
             }
             // Release ships what ships: shrinking on. This is a real change in
             // what reaches the device — R8 rewrites, so anything reached by
@@ -126,6 +162,32 @@ android {
             reset()
             include("arm64-v8a")
             isUniversalApk = false
+        }
+    }
+}
+
+// Fail closed on release builds. The check runs on the task graph, against
+// the tasks actually requested, so it covers assembleRelease and
+// bundleRelease (including per-ABI variants such as assembleArm64Release)
+// without touching anything else: unit tests, lint and assembleDebug keep
+// working on a machine with no release secrets at all. A release task
+// requested without KEYSTORE_PATH / KEYSTORE_PASSWORD / KEY_ALIAS /
+// KEY_PASSWORD set is an error here, with the missing names, instead of an
+// APK that silently ships unsigned or signed with the committed debug key.
+gradle.taskGraph.whenReady { taskGraph ->
+    if (!isReleaseSigningConfigured) {
+        val requestedReleaseBuild = taskGraph.allTasks.any { task ->
+            val simpleName = task.path.substringAfterLast(":").lowercase()
+            task.path.startsWith(":app:") &&
+                (simpleName.startsWith("assemble") || simpleName.startsWith("bundle")) &&
+                simpleName.endsWith("release")
+        }
+        if (requestedReleaseBuild) {
+            throw org.gradle.api.GradleException(
+                "Release signing is not configured: set KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                    "KEY_ALIAS and KEY_PASSWORD (see the release signingConfig in app/build.gradle.kts). " +
+                    "Refusing to assemble a release build. Debug builds are unaffected.",
+            )
         }
     }
 }

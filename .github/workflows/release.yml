@@ -1,4 +1,4 @@
-name: Build Release
+name: Release
 
 on:
   push:
@@ -6,15 +6,70 @@ on:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: build-release-${{ github.ref }}
+  group: release-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  native-build:
-    # The library and the engine, in the layout jniLibs wants. Built by
-    # native.yml so that this build, the Nightly and the Native gate all
-    # compile the same recipe from the same commit.
+  verify:
+    name: Verify (static, lint and tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Full history, because the build derives its versionCode from the
+          # commit count (AndroidApplicationConventionPlugin).
+          fetch-depth: 0
+
+      # The static checks first: they fail in seconds, before the Gradle
+      # round trip. Same three checks as the CI static job.
+      - name: Check Kotlin layout
+        run: python3 tools/check-kotlin-layout.py
+
+      - name: Check that every module import resolves
+        working-directory: android
+        run: python3 ../tools/check-module-imports.py
+
+      - name: Check that every JNI symbol lines up with its Kotlin declaration
+        working-directory: android
+        run: python3 ../tools/check-jni-symbols.py
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Run spotless, lint, boundary check and tests
+        working-directory: android
+        run: |
+          set -euo pipefail
+          ./gradlew spotlessCheck lintDebug checkModuleBoundaries test \
+            --parallel --max-workers=4 --no-daemon --stacktrace
+
+      - name: Upload test and lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-test-and-lint-reports
+          path: |
+            android/**/build/reports/tests/**
+            android/**/build/reports/lint-results*.txt
+            android/**/build/reports/lint-results*.html
+            android/**/build/test-results/**
+          if-no-files-found: warn
+          retention-days: 7
+
+  native:
     name: native libraries (arm64-v8a)
     uses: ./.github/workflows/native.yml
     with:
@@ -23,13 +78,18 @@ jobs:
 
   release:
     name: Release APK + checksum
-    needs: [native-build]
+    needs: [verify, native]
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # Full history, because the build derives its versionCode from the
           # commit count (AndroidApplicationConventionPlugin). The default is
@@ -38,28 +98,61 @@ jobs:
           # over a newer one and downgrade the database out from under Room.
           fetch-depth: 0
 
+      # Fail closed on missing signing secrets. A release signed with the
+      # committed debug key (the old behaviour) is worse than no release at
+      # all: it cannot be updated by a properly signed build, and it teaches
+      # everyone to ignore which key shipped. The `release` build type also
+      # refuses to assemble without these (see app/build.gradle.kts), so a
+      # missing secret fails here with the name of the missing variable
+      # instead of deep inside Gradle.
+      #
+      # Secret names: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEYSTORE_ALIAS and
+      # KEY_PASSWORD are repository/environment secrets; they are mapped to
+      # the KEY_ALIAS env var the Gradle signing config reads. Values are
+      # never printed.
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::$var is not set. Configure the release-environment secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEYSTORE_ALIAS, KEY_PASSWORD) before releasing."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/keystore.jks
+          test -s android/app/keystore.jks
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
-      # chroot-ng — the guest runtime — is not in this repository. It is built
-      # and published by its own project, and the APK carries the published
-      # asset. The tag pins the release; the hash pins the bytes, because the
-      # build is not byte-reproducible (the debug info differs between runs), so
-      # rebuilding it would not give the same file. The hash is the one in the
-      # release's notes.
+      # chroot-ng — the guest runtime — is not built in this repository. It is
+      # built and published by its own project, and the APK carries the
+      # published asset. The tag pins the release; the hash pins the bytes,
+      # because the build is not byte-reproducible (the debug info differs
+      # between runs), so rebuilding it would not give the same file. The hash
+      # is the one in the release's notes.
       #
       # A release APK without it cannot run the chroot-ng guest at all: the
       # binary is the program the guest is launched with, and a missing one is
       # an ENOENT at the first session with nothing in the UI to say why.
       - name: Check the chroot-ng guest runtime
         env:
-          CHROOT_NG_SHA256: 29473e3609c9e7692a3b9ab3613129dbdb46f9a1fa393c52b49fc601d2c7a01e
+          CHROOT_NG_SHA256: 214ed9744d5540afd3504d343dc845519d07cf3de7b2d5f36a189420d6ad2e8e
         run: |
           set -euo pipefail
           # The runtime ships in the repository: it is a third-party binary that
@@ -71,25 +164,13 @@ jobs:
           echo "${CHROOT_NG_SHA256}  ${runtime}" | sha256sum -c -
           ls -l "$runtime"
 
-      - name: Decode secrets
-        continue-on-error: true
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/keystore.jks
-          fi
-
-      # The keystore secrets are decoded but the build signs with the committed
-      # debug key (see keystore.properties and the note in README) — a single
-      # signing identity across CI and local installs. When a real release key
-      # lands, wire KEYSTORE_PATH through app/build.gradle.kts so this step
-      # stops being theatre.
       - name: Unpack the native libraries into jniLibs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: drosh-jni
           path: android/terminal/src/main/jniLibs/arm64-v8a
 
-      - name: Check the native libraries are there
+      - name: Check the native libraries are the ones the linker asks for
         run: |
           set -euo pipefail
           dest=android/terminal/src/main/jniLibs/arm64-v8a
@@ -97,13 +178,19 @@ jobs:
           # session that cannot start, and nothing in the UI would say why.
           test -f "$dest/libdrosh.so"
           test -f "$dest/libghostty-vt.so"
+          readelf -d "$dest/libdrosh.so" > "$RUNNER_TEMP/libdrosh.dynamic"
+          if ! grep -q "libghostty-vt.so" "$RUNNER_TEMP/libdrosh.dynamic"; then
+            echo "::error::libdrosh.so does not link libghostty-vt.so"
+            cat "$RUNNER_TEMP/libdrosh.dynamic"
+            exit 1
+          fi
           ls -l "$dest"
 
       - name: Assemble release (build cache + config cache enabled)
         working-directory: android
         run: |
           ARGS=""
-          if [[ "$GITHUB_REF_NAME" == v* ]]; then
+          if [[ "$GITHUB_REF_NAME" == v* && "$GITHUB_REF_TYPE" == "tag" ]]; then
             ARGS="-PversionName=${GITHUB_REF_NAME#v}"
             echo "Releasing versionName ${GITHUB_REF_NAME#v} (tag $GITHUB_REF_NAME)"
           else
@@ -115,6 +202,23 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      # The APK must carry the release signature, not the committed debug key:
+      # verify it here, where the failure is a red build with the certificate
+      # printed, rather than an INSTALL_FAILED_UPDATE_INCOMPATIBLE (or a
+      # silently debug-signed "release") on a device.
+      - name: Verify release signature
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          test -f "$APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          echo "Using $APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK"
 
       # The guest runtimes travel inside the APK, and a missing one is an
       # ENOENT at the first session with nothing in the UI to say why. So the
@@ -134,16 +238,6 @@ jobs:
         working-directory: android/app/build/outputs/apk/release
         run: sha256sum app-arm64-v8a-release.apk > app-arm64-v8a-release.apk.sha256
 
-      - name: Upload release APK + SHA-256
-        uses: actions/upload-artifact@v4
-        with:
-          name: drosh-release-arm64-v8a-apk
-          path: |
-            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
-            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk.sha256
-          if-no-files-found: warn
-          retention-days: 1
-
       - name: Extract release notes from CHANGELOG (tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -159,9 +253,26 @@ jobs:
           echo "--- notes for $VERSION ---"
           head -5 release-notes.md
 
+      - name: Upload release APK + SHA-256
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: drosh-release-arm64-v8a-apk
+          path: |
+            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk.sha256
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+
+      # Tag pushes only: a manual dispatch builds, verifies, attests and
+      # uploads the artifact above, but creates no public release.
       - name: Create GitHub Release (tag push)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
