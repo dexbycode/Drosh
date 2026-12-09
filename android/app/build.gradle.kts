@@ -174,24 +174,25 @@ android {
 // requested without KEYSTORE_PATH / KEYSTORE_PASSWORD / KEY_ALIAS /
 // KEY_PASSWORD set is an error here, with the missing names, instead of an
 // APK that silently ships unsigned or signed with the committed debug key.
-gradle.taskGraph.whenReady {
-    if (!isReleaseSigningConfigured) {
-        val graph = it
-        val requestedReleaseBuild = graph.allTasks.any { task ->
-            val simpleName = task.path.substringAfterLast(":").lowercase()
-            task.path.startsWith(":app:") &&
-                (simpleName.startsWith("assemble") || simpleName.startsWith("bundle")) &&
-                simpleName.endsWith("release")
+gradle.taskGraph.whenReady(
+    org.gradle.api.Action<org.gradle.api.execution.TaskExecutionGraph> { graph ->
+        if (!isReleaseSigningConfigured) {
+            val requestedReleaseBuild = graph.allTasks.any { task ->
+                val simpleName = task.path.substringAfterLast(":").lowercase()
+                task.path.startsWith(":app:") &&
+                    (simpleName.startsWith("assemble") || simpleName.startsWith("bundle")) &&
+                    simpleName.endsWith("release")
+            }
+            if (requestedReleaseBuild) {
+                throw org.gradle.api.GradleException(
+                    "Release signing is not configured: set KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                        "KEY_ALIAS and KEY_PASSWORD (see the release signingConfig in app/build.gradle.kts). " +
+                        "Refusing to assemble a release build. Debug builds are unaffected.",
+                )
+            }
         }
-        if (requestedReleaseBuild) {
-            throw org.gradle.api.GradleException(
-                "Release signing is not configured: set KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
-                    "KEY_ALIAS and KEY_PASSWORD (see the release signingConfig in app/build.gradle.kts). " +
-                    "Refusing to assemble a release build. Debug builds are unaffected.",
-            )
-        }
-    }
-}
+    },
+)
 
 dependencies {
     // Must match :editor's coordinate — see the compileOptions comment there.
