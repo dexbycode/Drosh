@@ -87,7 +87,21 @@ data class TerminalSettings(
     val cursorStyle: CursorStyle = CursorStyle.Block,
     /** Milliseconds; 0 is off. The view accepts 100..2000. */
     val cursorBlinkMs: Int = 500,
-    val keepAwake: Boolean = false,
+    /**
+     * The guest path a new session starts in.
+     *
+     * A *guest* path, not an Android one: it is handed to the launcher as
+     * `--work-dir` and must name a directory inside the rootfs or one of the
+     * binds. Empty means the guest's home. It does not follow the project a
+     * session was opened from — a terminal starts where the user says it
+     * starts, the way `cd` does, and a `cd` typed at the prompt moves the
+     * running shell without touching this value.
+     */
+    val workingDirectory: String = "",
+    /** Whether the guest's CPU keeps running while the app is in the background. */
+    val cpuSleep: CpuSleep = CpuSleep.System,
+    /** Whether the display stays on while a terminal is visible. */
+    val screenSleep: ScreenSleep = ScreenSleep.System,
     /** Bold text in the first eight colours uses the bright half. */
     val boldBrightens: Boolean = true,
     /** Programming-ligature shaping, where the typeface carries them. */

@@ -125,7 +125,6 @@ import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
-import dev.drosh.feature.terminal.topbar.rememberTerminalTopPadding
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
 import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop

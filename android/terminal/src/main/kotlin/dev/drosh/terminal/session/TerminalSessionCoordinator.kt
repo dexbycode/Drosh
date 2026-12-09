@@ -986,7 +986,16 @@ class TerminalSessionCoordinator(
     private var motdMode: MotdMode = MotdMode.PlainText
     private var motdText: String = MotdDefaults.DEFAULT_MOTD_TEXT
 
-    var projectPath: String? = null
+    /**
+     * The guest path a new session starts in, from the settings file.
+     *
+     * A guest path rather than an Android one, and deliberately not derived
+     * from whatever project a session was opened from: a terminal starts where
+     * the user told it to start, and a `cd` typed at the prompt moves the
+     * running shell without rewriting this value. Empty means the guest's home.
+     */
+    @Volatile
+    private var workingDirectory: String = ""
 
     /**
      * Legacy recovery hook, kept as a no-op — engine panes handle their own
@@ -1039,6 +1048,7 @@ class TerminalSessionCoordinator(
         settingsStore?.settings
             ?.onEach { settings ->
                 shellLocale = settings.shell.locale
+                workingDirectory = settings.terminal.workingDirectory
                 boldBrightens = settings.terminal.boldBrightens
                 ligatures = settings.terminal.ligatures
                 engineScrollbackLines = settings.terminal.scrollbackLines
@@ -2408,9 +2418,7 @@ class TerminalSessionCoordinator(
 
         ensureShellRc()
 
-        val guestWd = if (projectPath != null) {
-            "/sdcard/dev.drosh/${File(projectPath!!).name}"
-        } else null
+        val guestWd = guestWorkingDirectory()
 
         val shell = effectiveShellPath()
         // The startup command rides in the rc script, not in `command`: the
@@ -2580,9 +2588,7 @@ class TerminalSessionCoordinator(
             return@withContext ToolResult.Error("Ubuntu is not installed")
         }
 
-        val guestWd = if (projectPath != null) {
-            "/sdcard/dev.drosh/${File(projectPath!!).name}"
-        } else null
+        val guestWd = guestWorkingDirectory()
 
         val cmd = guestLauncher().buildCommand(
             GuestSpec(workingDirectory = guestWd, shell = effectiveShellPath()),
@@ -2638,6 +2644,47 @@ class TerminalSessionCoordinator(
             ToolResult.Error("Command execution failed: ${e.message}")
         }
     }
+
+    /**
+     * The start directory for a new session, or null for the guest's home.
+     *
+     * Only an absolute guest path is accepted: a relative one would be resolved
+     * against chroot-ng's own working directory, which is the app's, not the
+     * guest's. The launcher falls back to `/home` and logs when the directory
+     * is missing, so a stale setting cannot leave a session with nowhere to
+     * start.
+     */
+    private fun guestWorkingDirectory(): String? =
+        workingDirectory.trim().takeIf { it.startsWith("/") }
+
+    /**
+     * The child directories of [path], as the guest's own `ls` reports them.
+     *
+     * Asked of the guest rather than of the rootfs on the host: the path may be
+     * a bind (`/sdcard`, `/data`) that has no host path the app can compute, and
+     * a directory the guest cannot see is not one a session can start in. The
+     * output is parsed rather than trusted: `-1p` gives one name per line and a
+     * trailing slash for directories, which is the whole format this needs.
+     *
+     * Null when the path is not a directory the guest can list — the caller
+     * shows that as "no suggestions" rather than as an empty directory.
+     */
+    suspend fun listGuestDirectories(path: String): List<String>? {
+        val dir = path.trim().takeIf { it.startsWith("/") } ?: return null
+        val result = executeCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L)
+        if (result !is ToolResult.Success) return null
+        return result.output.lineSequence()
+            .map { it.trim() }
+            .filter { it.endsWith("/") && it != "./" && it != "../" }
+            .map { it.removeSuffix("/") }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+            .toList()
+    }
+
+    /** Single-quotes [value] for the guest's shell. */
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     private companion object {
         /** The log tag the terminal's own messages go out under. */

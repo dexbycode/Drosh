@@ -130,7 +130,6 @@ import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
-import dev.drosh.feature.terminal.topbar.rememberTerminalTopPadding
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
 import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop
@@ -187,7 +186,8 @@ internal fun TerminalPaneBody(
      * the preference and which pane the keys go to.
      */
     dimmed: Boolean,
-    keepAwake: Boolean,
+    /** Whether the display stays on while this pane is visible. */
+    screenSleep: dev.drosh.domain.settings.ScreenSleep,
     terminalViewModel: TerminalViewModel,
     blockEngineViewModel: BlockEngineViewModel,
     inputBarViewModel: InputBarViewModel,
@@ -254,13 +254,18 @@ internal fun TerminalPaneBody(
     val runningBlock by blockEngineViewModel.runningBlock.collectAsState()
     val paneContext = LocalContext.current
 
-    // Keep the screen awake while this pane is on it, if the user asked. The
+    // Keep the display on while this pane is on it, if the user asked. The
     // flag belongs to the window, so it is set on the pane's own view and
     // cleared when the pane leaves or the setting turns off: a toggle that
     // only ever set it would leave the phone awake after the terminal closed.
+    //
+    // Only the screen half of the sleep policy lives here. The CPU half is
+    // held by the screen, once, because it is about the process rather than
+    // about a pane — two panes would otherwise take two locks for one guest.
     val paneView = LocalView.current
-    DisposableEffect(keepAwake) {
-        paneView.keepScreenOn = keepAwake
+    val keepScreenOn = screenSleep == dev.drosh.domain.settings.ScreenSleep.KeepAwake
+    DisposableEffect(keepScreenOn) {
+        paneView.keepScreenOn = keepScreenOn
         onDispose { paneView.keepScreenOn = false }
     }
 

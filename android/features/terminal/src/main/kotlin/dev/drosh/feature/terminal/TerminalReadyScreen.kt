@@ -117,11 +117,11 @@ import dev.drosh.ui.session.ResourceMonitorSheet
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.domain.settings.AboutInfo
+import dev.drosh.domain.settings.CpuSleep
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.ClipboardSink
 import dev.drosh.TerminalBell
-import dev.drosh.feature.terminal.topbar.rememberTerminalTopPadding
 import dev.drosh.feature.terminal.topbar.TerminalTool
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
@@ -267,10 +267,27 @@ internal fun ReadyScreen(
     // The system's bars follow the setting *and* the chrome.
     val immersive = appearance.terminal.immersive && chromeUp
 
-    // The grid's own top padding follows the row, on the same tween. See
-    // `rememberTerminalTopPadding` for why it cannot be a constant.
-    // The grid's clearance follows the row, on the same tween.
-    val terminalTopPadding = rememberTerminalTopPadding(immersive)
+    // The CPU half of the sleep policy.
+    //
+    // With the app in the background Android may freeze it, and a long build in
+    // the guest dies with it. A partial lock keeps the process running without
+    // the panel — the opposite promise from the screen setting, which is why
+    // the two are separate: one is about the display, this one is about the
+    // guest. Held once for the screen rather than once per pane, because it is
+    // a property of the process, not of a pane.
+    val powerContext = LocalContext.current
+    DisposableEffect(appearance.terminal.cpuSleep) {
+        val power = powerContext.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val lock = if (appearance.terminal.cpuSleep == CpuSleep.KeepRunning) {
+            power?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "drosh:guest-cpu")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } else {
+            null
+        }
+        onDispose { lock?.takeIf { it.isHeld }?.release() }
+    }
 
     // The bell's setting.
     val bellEnabled by terminalViewModel.bellEnabled.collectAsStateWithLifecycle()
@@ -1107,7 +1124,7 @@ internal fun ReadyScreen(
                     cornerRadiusDp = appearance.background.cornerRadiusDp,
                     dimmed = appearance.terminal.dimInactivePanes &&
                         focusedPaneSlot != PaneSlot.PRIMARY,
-                    keepAwake = appearance.terminal.keepAwake,
+                    screenSleep = appearance.terminal.screenSleep,
                     terminalViewModel = terminalViewModel,
                     blockEngineViewModel = blockEngineViewModel,
                     inputBarViewModel = inputBarViewModel,
@@ -1115,13 +1132,13 @@ internal fun ReadyScreen(
                     useBlockEngine = effectiveUseBlockEngine,
                     commandPrediction = commandPrediction,
                     onBackToClassic = onBackToClassic,
-                    // The pane the chrome actually floats over. The pill row
-                    // and the status bar are both above it, so it is the one
-                    // pane that has to clear them: without this the first
-                    // line of output sat under the pills, and the clearance
-                    // had to move with the chrome rather than being a
-                    // constant — see rememberTerminalTopPadding.
-                    topPadding = terminalTopPadding,
+                    // The chrome floats over the grid: the pane clears
+                    // nothing, and the pill row is drawn on top of the first
+                    // lines rather than above them. That is what makes the
+                    // row read as an overlay instead of as a band the
+                    // terminal has to leave empty — and it is why the grid
+                    // does not move when the chrome comes and goes.
+                    topPadding = 0.dp,
                     inputBarState = inputBarState,
                     motdMode = motdMode,
                     motdText = motdText,
@@ -1169,7 +1186,7 @@ internal fun ReadyScreen(
                     cornerRadiusDp = appearance.background.cornerRadiusDp,
                     dimmed = appearance.terminal.dimInactivePanes &&
                         focusedPaneSlot != PaneSlot.SECONDARY,
-                    keepAwake = appearance.terminal.keepAwake,
+                    screenSleep = appearance.terminal.screenSleep,
                     terminalViewModel = terminalViewModel,
                     blockEngineViewModel = blockEngineViewModel,
                     inputBarViewModel = inputBarViewModel,

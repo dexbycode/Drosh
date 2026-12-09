@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import android.os.Build
 import dev.drosh.core.ShellLocaleCatalog
 import dev.drosh.domain.settings.AutoLockTimeout
+import dev.drosh.domain.settings.CpuSleep
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
@@ -58,6 +59,7 @@ import dev.drosh.domain.settings.MotdDefaults
 import dev.drosh.domain.settings.KeyboardActivation
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.PinLockRepository
+import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.terminal.TerminalZoom
@@ -68,14 +70,27 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
-fun TerminalCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSettingsUpdate) {
+fun TerminalCategory(
+    settings: DroshSettings,
+    onBack: () -> Unit,
+    onUpdate: OnSettingsUpdate,
+    /**
+     * The guest's own directory listing, for the working-directory row.
+     *
+     * A lambda rather than a repository: the listing is a guest process, and
+     * the only thing that can start one lives above this module. Null means the
+     * guest could not be asked — the dialog says so instead of showing an empty
+     * folder.
+     */
+    listDirectories: suspend (String) -> List<String>? = { null },
+) {
     SettingsCategoryScreen(
         title = stringResource(R.string.settings_category_terminal),
         onBack = onBack,
     ) {
         SettingsGroupColumn(
             label = stringResource(R.string.settings_section_terminal),
-            items = 5,
+            items = 7,
         ) { index, cap ->
             when (index) {
                 0 -> SettingsTile(
@@ -166,19 +181,47 @@ fun TerminalCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSe
                     )
                 }
 
-                4 -> SettingsTile(
+                4 -> WorkingDirectoryRow(
                     cap = cap,
-                    title = stringResource(R.string.settings_terminal_keep_awake),
+                    value = settings.terminal.workingDirectory,
+                    listDirectories = listDirectories,
+                    onConfirm = { path ->
+                        onUpdate { it.copy(terminal = it.terminal.copy(workingDirectory = path)) }
+                    },
+                )
+
+                // The two sleeps, side by side and separate: one is the panel,
+                // the other is the process, and a phone can be asked for either
+                // without the other.
+                5 -> SettingsSelectRow(
+                    cap = cap,
+                    title = stringResource(R.string.settings_cpu_sleep),
+                    icon = DroshIcons.Gauge,
+                    supporting = stringResource(R.string.settings_cpu_sleep_desc),
+                    options = listOf(
+                        CpuSleep.System to stringResource(R.string.settings_cpu_sleep_system),
+                        CpuSleep.KeepRunning to stringResource(R.string.settings_cpu_sleep_keep),
+                    ),
+                    selected = settings.terminal.cpuSleep,
+                    onSelect = { policy ->
+                        onUpdate { it.copy(terminal = it.terminal.copy(cpuSleep = policy)) }
+                    },
+                )
+
+                6 -> SettingsSelectRow(
+                    cap = cap,
+                    title = stringResource(R.string.settings_screen_sleep),
                     icon = DroshIcons.Eye,
-                    supporting = stringResource(R.string.settings_terminal_keep_awake_desc),
-                ) {
-                    SettingsSwitch(
-                        checked = settings.terminal.keepAwake,
-                        onCheckedChange = { on ->
-                            onUpdate { it.copy(terminal = it.terminal.copy(keepAwake = on)) }
-                        },
-                    )
-                }
+                    supporting = stringResource(R.string.settings_screen_sleep_desc),
+                    options = listOf(
+                        ScreenSleep.System to stringResource(R.string.settings_screen_sleep_system),
+                        ScreenSleep.KeepAwake to stringResource(R.string.settings_screen_sleep_keep),
+                    ),
+                    selected = settings.terminal.screenSleep,
+                    onSelect = { policy ->
+                        onUpdate { it.copy(terminal = it.terminal.copy(screenSleep = policy)) }
+                    },
+                )
 
                 // The engine switch is gone: the old Rust engine's library is
                 // not in the APK any more, so "off" was a choice between the

@@ -7,6 +7,7 @@ import dev.drosh.domain.settings.AgentSettings
 import dev.drosh.domain.settings.AppearanceSettings
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.BackgroundSettings
+import dev.drosh.domain.settings.CpuSleep
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.GuestIsolation
@@ -15,6 +16,7 @@ import dev.drosh.domain.settings.InputSettings
 import dev.drosh.domain.settings.KeyboardActivation
 import dev.drosh.domain.settings.MetaSettings
 import dev.drosh.domain.settings.MotdMode
+import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.SecuritySettings
 import dev.drosh.domain.settings.SessionSettings
 import dev.drosh.domain.settings.ShellSettings
@@ -52,7 +54,17 @@ internal object DroshSettingsToml {
             putFloat("terminal", "default_font_size_sp", defaultFontSizeSp)
             putString("terminal", "cursor_style", cursorStyle.tomlName())
             putInt("terminal", "cursor_blink_ms", cursorBlinkMs)
-            putBoolean("terminal", "keep_awake", keepAwake)
+            // The guest's start directory, as the guest sees it. Written even
+            // when blank: an absent key reads as "this build does not know
+            // about it", and a user who opened the file to find out would get
+            // the wrong answer.
+            putString("terminal", "working_directory", workingDirectory)
+            putString("terminal", "cpu_sleep", cpuSleep.tomlName)
+            putString("terminal", "screen_sleep", screenSleep.tomlName)
+            // Still written for builds that predate the split: they read this
+            // key as the whole sleep policy, and the screen half is the half
+            // they could act on.
+            putBoolean("terminal", "keep_awake", screenSleep == ScreenSleep.KeepAwake)
             putBoolean("terminal", "bold_brightens", boldBrightens)
             putBoolean("terminal", "ligatures", ligatures)
             putFloat("terminal", "line_height", lineHeight)
@@ -167,7 +179,20 @@ internal object DroshSettingsToml {
                 ),
                 cursorStyle = CursorStyle.fromString(document.getString("terminal", "cursor_style", "")),
                 cursorBlinkMs = document.getInt("terminal", "cursor_blink_ms", base.terminal.cursorBlinkMs),
-                keepAwake = document.getBoolean("terminal", "keep_awake", base.terminal.keepAwake),
+                workingDirectory = document.getString(
+                    "terminal", "working_directory", base.terminal.workingDirectory,
+                ).trim(),
+                cpuSleep = CpuSleep.fromToml(document.getStringOrNull("terminal", "cpu_sleep"))
+                    ?: base.terminal.cpuSleep,
+                // The old file had one boolean for both halves. Reading it as
+                // the screen half is the only honest mapping: it was wired to
+                // `keepScreenOn`, so that is the behaviour it actually had.
+                screenSleep = ScreenSleep.fromToml(document.getStringOrNull("terminal", "screen_sleep"))
+                    ?: if (document.getBoolean("terminal", "keep_awake", false)) {
+                        ScreenSleep.KeepAwake
+                    } else {
+                        base.terminal.screenSleep
+                    },
                 boldBrightens = document.getBoolean("terminal", "bold_brightens", base.terminal.boldBrightens),
                 ligatures = document.getBoolean("terminal", "ligatures", base.terminal.ligatures),
                 lineHeight = document.getFloat("terminal", "line_height", base.terminal.lineHeight)

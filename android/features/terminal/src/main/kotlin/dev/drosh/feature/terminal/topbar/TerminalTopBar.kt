@@ -82,10 +82,10 @@ import dev.drosh.ui.session.SessionSwitcherViewModel
  * that could not decide where it belonged, and fitting it inside a band was never
  * what putting it at the top of the screen required.
  *
- * The terminal's top padding moves with it, on the same tween — see
- * [rememberTerminalTopPadding]. A fixed clearance is wrong in both directions at
- * once: it wastes the status bar's height where there is no status bar, and lets
- * the first line of output go under the row where there is.
+ * The terminal's grid does not move with it. The row floats over the output in
+ * both states: a clearance that followed the row would push the first lines of
+ * a session down by a bar's height for a control that is translucent and drawn
+ * on top of them anyway.
  */
 private const val BAR_ROW_HEIGHT_DP = 44
 private const val BAR_TOP_OFFSET_DP = 10
@@ -100,14 +100,6 @@ private const val BAR_BOTTOM_OFFSET_DP = 6
  * Small on purpose: the band is the status bar's, not the row's.
  */
 private const val COLLAPSED_ROW_OFFSET_DP = 6
-
-/**
- * How far below the row the terminal's grid starts once fullscreen.
- *
- * Almost nothing. Collapsed, the grid picks up right where the buttons end, so
- * the scrollback gets back every line the status-bar clearance was taking.
- */
-private const val COLLAPSED_GRID_GAP_DP = 2
 
 /**
  * How long the row and the terminal's padding take to travel.
@@ -152,42 +144,6 @@ private const val PILL_WIDTH_DP = 44
 private fun statusBarHeight(): Dp =
     WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
 
-/**
- * The terminal's top padding, in step with the row.
- *
- * The two states are not mirror images, and should not be:
- *
- *  - **Collapsed** the status bar is gone, so its height is free and the grid
- *    starts right where the row ends. Everything past that first line is output
- *    the user was not getting.
- *  - **Expanded** the status bar is back, so the grid starts below it and the row
- *    **floats over the output**. That is the point of it floating: the pills are
- *    translucent and blurred, and the terminal runs on behind them. There is no
- *    clearance behind them, so the first line is not pushed out of the way.
- *
- * Derived from the same constants the row uses rather than a second set, and on
- * the same tween, so the grid cannot end up out of step with the control.
- */
-@Composable
-fun rememberTerminalTopPadding(collapsed: Boolean, tuiActive: Boolean = false): Dp {
-    // The grid's clearance follows the row.
-    //
-    // Collapsed — the viewport is up in the scrollback, or a TUI owns the
-    // terminal — the row has taken the status bar's place at the top, and the
-    // grid pads itself to match so the first lines of the output are not under
-    // it. Expanded the row sits below the system's status bar, and the grid
-    // starts below that.
-    val target = if (collapsed) CHROME_CLEARANCE else statusBarHeight()
-    return animateDpAsState(
-        targetValue = target,
-        animationSpec = tween<Dp>(
-            durationMillis = CHROME_ANIMATION_MILLIS,
-            delayMillis = if (collapsed) CHROME_COLLAPSE_DELAY_MILLIS else 0,
-        ),
-        label = "terminalTopPadding",
-    ).value
-}
-
 internal val BAR_ROW_HEIGHT = BAR_ROW_HEIGHT_DP.dp
 internal val PILL_WIDTH = PILL_WIDTH_DP.dp
 
@@ -206,19 +162,6 @@ private val BAR_BOTTOM_OFFSET = BAR_BOTTOM_OFFSET_DP.dp
 
 /** The row's offset once fullscreen. See COLLAPSED_ROW_OFFSET_DP. */
 private val COLLAPSED_ROW_OFFSET = COLLAPSED_ROW_OFFSET_DP.dp
-private val COLLAPSED_GRID_GAP = COLLAPSED_GRID_GAP_DP.dp
-
-/**
- * The terminal's top clearance once fullscreen: the row, its offset, and the gap.
- *
- * Read by `TerminalScreen` too, so the grid's inset and the row above it are one
- * number. It is a **total**, not a gap, and already contains the row's own height,
- * so nothing may add `BAR_ROW_HEIGHT` to it.
- *
- * Declared here rather than with the other dp constants because it is derived from
- * them, and top-level initialisation order is declaration order.
- */
-val CHROME_CLEARANCE = COLLAPSED_ROW_OFFSET + BAR_ROW_HEIGHT + COLLAPSED_GRID_GAP
 
 /**
  * How much of the terminal's top edge the top bar backdrop samples.

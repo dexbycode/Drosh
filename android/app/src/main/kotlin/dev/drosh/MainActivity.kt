@@ -571,7 +571,14 @@ class MainActivity : ComponentActivity() {
             SettingsCategoryRoute.FontStore ->
                 FontStoreScreen(onBack = onBack)
             SettingsCategoryRoute.Terminal ->
-                TerminalCategory(settings, onBack, onUpdate)
+                TerminalCategory(
+                    settings = settings,
+                    onBack = onBack,
+                    onUpdate = onUpdate,
+                    // The guest's own `ls`, so the picker offers the directories
+                    // a session can actually start in — binds included.
+                    listDirectories = { path -> terminalManager.listGuestDirectories(path) },
+                )
             SettingsCategoryRoute.Keyboard ->
                 KeyboardCategory(settings, onBack, onUpdate)
             SettingsCategoryRoute.Shell ->
