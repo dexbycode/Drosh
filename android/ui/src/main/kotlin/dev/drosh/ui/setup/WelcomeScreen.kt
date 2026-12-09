@@ -62,9 +62,8 @@ import dev.drosh.ui.setup.components.PillButtonFull
  * No palette is picked here. The app draws in its own tokens, and setup starts
  * with the defaults — the theme is a Settings concern, not a prerequisite for
  * getting a shell. Every claim on this screen names something that ships: the
- * Ghostty VT core and our OpenGL renderer, the eight agent tools and four
- * provider protocols, SSH, the editor, split panes, backup, the Ubuntu bash
- * rootfs and the ten bundled locales.
+ * Ghostty VT core and our OpenGL renderer, split panes, backup, the Ubuntu
+ * bash rootfs and the ten bundled locales.
  */
 @Composable
 fun WelcomeScreen(
@@ -241,21 +240,6 @@ private fun FeatureGrid(modifier: Modifier = Modifier) {
             icon = DroshIcons.Terminal,
             title = stringResource(R.string.welcome_feature_terminal_title),
             detail = stringResource(R.string.welcome_feature_terminal_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Brain,
-            title = stringResource(R.string.welcome_feature_agent_title),
-            detail = stringResource(R.string.welcome_feature_agent_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Globe,
-            title = stringResource(R.string.welcome_feature_ssh_title),
-            detail = stringResource(R.string.welcome_feature_ssh_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Pencil,
-            title = stringResource(R.string.welcome_feature_editor_title),
-            detail = stringResource(R.string.welcome_feature_editor_detail),
         ),
         WelcomeFeature(
             icon = DroshIcons.PanelLeft,

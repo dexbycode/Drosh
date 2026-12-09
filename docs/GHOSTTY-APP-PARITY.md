@@ -44,7 +44,6 @@ Legend: `[x]` present · `[~]` partial · `[ ]` absent · `[?]` not yet checked.
 ## Shell integration
 - [x] OSC 133 prompt/command/exit status
 - [x] OSC 7 cwd
-- [x] OSC 1339 editor
 - [x] Block-based output
 - [ ] Command DNA / history search
 

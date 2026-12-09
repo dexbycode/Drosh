@@ -48,7 +48,7 @@ import dev.drosh.feature.terminal.R
  * this Composable replaces it with a styled, dismissible card containing:
  *
  *  - the custom MOTD text (monospace, terminal-style)
- *  - action buttons (Agent, Yardım)
+ *  - action buttons (Yardım)
  *  - system info (version, RAM, storage)
  *
  * The widget is dismissed via the close button and will not reappear until

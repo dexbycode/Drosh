@@ -15,8 +15,6 @@ import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.ui.overlay.ServiceSystemOverlayController
 // Termux view client removed — engine panes own their views.
 import dev.drosh.linux.UbuntuBootstrap
-import dev.drosh.domain.ssh.SshSessionFactory
-import dev.drosh.feature.ssh.SshjSessionFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,8 +29,8 @@ import javax.inject.Singleton
  *  - `UbuntuBootstrap` (lifecycle for the guest runtime + Ubuntu rootfs)
  *  - `TerminalSessionCoordinator` (PTY session lifecycle, tab state)
  *
- * Per AGENT.md §125-128 the terminal layer is isolated — only `:app` (and `:agent`
- * later) interact with it. This module lives in `:app` because the inject graph
+ * Per AGENT.md §125-128 the terminal layer is isolated — only `:app`
+ * interacts with it. This module lives in `:app` because the inject graph
  * depends on `Application`.
  */
 @Module
@@ -101,11 +99,6 @@ object TerminalModule {
         wire: BlockEventBridge,
     ): BlockEngineState = wire
 
-    @Provides
-    @Singleton
-    fun provideSshSessionFactory(
-        impl: SshjSessionFactory,
-    ): SshSessionFactory = impl
 
     @Provides
     @Singleton

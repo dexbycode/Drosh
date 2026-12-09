@@ -118,7 +118,6 @@ import dev.drosh.ui.pane.PaneLayoutViewModel
 import dev.drosh.ui.pane.SplitPaneHost
 import dev.drosh.domain.session.SessionState
 import dev.drosh.ui.session.SessionScreen
-import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.MotdMode
@@ -176,29 +175,9 @@ fun TerminalScreen(
     terminalViewModel: TerminalViewModel = hiltViewModel(),
     extraKeyState: dev.drosh.terminal.session.ExtraKeyState? = null,
     onExit: () -> Unit = {},
-    /**
-     * Called with a guest path when the guest runs `dedit <path>`.
-     *
-     * A callback rather than navigating from here, so this screen keeps no
-     * reference to a NavController - it is instantiated twice in `MainActivity`
-     * (before and after the PIN gate) and navigating from inside it would tie
-     * the terminal to one of those call sites.
-     */
-    onOpenEditor: (String) -> Unit = {},
-    onOpenAgent: () -> Unit = {},
-    onOpenSsh: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
 ) {
     var showProgress by remember { mutableStateOf(false) }
-
-    // `editor <path>` arrives as an escape sequence from the shell, parsed by the
-    // emulator and republished by TerminalSessionCoordinator. Collected here because this is
-    // the screen the user is looking at when they type the command.
-    LaunchedEffect(terminalManager) {
-        terminalManager.editorRequests.requests.collect { guestPath ->
-            onOpenEditor(guestPath)
-        }
-    }
 
     LaunchedEffect(ubuntuSetupState) {
         if (ubuntuSetupState is UbuntuSetupState.Ready) {
@@ -229,8 +208,6 @@ fun TerminalScreen(
                 onOpenSettings = onOpenSettings,
                 extraKeyState = extraKeyState,
                 onExit = onExit,
-                onOpenAgent = onOpenAgent,
-                onOpenSsh = onOpenSsh,
                 onOpenProjects = onOpenProjects,
             )
         }

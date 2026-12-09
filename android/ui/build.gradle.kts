@@ -1,4 +1,4 @@
-// ui/ — all Compose screens: Terminal, Sessions, SSH Manager, Settings, HUD, etc.
+// ui/ — all Compose screens: Terminal, Sessions, Settings, HUD, etc.
 //
 // Per AGENT.md §110-111: "Compose screens, components, ViewModels. No direct
 // data/agent/terminal access."
@@ -36,7 +36,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
 
-    // OkHttp + kotlinx-serialization — for LLM provider model fetching
+    // OkHttp + kotlinx-serialization
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
@@ -60,16 +60,11 @@ dependencies {
     // is backward-compatible with project's Kotlin 2.2.0).
     implementation(libs.lucide.compose)
 
-    // Real backdrop blur for the glass surfaces on the agent screens. Android 12+
+    // Real backdrop blur for the glass surfaces. Android 12+
     // renders an offscreen layer and blurs it; below that Haze draws a scrim,
     // because RenderEffect does not exist before API 31.
     implementation(libs.haze)
 
-    // Markdown for assistant messages. Renders the AST with Compose Text, so
-    // selection, theming and our own code palette all keep working.
-    implementation(libs.markdown.renderer)
-    // Images in markdown bodies. Same Coil the rest of the app uses.
-    implementation(libs.markdown.renderer.coil3)
 
     // coroutines
     implementation(libs.kotlinx.coroutines.android)

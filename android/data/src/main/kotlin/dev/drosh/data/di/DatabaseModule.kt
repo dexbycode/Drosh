@@ -2,11 +2,7 @@ package dev.drosh.data.di
 
 import android.content.Context
 import androidx.room.Room
-import dev.drosh.data.agent.AgentChatDao
-import dev.drosh.data.agent.AgentMessageDao
 import dev.drosh.data.local.DroshDatabase
-import dev.drosh.data.ssh.SshHostDao
-import dev.drosh.data.ssh.SshKeyDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -50,7 +46,7 @@ object DatabaseModule {
         // and threw out of the Hilt graph at startup — the app could not launch
         // at all, with no way to recover short of clearing app data.
         //
-        // Losing the sessions, workspaces and agent transcripts is a real cost,
+        // Losing the sessions and workspaces is a real cost,
         // and it is the right one to pay here: the alternative is an app that
         // cannot start, and the data belongs to a build that is no longer
         // installed. Upgrades stay fail-loud, which is where a mistake would
@@ -61,22 +57,4 @@ object DatabaseModule {
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 
-    /**
-     * Agent chats.
-     *
-     * From the same database rather than a second one: the two record sets are
-     * read together on the sessions screen, and a second connection would mean a
-     * second WAL and a second thing to migrate.
-     */
-    @Provides
-    fun provideAgentChatDao(database: DroshDatabase): AgentChatDao = database.agentChatDao()
-
-    @Provides
-    fun provideAgentMessageDao(database: DroshDatabase): AgentMessageDao = database.agentMessageDao()
-
-    @Provides
-    fun provideSshHostDao(database: DroshDatabase): SshHostDao = database.sshHostDao()
-
-    @Provides
-    fun provideSshKeyDao(database: DroshDatabase): SshKeyDao = database.sshKeyDao()
 }

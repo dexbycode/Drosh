@@ -10,7 +10,7 @@
 //! ESC ] 133 ; D ; 0 ST the command finished with status 0
 //! ```
 //!
-//! plus `OSC 7` for the working directory and `OSC 1339` for "open this file".
+//! plus `OSC 7` for the working directory.
 //!
 //! ## Why this is here and not in the engine
 //!
@@ -62,7 +62,6 @@ pub enum Mark {
     CommandExec,
     CommandFinished(Option<i32>),
     WorkingDirectory,
-    EditorTarget,
 }
 
 /// What one chunk completed.
@@ -103,7 +102,6 @@ impl Marks {
 pub struct Scanner {
     phase: Phase,
     directory: String,
-    editor: String,
     /// An unfinished mark carried from the previous chunk.
     carry: Vec<u8>,
 }
@@ -119,7 +117,6 @@ impl Scanner {
         Self {
             phase: Phase::Unknown,
             directory: String::new(),
-            editor: String::new(),
             carry: Vec::new(),
         }
     }
@@ -133,14 +130,6 @@ impl Scanner {
             None
         } else {
             Some(&self.directory)
-        }
-    }
-
-    pub fn editor(&self) -> Option<&str> {
-        if self.editor.is_empty() {
-            None
-        } else {
-            Some(&self.editor)
         }
     }
 
@@ -253,11 +242,6 @@ impl Scanner {
             self.directory = path.to_string();
             marks.push(Mark::WorkingDirectory);
             return;
-        }
-
-        if let Some(target) = payload.strip_prefix("1339;") {
-            self.editor = target.to_string();
-            marks.push(Mark::EditorTarget);
         }
     }
 }

@@ -21,7 +21,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.block.ShellStateSource
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.settings.MotdDefaults
@@ -155,9 +154,6 @@ class TerminalSessionCoordinator(
         // is the only kind there is now.
         val focusedSession = enginePanes[focusedPane.value]?.shellSession()
         commandState.bind(focusedSession)
-        // Same reasoning: `dedit` is a command, so it belongs to the session that
-        // ran it — the focused one — not to whichever tab happens to be showing.
-        editorRequests.bind(focusedSession)
     }
 
     /**
@@ -185,16 +181,6 @@ class TerminalSessionCoordinator(
      * Keyboard.
      */
     val commandState: CommandStatePublisher = CommandStatePublisher(commandActivity)
-
-    /**
-     * Paths the guest asked Drosh to open in the native editor, delivered by
-     * the `editor` shell command.
-     *
-     * One-shot events, so this is a [kotlinx.coroutines.flow.Flow] rather than
-     * state: there is nothing to read, only something to react to. Collected
-     * by the terminal screen to navigate.
-     */
-    val editorRequests: EditorRequestPublisher = EditorRequestPublisher()
 
     /**
      * Ambient tint derived from the colours on screen, or null when neutral.
@@ -1374,11 +1360,10 @@ class TerminalSessionCoordinator(
                             }
                         }
                     }
-                    // The command lifecycle and the editor target are both read
-                    // from the engine's marks, and both are JNI calls.
+                    // The command lifecycle is read from the engine's marks,
+                    // which is a JNI call.
                     withContext(Dispatchers.IO) {
                         commandState.poll()
-                        editorRequests.poll()
                     }
                     delay(ENGINE_SCROLL_POLL_MILLIS)
                 }
@@ -2045,47 +2030,6 @@ class TerminalSessionCoordinator(
         engineSessions.getOrNull(index)?.persistentId
 
     /**
-     * Registers an interactive SSH session. Not reconciled against Room rows —
-     * it lives only as long as the process.
-     *
-     * [persistentId] is supplied by the caller via the SshSessionLauncher so
-     * the launch result can be surfaced to the user.
-     */
-    fun addSshSession(
-        persistentId: String,
-        name: String,
-        pane: TerminalEngine,
-    ) {
-        pane.bindIdentity(persistentId, name)
-
-        val existing = engineSessions.find { it.persistentId == persistentId }
-        if (existing == null) {
-            engineSessions.add(
-                SessionEntry(
-                    enginePane = pane,
-                    persistentId = persistentId,
-                    name = name,
-                )
-            )
-        } else {
-            existing.enginePane = pane
-            existing.name = name
-        }
-
-        registerPane(focusedPane.value, pane, persistentId, name)
-
-        onBlockSessionChanged(persistentId, EngineShellStateSource(pane.shellSession()))
-
-        _sessionCount.value = engineSessions.size
-        _liveSessionIds.value = liveSessionIds()
-        _noSessionsLeft.value = false
-
-        syncActiveTabIndex()
-        publishAltBufferState()
-        publishActiveId()
-    }
-
-    /**
      * Show this session in the focused slot.
      *
      * This used to be an empty body: the grid's "open" did nothing, and the
@@ -2568,7 +2512,6 @@ class TerminalSessionCoordinator(
 
     fun destroy() {
         commandState.unbind()
-        editorRequests.unbind()
         // The engine's panes stop watching and stop reporting: a pane that
         // is left registered keeps this manager alive through its selection
         // listener after the screens that built it are gone.
@@ -2583,9 +2526,9 @@ class TerminalSessionCoordinator(
         command: String,
         timeoutSec: Long = 30L,
         onOutput: suspend (String) -> Unit = {}
-    ): ToolResult = withContext(Dispatchers.IO) {
+    ): GuestCommandResult = withContext(Dispatchers.IO) {
         if (!ubuntuBootstrap.isInstalled) {
-            return@withContext ToolResult.Error("Ubuntu is not installed")
+            return@withContext GuestCommandResult.Error("Ubuntu is not installed")
         }
 
         val guestWd = guestWorkingDirectory()
@@ -2623,7 +2566,7 @@ class TerminalSessionCoordinator(
             val finished = process.waitFor(timeoutSec, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                return@withContext ToolResult.Error(
+                return@withContext GuestCommandResult.Error(
                     "Command timed out after ${timeoutSec}s: $command"
                 )
             }
@@ -2632,16 +2575,16 @@ class TerminalSessionCoordinator(
             val text = output.toString().trim()
 
             return@withContext if (exitCode == 0) {
-                ToolResult.Success(
+                GuestCommandResult.Success(
                     if (text.isNotEmpty()) text else "(no output)"
                 )
             } else {
-                ToolResult.Error(
+                GuestCommandResult.Error(
                     if (text.isNotEmpty()) text else "(no output)"
                 )
             }
         } catch (e: Exception) {
-            ToolResult.Error("Command execution failed: ${e.message}")
+            GuestCommandResult.Error("Command execution failed: ${e.message}")
         }
     }
 
@@ -2672,7 +2615,7 @@ class TerminalSessionCoordinator(
     suspend fun listGuestDirectories(path: String): List<String>? {
         val dir = path.trim().takeIf { it.startsWith("/") } ?: return null
         val result = executeCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L)
-        if (result !is ToolResult.Success) return null
+        if (result !is GuestCommandResult.Success) return null
         return result.output.lineSequence()
             .map { it.trim() }
             .filter { it.endsWith("/") && it != "./" && it != "../" }

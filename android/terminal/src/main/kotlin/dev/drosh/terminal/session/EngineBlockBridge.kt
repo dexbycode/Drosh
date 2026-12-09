@@ -16,7 +16,7 @@ import dev.drosh.terminal.engine.native.NativeSession
  * transcript snapshot, no rolling anchor and no prompt regex: the boundary of
  * a command is the mark the shell wrote, not a guess about a screen.
  *
- * State (phase, directory, editor) still comes from [ShellStateSource] for the
+ * State (phase, directory) still comes from [ShellStateSource] for the
  * UI; it no longer decides where a block begins or ends. Alternate-screen
  * suppression happens on the native side before a record is ever emitted.
  */
@@ -171,7 +171,6 @@ class EngineBlockBridge(
 
     override val workingDirectory: String? get() = reportedState?.workingDirectory
 
-    override val editorTarget: String? get() = reportedState?.editorTarget
 
     private fun lastSegmentOf(path: String): String =
         path.trimEnd('/').substringAfterLast('/').ifBlank { "~" }

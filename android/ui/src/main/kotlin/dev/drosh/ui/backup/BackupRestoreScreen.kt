@@ -85,7 +85,7 @@ private enum class BackupSegment { Backup, Restore }
  * ## Drawn in the settings language
  *
  * The same tiles, the same corner radius, the same 24dp/4dp rhythm as the
- * category screens, and the same large top bar with the agent's back pill.
+ * category screens, and the same large top bar with the same back pill.
  * This screen is reached from Settings and should not announce itself as a
  * different app.
  */
@@ -626,7 +626,7 @@ private const val SECTION_RESULT = "Sonuç"
 private const val TIER_SETTINGS = "Ayarlar"
 private const val TIER_SETTINGS_DETAIL = "Ayarlar dosyası, temalar ve kod parçaları"
 private const val TIER_APP_DATA = "Uygulama verisi"
-private const val TIER_APP_DATA_DETAIL = "Oturumlar, çalışma alanları, sohbetler ve SSH kayıtları"
+private const val TIER_APP_DATA_DETAIL = "Oturumlar ve çalışma alanları"
 private const val TIER_ROOTFS = "Rootfs (tam)"
 private const val TIER_ROOTFS_DETAIL = "Linux dizininin tamamı — yedek büyür"
 

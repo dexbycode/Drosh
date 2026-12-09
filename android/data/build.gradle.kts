@@ -1,7 +1,6 @@
-// data/ — repository implementations, local (Room), remote (LLM, SSH).
+// data/ — repository implementations, local (Room).
 // Per AGENT.md §119-121: implements interfaces from domain/.
-// Per MEMORYBANK.md §85-90: terminal manager, agent streamer, Room DAOs,
-// remote LLM / SSH clients, theme store client.
+// Per MEMORYBANK.md §85-90: terminal manager, Room DAOs, theme store client.
 
 plugins {
     alias(libs.plugins.dev.drosh.android.library)
@@ -30,17 +29,13 @@ dependencies {
     implementation(project(":terminal"))
     // The rootfs, the bootstrap pipeline and the rootfs archive.
     implementation(project(":linux"))
-    // Phase 6: agent runtime bindings — :data wires agent/ implementations
-    // into domain/ interfaces via Hilt, keeping ui/ free of agent/ imports.
-    implementation(project(":features:agent"))
-
     // storage — DataStore
     implementation(libs.androidx.datastore.preferences)
-    // security — encrypted API keys + SSH key vault
+    // security — encrypted PIN storage
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.biometric)
 
-    // networking — OkHttp + SSE for streaming LLM responses
+    // networking — OkHttp
     implementation(libs.okhttp)
 
     // Build.MODEL is a codename; this turns it into the name the device is sold
@@ -52,8 +47,6 @@ dependencies {
         exclude(group = "androidx.appcompat")
         exclude(group = "com.google.android.material")
     }
-    // Removed: okhttp-sse, unused — the only SSE code in the project is
-    // OpenAiSseAdapter in :agent. This module has none.
 
     // coroutines
     implementation(libs.kotlinx.coroutines.android)

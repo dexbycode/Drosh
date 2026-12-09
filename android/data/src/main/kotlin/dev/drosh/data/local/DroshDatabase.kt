@@ -4,14 +4,6 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import dev.drosh.data.agent.AgentChatDao
-import dev.drosh.data.agent.AgentChatEntity
-import dev.drosh.data.agent.AgentMessageDao
-import dev.drosh.data.agent.AgentMessageEntity
-import dev.drosh.data.ssh.SshHostDao
-import dev.drosh.data.ssh.SshHostEntity
-import dev.drosh.data.ssh.SshKeyDao
-import dev.drosh.data.ssh.SshKeyEntity
 import dev.drosh.data.session.SessionDao
 import dev.drosh.data.session.SessionEntity
 import dev.drosh.data.workspace.WorkspaceEntity
@@ -32,20 +24,12 @@ import dev.drosh.data.workspace.WorkspaceEntity
     entities = [
         SessionEntity::class,
         WorkspaceEntity::class,
-        AgentChatEntity::class,
-        AgentMessageEntity::class,
-        SshHostEntity::class,
-        SshKeyEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class DroshDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
-    abstract fun sshHostDao(): SshHostDao
-    abstract fun sshKeyDao(): SshKeyDao
-    abstract fun agentChatDao(): AgentChatDao
-    abstract fun agentMessageDao(): AgentMessageDao
 
     companion object {
         const val DATABASE_NAME = "irisshell.db"
@@ -61,13 +45,13 @@ abstract class DroshDatabase : RoomDatabase() {
          * **Update this whenever the schema changes — not when the version does.**
          * Verified by exporting two snapshots over identical entities: the hash was
          * the same, so Room derives it from the schema alone. Only a schema change
-         * invalidates it. The value here is the one in 6.json, and 5.json holds the
-         * previous one for the schema without tool-call arguments.
+         * invalidates it. The value here is the one in 7.json; 6.json holds the
+         * previous one, from before the agent and SSH tables were dropped.
          *
          * CI diffs the exported `data/schemas/` snapshot against the committed one,
          * so a missed update is a red build rather than a crash on every install.
          */
-        const val IDENTITY_HASH = "04bf39ab05c9c4024cb891892ac54a62"
+        const val IDENTITY_HASH = "d09f0d241838846410a661d6027fcda2"
 
         /**
          * The identity hash for the version-3 schema — everything except agent
@@ -322,13 +306,34 @@ abstract class DroshDatabase : RoomDatabase() {
         }
 
         /**
+         * 6 → 7: drop the agent and SSH tables.
+         *
+         * The agent, SSH and editor features were removed, so their tables go
+         * with them: `agent_chats`, `agent_messages`, `ssh_hosts` and
+         * `ssh_keys` — and nothing else. Sessions and workspaces are untouched.
+         * Dropping `agent_messages` also drops its unique index on
+         * (`chat_id`, `seq`). There is no fallback to destructive migration:
+         * this explicit migration is the path every existing install takes.
+         */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `agent_messages`")
+                db.execSQL("DROP TABLE IF EXISTS `agent_chats`")
+                db.execSQL("DROP TABLE IF EXISTS `ssh_hosts`")
+                db.execSQL("DROP TABLE IF EXISTS `ssh_keys`")
+                writeIdentityHash(db)
+            }
+        }
+
+        /**
          * Every migration, in order.
          *
          * Registered in `DatabaseModule`. Room walks this to find a path from
          * whatever version a device is at, so a device on 1, on 2 or on the broken
-         * 3 all reach the current schema.
+         * 3 all reach the current schema — including, from 6, the drop of the
+         * agent and SSH tables in [MIGRATION_6_7].
          */
         val ALL_MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }

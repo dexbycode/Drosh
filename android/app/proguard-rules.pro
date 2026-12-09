@@ -19,9 +19,7 @@
 # "Cannot create an instance of class" crashes for @HiltViewModel.
 -keep class hilt_aggregated_deps.** { *; }
 -keep class dev.drosh.data.** { *; }
--keep class dev.drosh.agent.** { *; }
 -keep class dev.drosh.terminal.** { *; }
--keep class dev.drosh.ssh.** { *; }
 -keep class dev.drosh.ui.** { *; }
 # Reached from Rust by FQN (native/src/clipboard.rs, native/src/bell.rs).
 # They live in :terminal but keep the original dev.drosh package so the JNI
@@ -36,12 +34,8 @@
 
 # kotlinx.serialization — auto-included by the serialization plugin.
 
-# SSHJ / BouncyCastle — runtime crypto classes referenced via reflection
--keep class org.bouncycastle.** { *; }
--dontwarn org.bouncycastle.**
-
 # OkHttp / Okio — modern OkHttp ships consumer rules, but keep these
-# defensively because we depend on SSE + logging interceptors.
+# defensively.
 -dontwarn okhttp3.internal.**
 -dontwarn okio.**
 

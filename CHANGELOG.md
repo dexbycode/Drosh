@@ -9,6 +9,21 @@ All notable changes to Drosh are documented in this file. The format follows
 Everything since the `v0.1.0` tag, collected. This becomes the first versioned
 release when it ships.
 
+### Removed
+
+**Agent, SSH and editor**
+
+- The `:features:agent`, `:features:ssh` and `:features:editor` modules are
+  gone, with everything that existed only to support them: the LLM providers
+  and tools, the chat and SSH host screens, the code editor, their domain and
+  data layers, DI bindings, routes, settings and strings
+- Room is now version 7. A migration drops only the `agent_chats`,
+  `agent_messages`, `ssh_hosts` and `ssh_keys` tables; sessions and
+  workspaces are untouched
+- The `editor <path>` shell command and its OSC 1339 plumbing are removed, as
+  is the `[agent]` section of `settings.toml` (a stale section in an existing
+  file is ignored on read and dropped on the next write)
+
 ### Added
 
 **Terminal — Ghostty's VT core, and a renderer of our own**

@@ -10,10 +10,6 @@ import dev.drosh.data.session.DataStorePersistentSessionStore
 import dev.drosh.data.session.DataStoreSessionGridLayoutStore
 import dev.drosh.data.session.SessionManagerAdapter
 import dev.drosh.data.session.RoomSessionRepository
-import dev.drosh.data.agent.RoomAgentChatRepository
-import dev.drosh.data.agent.CatalogLlmProviderRepository
-import dev.drosh.data.agent.EncryptedToolCredentialRepository
-import dev.drosh.data.agent.RoomTranscriptStore
 import dev.drosh.data.backup.FileBackupRepository
 import dev.drosh.data.block.InMemoryBlockRepository
 import dev.drosh.data.block.TrafficStatsCollector
@@ -29,15 +25,6 @@ import dev.drosh.data.terminal.BootstrapObserver
 import dev.drosh.data.terminal.DataStorePaneLayoutRepository
 import dev.drosh.data.terminal.TerminalSubmitBlockCommandUseCase
 import dev.drosh.data.terminal.TriggerBootstrap
-import dev.drosh.data.ssh.RoomSshHostRepository
-import dev.drosh.data.ssh.RoomSshKeyRepository
-import dev.drosh.data.ssh.EncryptedSshCredentialVault
-import dev.drosh.data.ssh.SshjSessionLauncher
-import dev.drosh.domain.agent.AgentChatRepository
-import dev.drosh.domain.agent.AgentSession
-import dev.drosh.domain.agent.LlmProviderRepository
-import dev.drosh.domain.agent.ToolCredentialRepository
-import dev.drosh.domain.agent.TranscriptStore
 import dev.drosh.domain.backup.BackupRepository
 import dev.drosh.domain.block.BlockRepository
 import dev.drosh.domain.block.NetworkMetricsCollector
@@ -63,10 +50,6 @@ import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.PaneLayoutRepository
 import dev.drosh.domain.terminal.SubmitBlockCommandUseCase
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
-import dev.drosh.domain.ssh.SshHostRepository
-import dev.drosh.domain.ssh.SshKeyRepository
-import dev.drosh.domain.ssh.SshCredentialVault
-import dev.drosh.domain.ssh.SshSessionLauncher
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -137,30 +120,6 @@ abstract class BindingsModule {
     abstract fun bindSessionTelemetry(
         impl: SessionManagerAdapter,
     ): SessionTelemetry
-
-    @Binds
-    @Singleton
-    abstract fun bindSshHostRepository(
-        impl: RoomSshHostRepository,
-    ): SshHostRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindSshKeyRepository(
-        impl: RoomSshKeyRepository,
-    ): SshKeyRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindSshCredentialVault(
-        impl: EncryptedSshCredentialVault,
-    ): SshCredentialVault
-
-    @Binds
-    @Singleton
-    abstract fun bindSshSessionLauncher(
-        impl: SshjSessionLauncher,
-    ): SshSessionLauncher
 
     @Binds
     @Singleton
@@ -258,36 +217,6 @@ abstract class BindingsModule {
     abstract fun bindImePresence(
         impl: AndroidImePresence,
     ): ImePresence
-
-    @Binds
-    @Singleton
-    abstract fun bindLlmProviderRepository(
-        impl: CatalogLlmProviderRepository,
-    ): LlmProviderRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindAgentChatRepository(
-        impl: RoomAgentChatRepository,
-    ): AgentChatRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindTranscriptStore(
-        impl: RoomTranscriptStore,
-    ): TranscriptStore
-
-    @Binds
-    @Singleton
-    abstract fun bindToolCredentialRepository(
-        impl: EncryptedToolCredentialRepository,
-    ): ToolCredentialRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindAgentSession(
-        impl: dev.drosh.feature.agent.runtime.AgentLoop,
-    ): AgentSession
 
     /**
      * Backup and restore.

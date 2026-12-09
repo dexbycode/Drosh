@@ -1,7 +1,5 @@
 package dev.drosh.domain.settings
 
-import dev.drosh.domain.agent.ApprovalRule
-import dev.drosh.domain.agent.AutonomyLevel
 import dev.drosh.domain.terminal.PanePresentation
 import dev.drosh.domain.terminal.TerminalZoom
 
@@ -25,18 +23,6 @@ data class DroshSettings(
     val background: BackgroundSettings = BackgroundSettings(),
     val input: InputSettings = InputSettings(),
     val shell: ShellSettings = ShellSettings(),
-    /** The agent's own trust settings. */
-    val agent: AgentSettings = AgentSettings(),
-    /**
-     * What the composer's `+` sheet turns.
-     *
-     * A section of its own rather than two more fields on [AgentSettings],
-     * because these are settings about the *tools* rather than about how much
-     * the agent is trusted: turning web search off is not a permission, and
-     * reading it as one makes the trust level look like the thing that decides
-     * whether the agent can reach the network.
-     */
-    val agentTools: AgentToolSettings = AgentToolSettings(),
     val security: SecuritySettings = SecuritySettings(),
     val session: SessionSettings = SessionSettings(),
     val meta: MetaSettings = MetaSettings(),
@@ -72,7 +58,7 @@ data class AppearanceSettings(
  *
  * The colours are a whole palette rather than three keys: a theme is
  * twenty-two of them, and the file is where they live — the theme store
- * fills them, the agent can edit them, and the screen shows which theme is
+ * fills them, and the screen shows which theme is
  * active rather than each colour.
  */
 data class TerminalSettings(
@@ -267,82 +253,14 @@ data class ShellSettings(
     val startupCommand: String = "",
     /**
      * The shell's locale, as LANG/LC_ALL on every session — from the file
-     * rather than from the user's dotfiles, so the agent's shell and a
-     * session opened next week speak the same one. "" leaves the image's
+     * rather than from the user's dotfiles, so every
+     * session speaks the same one. "" leaves the image's
      * own default alone.
      */
     val locale: String = "",
 ) {
     companion object {
         val DEFAULT = ShellSettings()
-    }
-}
-
-/**
- * What the composer can hand to a run.
- *
- * ## Why these two and not one
- *
- * Web search and reasoning effort are the two things the `+` sheet toggles, and
- * they are settings about *the tools* rather than about trust or appearance —
- * which is what `[agent]` in the file holds. They are their own section so a
- * later addition to the trust settings does not have to grow a data class that
- * this one already answers for.
- *
- * ## Why the side-job model is here and not in [AgentSettings]
- *
- * It is a question about *how the agent works*, not about how much of it is
- * trusted: naming a conversation is not a permission, and reading it as one
- * would put a model choice next to "always allow `git status`" and imply the
- * two are the same kind of decision. It sits beside `effort`, which is the other
- * capability knob the `+` sheet turns.
- *
- * ## Why they are in the file at all
- *
- * Both survive a process restart by being in `settings.toml`, which is also
- * where a shell or a script reads them. A web-search preference that lived only
- * in a `StateFlow` would quietly turn itself back on at the next launch.
- */
-data class AgentToolSettings(
-    /**
-     * Whether `web_search` is offered to the model at all.
-     *
-     * Off means the tool is not declared to the model, rather than declared and
-     * refused: a tool the model can see but cannot use is one it keeps trying,
-     * and each refusal costs a turn of the run's budget.
-     *
-     * On by default. An agent that cannot look something up guesses instead,
-     * and guessing is the more expensive failure.
-     */
-    val webSearch: Boolean = true,
-    /**
-     * Reasoning effort, spelled the way the model names it.
-     *
-     * Empty means the model's own default, which is what a user who has never
-     * thought about it wants. See `dev.drosh.feature.agent.provider.EffortMapper` for
-     * how each protocol spells the same value.
-     */
-    val effort: String = "",
-    /**
-     * The model that answers the jobs the user did not ask for.
-     *
-     * Naming a conversation is the one today: a second request, made beside the
-     * answer, whose only input is the first prompt. It is also a request nobody
-     * is waiting on, which makes it the obvious thing to hand to a small model —
-     * and a session on a frontier model that pays frontier prices for a title is
-     * the obvious way to make that session feel expensive.
-     *
-     * A bare model id, resolved against the catalog rather than against the
-     * provider in use: the cheap model is usually on some other provider. Empty
-     * means the conversation's own model handles it, which is what a user who
-     * never opened this setting gets. See `SideJobModel.resolve` for how an id
-     * becomes a provider and a model, and for the fallback when it resolves to
-     * nothing.
-     */
-    val sideJobModel: String = "",
-) {
-    companion object {
-        val DEFAULT = AgentToolSettings()
     }
 }
 
@@ -355,37 +273,6 @@ data class SecuritySettings(
 ) {
     companion object {
         val DEFAULT = SecuritySettings()
-    }
-}
-
-/**
- * How much the agent may do before it has to ask.
- *
- * The level and the rules live in the file because the file is what survives
- * an app restart, and a permission that evaporates when the process dies is
- * a permission the user has to grant again at the worst possible moment.
- */
-data class AgentSettings(
-    /**
-     * How much the agent may run without asking.
-     *
-     * [AutonomyLevel.AUTO_SAFE] is the default: read-only commands run, and
-     * anything that writes, deletes, installs, escalates or reaches the network
-     * is asked. The one below it asks for everything, the one above it asks for
-     * nothing — and the deterministic layer in [CommandSafety] refuses its list
-     * at every level, because a level is a preference and the list is a floor.
-     */
-    val autonomy: AutonomyLevel = AutonomyLevel.AUTO_SAFE,
-    /**
-     * Commands the user has said "always" to.
-     *
-     * Patterns rather than whole commands: `git status *` covers the hundred
-     * statuses a session runs and not the hundred git commands there are.
-     */
-    val alwaysAllow: List<ApprovalRule> = emptyList(),
-) {
-    companion object {
-        val DEFAULT = AgentSettings()
     }
 }
 

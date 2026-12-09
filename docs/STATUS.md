@@ -15,7 +15,7 @@ Legend: `[x]` done · `[~]` partial / in progress / needs a decision · `[ ]` ab
 | | Item | Evidence |
 |---|---|---|
 | [x] | Production identity restored to `dev.drosh` | `android/app/build.gradle.kts` (`applicationId`), `AndroidManifest.xml`, `CommandStateProvider.AUTHORITY`, `KeyboardWindowMode.PERMISSION_SEND_KEYBOARD_MODE`, `tools/bench-render.sh` |
-| [x] | Drosh is Apache-2.0 everywhere it is ours | root `LICENSE` = Apache-2.0; `LICENSE.md` rewritten; `LICENSES/MIT-Ghostty.txt` added; `CONTRIBUTING.md`, `README.md`, `docs/AGENT.md`, `android/features/editor/NOTICE.md` updated |
+| [x] | Drosh is Apache-2.0 everywhere it is ours | root `LICENSE` = Apache-2.0; `LICENSE.md` rewritten; `LICENSES/MIT-Ghostty.txt` added; `CONTRIBUTING.md`, `README.md`, `docs/AGENT.md`, the licence files updated |
 | [x] | No Termux/PRoot as active dependencies in the docs | `CREDITS.md`, `LICENSE.md`, `README.md`, `SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/SESSION-SYSTEM.md`, `docs/AGENT.md` — remaining mentions are historical (`CHANGELOG.md`, `docs/archive/`) or explicit "we no longer use" statements |
 | [x] | Dead i18n tooling removed | `tools/i18n-{coverage,mjs,merge}` and `docs/TRANSLATION-*` deleted; references in `README.md` and `.github/PULL_REQUEST_TEMPLATE.md` cleaned |
 | [x] | README corrected | device verification: everything verified on device; release minify is ON; 765 tests; no false exit-code bug; short what-is/what-isn't table added |
@@ -54,7 +54,7 @@ Rust half: `native/` (`libdrosh.so`); Kotlin half: `android/terminal/.../engine/
 | [x] | Kitty graphics + background images | `native/src/png.rs`, `renderer/image.rs:3-27` |
 | [x] | Mouse reporting, bell, OSC 52 clipboard (opt-in) | `jni/input.rs:287,353`; `bell.rs:48`; `clipboard.rs:81,180-238` |
 | [~] | Kitty keyboard protocol | flags in `ghostty.rs:164-165`, `jni/session.rs:429`; full behavior unverified |
-| [x] | OSC 133 prompt/command/**exit status**, OSC 7 cwd, OSC 1339 editor | `native/src/shell.rs:3-13`; `DroshShellIntegration.kt:159-194` |
+| [x] | OSC 133 prompt/command/**exit status**, OSC 7 cwd | `native/src/shell.rs`; `DroshShellIntegration.kt` |
 | [x] | Real exit codes in block mode (old hardcoded-0 bug gone) | `domain/block/ShellState.kt:18` ← OSC 133 `D`; `CommandStatePublisher.kt:123-149` |
 | [x] | Block engine, prompt cards, per-block menu | `BlockEventBridge.kt` + `ShellStateSource` |
 | [x] | Search (viewport matches, next/prev, count), URL detection | `jni/search.rs:12-156`; `engine/shell/Scanner.kt` |
@@ -75,14 +75,9 @@ Rust half: `native/` (`libdrosh.so`); Kotlin half: `android/terminal/.../engine/
 
 | | Feature | Evidence |
 |---|---|---|
-| [x] | 8 agent tools: `shell`, `read_file`, `write_file`, `grep`, `move_file`, `ask_user`, `update_todo`, `web_search` | `features/agent/.../tool/impl/*Tool.kt` |
-| [x] | 4 provider protocols, 225-provider catalog, per-model effort, encrypted keys | `agent/provider/*Adapter.kt`, `EffortMapper.kt:19`, `Safety.kt:13-28` (PLAN/BUILD/AUTO) |
-| [x] | Bounded loop, streaming, diff+approval, ask cards, todos, image input, session logs, compaction | `features/agent/` |
-| [x] | SSH hosts/keys/vault/TOFU, bridged sessions; editor with TextMate grammars | `data/ssh/*`, `features/ssh/SshjSessionFactory.kt`, `features/editor/src/main/assets/textmate/` |
 | [x] | Backup/restore incl. rootfs archive and Termux→chroot migration | `data/backup/*`, `ui/.../BackupRestoreScreen.kt` |
 | [x] | Sessions/projects, split panes, floating overlay, theme store, fonts, backgrounds, PIN/biometric, service, DocumentsProvider, in-app browser, onboarding/recovery | `ui/` screens, `SplitPaneHost.kt`, `PinEntryScreen.kt` |
 | [x] | 765 Kotlin tests + 12 Rust tests; CI green on `main` | `grep @Test` / `grep '#[test]'`; `gh run list` 2026-11-18 |
-| [ ] | SSH SFTP/jump hosts/port forwarding/Mosh | not in the tree |
 
 ---
 
@@ -90,10 +85,10 @@ Rust half: `native/` (`libdrosh.so`); Kotlin half: `android/terminal/.../engine/
 
 | Durum | Alan |
 |---|---|
-| ✅ **Var** | Ghostty VT + Rust core + OpenGL renderer; blok modu ve gerçek exit code; pinch-zoom, fling, selection, search, URL, mouse, kitty graphics; 8 agent tool + 4 protokol; SSH vault; editör + syntax highlighting; yedekleme/restore; split pane + floating window; tema store; PIN; 10 dilde kaynaklar |
+| ✅ **Var** | Ghostty VT + Rust core + OpenGL renderer; blok modu ve gerçek exit code; pinch-zoom, fling, selection, search, URL, mouse, kitty graphics; yedekleme/restore; split pane + floating window; tema store; PIN; 10 dilde kaynaklar |
 | 🔄 **Devam ediyor** | Çeviri açığı (8 dilde 336 anahtar); ligature/triangle pass'in cihazda görsel doğrulaması; büyük sınıfların kalan bölünmesi (`FrameRenderer` 1825, `TerminalReadyScreen` 1632, `TerminalSessionCoordinator` ~2763); `mmuhofy/chroot-ng` fork'una yerel patch planı; dağıtım kanalı kararı |
 | ⚠️ **Sorunlu / karar bekliyor** | `targetSdk` 28; debug anahtarıyla imza; ilk sürüm notları (CHANGELOG'da sürüm bölümü yok); README'de görsel yok; Play için privacy policy/data-safety; F-Droid metadata |
-| ❌ **Yok** | Ghost text, semantic output colouring, Command DNA, SSH SFTP/jump host/port forwarding, kendi imzalı release anahtarımız, F-Droid/Play varlığı, i18n doğrulama aracı (bilerek silindi) |
+| ❌ **Yok** | Ghost text, semantic output colouring, Command DNA, kendi imzalı release anahtarımız, F-Droid/Play varlığı, i18n doğrulama aracı (bilerek silindi) |
 
 ---
 

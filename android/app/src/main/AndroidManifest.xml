@@ -7,7 +7,7 @@
   
   Declared permissions / features are minimal for the project setup commit.
   Each phase will add or relax permissions as needed (foreground service for
-  persistent terminal sessions, biometric for SSH key vault, notifications for
+  persistent terminal sessions, notifications for
   command finished events, etc.).
 
   No Application / Activity classes are declared at this commit - those are

@@ -55,8 +55,6 @@ Powered by Ghostty's VT core, Rust, OpenGL ES and chroot-ng, Drosh brings a full
 
 ### Integrated tools
 
-- Built-in code editor with syntax highlighting.
-- SSH connections with encrypted credential storage.
 - Session and project organization.
 - In-app browser for terminal links.
 - Backup and restore.

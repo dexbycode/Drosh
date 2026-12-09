@@ -6,18 +6,11 @@
 #   - Compose BOM 2026.04.01
 #   - Hilt 2.57
 #   - Room 2.8.4
-#   - SSHJ 0.38.x
 #   - Min SDK 26 / Target SDK 36 / Compile SDK 36
 #
 # NOTE: KSP version MUST match Kotlin 2.3.20 — use KSP 2.3.20-x.x.x.
 
 [versions]
-# Markdown rendering for assistant messages. Compose-native: the AST becomes
-# Text, not a WebView. Built with Kotlin 2.0.20, which is older than this
-# project's KGP 2.2.0, so the compiler-metadata reader has no problem with it.
-# 0.45.0 is the newest release and needs Kotlin 2.4 / Compose 1.12; 0.27.0-rc02
-# is the newest that ships an Android variant we can resolve.
-markdownRenderer = "0.27.0-rc02"
 # Real backdrop blur. 2.x is built with Kotlin 2.4 and 1.7.x with 2.3.20; this
 # project is on KGP 2.2.0, whose metadata reader cannot load either. 1.6.10 is
 # the newest release built with Kotlin 2.1.0.
@@ -72,26 +65,7 @@ okhttp = "5.4.0"
 # 1.12 is the current release in Maven Central's org/tukaani/xz metadata.
 xz = "1.12"
 
-# SSH
-sshj = "0.41.1"
-
-# Diff utilities
-diffUtils = "4.12"
-
-# Native editor — Rosemoe/sora-editor (LGPL-2.1-or-later)
-# The two are pinned apart on purpose: `editor` is pure Java so it carries no
-# Kotlin metadata at any version, but `language-textmate` is Kotlin and 0.24.5+
-# is compiled with Kotlin 2.3.10. Measured with javap on the real artifacts:
-#   language-textmate 0.24.3 -> mv=[2,2,0]  (readable by this project's KGP 2.2.0)
-#   language-textmate 0.24.6 -> mv=[2,3,0]  (NOT readable — compile error)
-# So no editor-bom here: the BOM would drag both to one version and reintroduce
-# the 2.3 metadata. Raise language-textmate only after this project moves to a
-# Kotlin that can read metadata 2.3.
-soraEditor = "0.24.6"
-soraLanguageTextmate = "0.24.3"
-# Core library desugaring. Required by language-textmate on API < 33 — it uses
-# java.time APIs that do not exist there. Version matches the one upstream docs
-# prescribe for the textmate module.
+# Core library desugaring, for java.time APIs on API < 33.
 desugarJdkLibs = "2.1.5"
 
 # Image loading
@@ -131,8 +105,6 @@ spotless = "7.0.2"
 detekt = "1.23.7"
 
 [libraries]
-markdown-renderer = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-m3-android", version.ref = "markdownRenderer" }
-markdown-renderer-coil3 = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-coil3-android", version.ref = "markdownRenderer" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 # AndroidX core
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
@@ -186,20 +158,9 @@ room-testing = { group = "androidx.room", name = "room-testing", version.ref = "
 
 # Networking
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-okhttp-sse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref = "okhttp" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 
-# SSH
-sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
-
-# Diff
-diff-utils = { group = "io.github.java-diff-utils", name = "java-diff-utils", version.ref = "diffUtils" }
-
-# Native editor — Rosemoe/sora-editor. LGPL-2.1-or-later; see the version block.
-sora-editor = { group = "io.github.rosemoe", name = "editor", version.ref = "soraEditor" }
-sora-language-textmate = { group = "io.github.rosemoe", name = "language-textmate", version.ref = "soraLanguageTextmate" }
-
-# Core library desugaring (language-textmate needs java.time below API 33)
+# Core library desugaring
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 
 # Image

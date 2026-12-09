@@ -1,6 +1,6 @@
 // app/ — Android entry point.
 // Per AGENT.md §109: Hilt, Navigation, MainActivity live here.
-// Per AGENT.md §112-135: app may depend on ui, data, agent, terminal, ssh,
+// Per AGENT.md §112-135: app may depend on ui, data, terminal,
 //                        but never contains business logic itself.
 
 import java.util.Properties
@@ -63,9 +63,8 @@ android {
     }
 
     compileOptions {
-        // Required by :editor, which depends on sora-editor's TextMate module:
-        // it uses java.time APIs that do not exist below API 33, and this app
-        // supports API 26. Must stay in step with :editor's version.
+        // java.time APIs do not exist below API 33, and this app supports
+        // API 26, so core library desugaring stays on.
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -131,7 +130,6 @@ android {
 }
 
 dependencies {
-    // Must match :editor's coordinate — see the compileOptions comment there.
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Module dependencies — see AGENT.md data flow diagram (§149-163).
@@ -140,14 +138,11 @@ dependencies {
     // CI so a missing cross-build fails here, not on the device.
     implementation(project(":domain"))
     implementation(project(":data"))
-    implementation(project(":features:agent"))
     implementation(project(":features:terminal"))
     implementation(project(":terminal"))
     implementation(project(":linux"))
-    implementation(project(":features:ssh"))
     implementation(project(":ui"))
     implementation(project(":theme"))
-    implementation(project(":features:editor"))
     implementation(libs.androidx.datastore.preferences)
 
     // AndroidX entry-point
@@ -164,7 +159,7 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
 
-    // WorkManager — cron / agent watch scheduled background work.
+    // WorkManager — cron scheduled background work.
     implementation(libs.androidx.work.runtime.ktx)
 
 

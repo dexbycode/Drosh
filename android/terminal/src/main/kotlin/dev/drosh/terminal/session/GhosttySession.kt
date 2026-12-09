@@ -503,9 +503,7 @@ class GhosttySession(
      * The shell's state, as the engine reports it.
      *
      * The engine taps the shell's marks where the bytes enter, so it knows the
-     * phase and the directory without anyone reading the screen. The editor
-     * target is not among them yet: the engine reports it as absent rather
-     * than as a guess.
+     * phase and the directory without anyone reading the screen.
      */
     override fun shellState(): dev.drosh.domain.block.ShellState? {
         val handle = terminalHandle
@@ -526,12 +524,8 @@ class GhosttySession(
             phase = shellPhase,
             exitStatus = exitStatus,
             workingDirectory = directory,
-            editorTarget = editorTarget(),
         )
     }
-
-    /** The file the shell last asked the editor to open, or null. */
-    override fun editorTarget(): String? = null
 
     /** The frame the renderer draws, or null when there is nothing to draw. */
     fun frame(): dev.drosh.terminal.engine.protocol.Frame? {

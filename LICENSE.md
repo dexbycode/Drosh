@@ -14,11 +14,9 @@ nor the old PRoot binary is in the tree or in the APK.
 
 | Component | Location | License | Why |
 |---|---|---|---|
-| All Drosh-authored source — app, UI, domain, data, agent, SSH, theme, core, terminal, editor wrapper, Linux guest, Rust half | `android/`, `native/` | **Apache-2.0** | written by the project; reuse without copyleft |
+| All Drosh-authored source — app, UI, domain, data, theme, core, terminal, Linux guest, Rust half | `android/`, `native/` | **Apache-2.0** | written by the project; reuse without copyleft |
 | VT engine | `libghostty-vt.so`, fetched by `tools/fetch-ghostty-vt.sh` | **MIT** | Ghostty v1.4.0, checksum-verified, not committed — [`LICENSES/MIT-Ghostty.txt`](LICENSES/MIT-Ghostty.txt) |
 | Guest runtime | `android/linux/src/main/assets/libchrootng.so` | **Apache-2.0** | pinned release of `mmuhofy/chroot-ng` (a fork of [`sylirre/fake-chroot-ng`](https://github.com/sylirre/fake-chroot-ng)); copy in `android/linux/src/main/assets/licenses/chroot-ng-LICENSE.txt` |
-| Editor component | `io.github.rosemoe:editor`, `language-textmate` | **LGPL-2.1-or-later** | third-party dependency, used unmodified — [`android/features/editor/NOTICE.md`](android/features/editor/NOTICE.md) |
-| TextMate grammars | `android/features/editor/src/main/assets/textmate/` | **MIT** | upstream grammars, unmodified — `PROVENANCE.md` beside them |
 | Fonts | `android/theme/src/main/res/font/` | **OFL-1.1** | Geist, Inter, JetBrains Mono — [`LICENSES/fonts/`](LICENSES/fonts/), shipped under their reserved names |
 | Ubuntu 24.04 userspace | downloaded on first launch, never in this repo | various (Ubuntu community licenses) | packages keep their own licenses; none are vendored here |
 

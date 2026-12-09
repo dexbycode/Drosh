@@ -189,10 +189,6 @@ class Scanner {
             out.add(Mark.WorkingDirectory(value))
             return
         }
-
-        if (payload.startsWith("1339;")) {
-            out.add(Mark.EditorTarget(payload.substring(5)))
-        }
     }
 
     private fun storeDirectory(value: String) {
@@ -227,7 +223,4 @@ sealed interface Mark {
 
     /** `OSC 7`: the working directory changed. */
     data class WorkingDirectory(val path: String) : Mark
-
-    /** `OSC 1339`: the shell asked the editor to open a file. */
-    data class EditorTarget(val path: String) : Mark
 }

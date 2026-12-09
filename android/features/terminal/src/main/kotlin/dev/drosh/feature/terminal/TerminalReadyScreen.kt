@@ -114,7 +114,6 @@ import dev.drosh.domain.session.SessionState
 import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.ProcessesSheet
 import dev.drosh.ui.session.ResourceMonitorSheet
-import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.CpuSleep
@@ -161,8 +160,6 @@ internal fun ReadyScreen(
     inputBarViewModel: InputBarViewModel = hiltViewModel(),
     paneLayoutViewModel: PaneLayoutViewModel = hiltViewModel(),
     extraKeyState: dev.drosh.terminal.session.ExtraKeyState? = null,
-    onOpenAgent: () -> Unit = {},
-    onOpenSsh: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
 ) {
 

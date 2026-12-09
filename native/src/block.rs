@@ -281,7 +281,7 @@ impl BlockRecorder {
     /// Find OSC 133 marks in `bytes`, carrying an unfinished tail.
     ///
     /// This is deliberately a separate scanner from `shell::Scanner`: that one
-    /// reports phase/directory/editor facts and must keep its existing contract,
+    /// reports phase/directory facts and must keep its existing contract,
     /// while this one needs byte offsets to slice the PTY stream. Keeping them
     /// apart means a change to block boundaries cannot shift a phase.
     fn scan(&mut self, bytes: &[u8]) -> Vec<PositionedMark> {

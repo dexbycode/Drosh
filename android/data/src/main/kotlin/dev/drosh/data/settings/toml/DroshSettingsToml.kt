@@ -1,9 +1,6 @@
 package dev.drosh.data.settings.toml
 
 import dev.drosh.core.toml.TomlDocument
-import dev.drosh.domain.agent.ApprovalRule
-import dev.drosh.domain.agent.AutonomyLevel
-import dev.drosh.domain.settings.AgentSettings
 import dev.drosh.domain.settings.AppearanceSettings
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.BackgroundSettings
@@ -118,25 +115,6 @@ internal object DroshSettingsToml {
             putString("shell", "startup_command", startupCommand)
             putString("shell", "locale", locale)
         }
-        with(settings.agent) {
-            putString("agent", "autonomy", autonomy.key)
-            putStringList("agent", "always_allow", alwaysAllow.map { it.pattern })
-        }
-        with(settings.agentTools) {
-            // Same `[agent]` section, not a section of its own: the trust keys
-            // above and these three are all read by the same thing — a shell, a
-            // script, the agent — and splitting them would mean two places to
-            // look for "what can this agent do". TomlDocument keeps one table per
-            // section name, so two `with` blocks writing `agent` merge rather
-            // than overwrite.
-            putBoolean("agent", "web_search", webSearch)
-            putString("agent", "effort", effort)
-            // Written even when blank. A key that appears with an empty value
-            // reads as "the user has not chosen", which is what it means; a key
-            // that is absent reads as "this build does not know about it", and a
-            // file a user opened to find out would answer the wrong question.
-            putString("agent", "side_job_model", sideJobModel)
-        }
         with(settings.security) {
             putString("security", "auto_lock", autoLock.tomlName())
             putInt("security", "pin_length", pinLength)
@@ -239,28 +217,12 @@ internal object DroshSettingsToml {
                 startupCommand = document.getString("shell", "startup_command", base.shell.startupCommand),
                 locale = document.getString("shell", "locale", base.shell.locale),
             ),
-            agentTools = base.agentTools.copy(
-                webSearch = document.getBoolean("agent", "web_search", base.agentTools.webSearch),
-                effort = document.getString("agent", "effort", base.agentTools.effort),
-                // Trimmed on the way in: a hand-edited file with a stray newline
-                // in the value would otherwise resolve to a model id no provider
-                // declares, and a side job that silently runs on the expensive
-                // model is the failure this setting exists to prevent.
-                sideJobModel = document.getString("agent", "side_job_model", base.agentTools.sideJobModel).trim(),
-            ),
             security = base.security.copy(
                 autoLock = AutoLockTimeout.fromString(document.getString("security", "auto_lock", "")),
                 pinLength = document.getInt("security", "pin_length", base.security.pinLength),
                 blockScreenshots = document.getBoolean(
                     "security", "block_screenshots", base.security.blockScreenshots,
                 ),
-            ),
-            agent = base.agent.copy(
-                autonomy = AutonomyLevel.entries.firstOrNull {
-                    it.key == document.getStringOrNull("agent", "autonomy")
-                } ?: base.agent.autonomy,
-                alwaysAllow = document.getStringList("agent", "always_allow", emptyList())
-                    .map { ApprovalRule(it) },
             ),
             session = base.session.copy(
                 secondarySessionId = document.getString(
@@ -295,12 +257,10 @@ internal val SETTINGS_FILE_HEADER: String = """
     # Drosh settings.
     #
     # This file is the source of truth: the Settings screen reads and writes
-    # it, and so can you — from a shell, from a script, or from the agent.
+    # it, and so can you — from a shell or from a script.
     # The app picks up edits made here while it runs. Values are lower-case;
     # a bad line is refused rather than guessed at, and the app falls back to
     # its backup copy at <files>/.drosh/settings.toml.
-    #
-    # API keys do not live here. They stay in encrypted app storage.
 """.trimIndent()
 
 

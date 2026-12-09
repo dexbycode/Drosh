@@ -87,8 +87,6 @@ val boundaryRules = listOf(
     "domain|dev.drosh.terminal.engine|0",
     "domain|dev.drosh.linux|0",
     "domain|dev.drosh.ui|0",
-    "domain|dev.drosh.feature.ssh|0",
-    "domain|dev.drosh.feature.agent|0",
     // :linux is the Linux userland — no UI, no session, no engine.
     "linux|dev.drosh.terminal|0",
     "linux|dev.drosh.terminal.engine|0",
@@ -104,10 +102,9 @@ val boundaryRules = listOf(
     "ui|dev.drosh.terminal.engine|0",
     "ui|dev.drosh.feature.terminal|0",
     "terminal|dev.drosh.feature.terminal|0",
-    // Known debt — must reach 0. `data -> terminal` clears in P3, `ssh` in P5.
+    // Known debt — must reach 0. `data -> terminal` clears in P3.
     // It was 22 before the guest moved to its own module: the nine imports of
     // the rootfs, the bootstrap and the archive were part of it.
-    "features/ssh|dev.drosh.terminal|1",
     "data|dev.drosh.terminal|16",
 )
 
@@ -125,8 +122,6 @@ val internalRules = listOf(
     "dev.drosh.terminal.engine|dev.drosh.terminal.session",
     "dev.drosh.terminal.engine|dev.drosh.linux",
     "dev.drosh.terminal.engine|dev.drosh.data",
-    "dev.drosh.terminal.engine|dev.drosh.feature.agent",
-    "dev.drosh.terminal.engine|dev.drosh.feature.ssh",
     "dev.drosh.terminal.engine|dev.drosh.ui",
 )
 

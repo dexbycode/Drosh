@@ -15,8 +15,8 @@ package dev.drosh.domain.block
  * Default value until the first prompt is observed lives in the
  * implementation — the domain layer does not know the default.
  *
- * The *state* of the shell — its phase, the working directory, the editor
- * target — comes from the terminal when the terminal knows it. A terminal
+ * The *state* of the shell — its phase and the working directory —
+ * comes from the terminal when the terminal knows it. A terminal
  * that runs on the Rust engine reads those facts from the shell-integration
  * marks it taps; the vendored Termux emulator has no such report to give, so
  * an implementation there infers what it can from the screen and answers
@@ -71,12 +71,4 @@ interface BlockEngineState {
     val workingDirectory: String?
         get() = null
 
-    /**
-     * The file the shell last asked the editor to open, when it reported one.
-     *
-     * The vendored Termux path leaves it null: there the request is an event,
-     * handed to the editor as it happens rather than read back later.
-     */
-    val editorTarget: String?
-        get() = null
 }

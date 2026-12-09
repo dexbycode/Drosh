@@ -11,11 +11,9 @@ package dev.drosh.domain.block
  * @property phase where the shell is in its cycle
  * @property exitStatus the exit status of the last command, when the shell reported one
  * @property workingDirectory the working directory the shell reported, as a path
- * @property editorTarget the file the shell last asked the editor to open
  */
 data class ShellState(
     val phase: ShellPhase = ShellPhase.UNKNOWN,
     val exitStatus: Int? = null,
     val workingDirectory: String? = null,
-    val editorTarget: String? = null,
 )

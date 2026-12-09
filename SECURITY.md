@@ -87,16 +87,6 @@ Current limitations:
 
 These limitations are known and are planned areas for improvement.
 
-## Currently Disabled Components
-
-The following functionality is temporarily disabled and is not part of the active security surface described above:
-
-- SSH
-- AI Agent
-- API key management
-
-These components may return in future releases and will require their security behavior to be reviewed before being included in the active security scope.
-
 ## Network Communication
 
 Current external network communication is used by Drosh's update system to retrieve release information and update-related resources from Drosh's GitHub repositories.
@@ -128,7 +118,7 @@ Drosh's security architecture is actively evolving. Planned work includes:
 - A PIN recovery mechanism.
 - Expanded security testing and automated checks.
 - Review of third-party dependencies and licensing.
-- Security reviews for future SSH, Agent, and GUI userspace functionality.
+- Security reviews for future functionality and GUI userspace work.
 
 Planned features should not be interpreted as currently implemented security controls.
 

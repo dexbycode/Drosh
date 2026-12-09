@@ -60,10 +60,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
@@ -78,10 +76,8 @@ import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.session.ObserveActiveSessionUseCase
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
-import dev.drosh.feature.editor.EditorScreen
 import dev.drosh.terminal.session.ExtraKeyState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.feature.terminal.TerminalSessionLogSource
 import dev.drosh.linux.UbuntuSetupState
 import dev.drosh.ui.setup.SetupFlowScreen
 import dev.drosh.ui.setup.SetupRecoveryScreen
@@ -97,8 +93,6 @@ import dev.drosh.ui.splash.SplashScreen
 import dev.drosh.feature.terminal.TerminalScreen
 import dev.drosh.ui.pin.PinEntryScreen
 import dev.drosh.ui.theme.DroshAppTheme
-import dev.drosh.feature.agent.ui.AgentChatScreen
-import dev.drosh.feature.agent.ui.AgentHomeScreen
 import dev.drosh.ui.settings.AboutCategory
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.ui.settings.KeyboardCategory
@@ -107,8 +101,6 @@ import dev.drosh.ui.settings.SettingsCategoryRoute
 import dev.drosh.ui.updates.UpdatesCategory
 import dev.drosh.ui.settings.OnSettingsUpdate
 import dev.drosh.ui.settings.SettingsHomeScreen
-import dev.drosh.ui.session.SessionLogTarget
-import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.ui.settings.SettingsViewModel
 import dev.drosh.ui.settings.ShellCategory
 import dev.drosh.ui.settings.TerminalCategory
@@ -171,8 +163,6 @@ class MainActivity : ComponentActivity() {
         "loading",
         "lock",
         "terminal",
-        "agent_home",
-        "agent_chat/{chatId}",
     )
 
     /**
@@ -348,7 +338,7 @@ class MainActivity : ComponentActivity() {
      * The single owner of the system bars, for the whole app.
      *
      * Status and navigation bars are hidden on every route — terminal, session
-     * grid, settings, agent, setup — because a bar appearing only on some
+     * grid, settings, setup — because a bar appearing only on some
      * screens was a seam that moved with navigation. The terminal screen and the
      * terminal host used to each own a piece of this and fight over it; both are
      * gone, and the root of this composition is the only place that touches the
@@ -612,10 +602,10 @@ class MainActivity : ComponentActivity() {
         val isLocked by locked.collectAsStateWithLifecycle()
         var pinError by rememberSaveable { mutableStateOf<String?>(null) }
 
-        // The settings file was edited while the app was running — by a shell,
-        // a script or the agent. The new values are already live, but some of
-        // them (shell, rootfs, the editor) are only read at the moment they
-        // are used, and a restart is the honest thing to offer.
+        // The settings file was edited while the app was running — by a shell
+        // or a script. The new values are already live, but some of them
+        // (shell, rootfs) are only read at the moment they are used, and a
+        // restart is the honest thing to offer.
         val externalEdit by settingsStore.changedExternally.collectAsStateWithLifecycle()
         if (externalEdit) {
             AlertDialog(
@@ -649,7 +639,7 @@ class MainActivity : ComponentActivity() {
             val route = currentRoute?.destination?.route
             // Immersive is the terminal's mode, not the app's. Listing the
             // screens that *do* want the bar meant every new screen — backup
-            // and restore, SSH, setup — kept it hidden by not being on the
+            // and restore, setup — kept it hidden by not being on the
             // list. The set below is the one that is genuinely full screen.
             showStatusBar.value = route !in IMMERSIVE_ROUTES
         }
@@ -825,74 +815,6 @@ class MainActivity : ComponentActivity() {
                     onOpenSettings = { navController.navigate("settings") },
                     extraKeyState = extraKeyState,
                     onExit = { context.finish() },
-                    onOpenEditor = { path -> navController.openEditor(path) },
-                    onOpenAgent = { navController.navigate("agent_home") },
-                    onOpenSsh = { navController.navigate("ssh") },
-                )
-            }
-
-
-            composable("agent_home") {
-                AgentHomeScreen(
-                    onOpenChat = { id -> navController.navigate("agent_chat/$id") },
-                    onNewChat = { navController.navigate("agent_chat/new") },
-                    onBack = { navController.popBackStack() },
-                    // The agent's own settings screen is gone; its gear lands
-                    // on the settings home instead of a route that no longer
-                    // exists.
-                    onOpenSettings = { navController.navigate("settings") },
-                )
-            }
-
-            composable("agent_chat/{chatId}") { entry ->
-                val chatId = entry.arguments?.getString("chatId")
-                val sessionSwitcherViewModel: SessionSwitcherViewModel = hiltViewModel()
-                // The sessions the log picker can read, and the reader itself.
-                //
-                // Live ones only, and live is what the terminal manager says
-                // rather than what the database says: a row can exist for a
-                // process that has exited, and offering it would open a sheet
-                // with nothing in it.
-                //
-                // There are no engine-backed sessions yet: the app still runs
-                // the vendored Termux terminal, and the engine's own screen
-                // arrives with the migration (project P3). Saying so here
-                // keeps the log reader honest — it reads the emulator's
-                // scrollback, which is where the output is.
-                val logSource = remember(terminalManager) {
-                    TerminalSessionLogSource(terminalManager)
-                }
-                val logSessions by sessionSwitcherViewModel.allSessions
-                    .collectAsStateWithLifecycle()
-                val liveSessionIds by terminalManager.liveSessionIdsFlow
-                    .collectAsStateWithLifecycle()
-                val logTargets = remember(logSessions, liveSessionIds) {
-                    logSessions
-                        .filter { it.id in liveSessionIds }
-                        .sortedByDescending { it.lastUsedAtMs }
-                        .map { SessionLogTarget(id = it.id, name = it.name) }
-                }
-
-                AgentChatScreen(
-                    chatId = chatId,
-                    onBack = { navController.popBackStack() },
-                    // Same as the home screen: the agent's settings screen was
-                    // removed, so the gear opens the settings home.
-                    onOpenSettings = { navController.navigate("settings") },
-                    // A chat created on the first send replaces this entry rather
-                    // than stacking on it, so Back from it returns to Agent Home
-                    // instead of to a placeholder chat that no longer exists.
-                    onChatCreated = { createdId ->
-                        navController.navigate("agent_chat/$createdId") {
-                            popUpTo("agent_chat/$chatId") { inclusive = true }
-                        }
-                    },
-                    sessionLogSource = logSource,
-                    sessionLogTargets = logTargets,
-                    // No "the session the user is in" here: the agent chat
-                    // is not a terminal, and the picker falls back to the only
-                    // live session rather than claiming a current one.
-                    activeSessionId = null,
                 )
             }
 
@@ -927,35 +849,6 @@ class MainActivity : ComponentActivity() {
                 BackupRestoreRoute(onBack = { navController.popBackStack() })
             }
 
-            // SSH hosts: sidebar → SSH opens this route; tapping a host
-            // connects and drops back into the terminal with the live session.
-            composable("ssh") {
-                dev.drosh.feature.ssh.ui.SshHomeScreen(
-                    onBack = { navController.popBackStack() },
-                    onConnected = { navController.popBackStack() },
-                )
-            }
-
-            // `editor <path>` lands here. The path goes in a query argument, not a
-            // path segment: a guest path contains slashes, and a path segment
-            // would be matched against the route pattern and fail. Callers pass
-            // it through Uri.encode, which also covers the `?`, `#` and space a
-            // filename is allowed to contain.
-            composable(
-                route = "editor?guestPath={guestPath}",
-                arguments = listOf(
-                    navArgument("guestPath") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { entry ->
-                val guestPath = entry.arguments?.getString("guestPath").orEmpty()
-                EditorScreen(
-                    guestPath = guestPath,
-                    onClose = { navController.popBackStack() },
-                )
-            }
         }
     }
 }
@@ -986,17 +879,6 @@ private fun Activity.restartApp() {
         ?: return
     finishAffinity()
     startActivity(intent)
-}
-
-/**
- * Opens the editor for a guest path.
- *
- * Uri.encode, not string interpolation: a path may contain spaces, `?`, `#` or
- * `&`, all of which would otherwise truncate or split the query argument and
- * send the editor to the wrong file — or to none.
- */
-private fun NavHostController.openEditor(guestPath: String) {
-    navigate("editor?guestPath=${android.net.Uri.encode(guestPath)}")
 }
 
 /**
