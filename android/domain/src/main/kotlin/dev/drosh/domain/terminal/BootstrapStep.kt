@@ -13,7 +13,8 @@ enum class BootstrapStep(val ordinalHint: Int) {
     Configuring(2),
     Optimizing(3),
     Ready(4),
-    Failed(-1);
+    Failed(-1),
+    ;
 
     val isTerminal: Boolean
         get() = this == Ready || this == Failed

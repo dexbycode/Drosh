@@ -34,20 +34,20 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.UrlDetector
+import dev.drosh.domain.UrlDetector.UrlMatch
+import dev.drosh.domain.block.Block
+import dev.drosh.domain.block.BlockState
 import dev.drosh.theme.DroshBorderSubtle
-import dev.drosh.ui.DroshDropdownMenu
-import dev.drosh.ui.DroshMenuItem
-import dev.drosh.ui.DroshMenuItemStyle
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.UrlDetector
-import dev.drosh.domain.UrlDetector.UrlMatch
-import dev.drosh.domain.block.Block
-import dev.drosh.domain.block.BlockState
+import dev.drosh.ui.DroshDropdownMenu
 import dev.drosh.ui.DroshIcons
+import dev.drosh.ui.DroshMenuItem
+import dev.drosh.ui.DroshMenuItemStyle
 
 @Composable
 fun PromptBlock(
@@ -64,7 +64,10 @@ fun PromptBlock(
 ) {
     var showThreeDot by rememberSaveable { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
-    val onDismissMenu = { showMenu = false; showThreeDot = false }
+    val onDismissMenu = {
+        showMenu = false
+        showThreeDot = false
+    }
 
     val promptText = block.prompt.ifBlank { "$" }
     val outputColor = when (block.state) {

@@ -44,8 +44,7 @@ data class AgentSessionScope(
     fun revoke(key: String): AgentSessionScope = copy(revoked = revoked + key)
 
     /** Flip one key. What a single switch in a sheet does. */
-    fun toggle(key: String): AgentSessionScope =
-        if (isGranted(key)) revoke(key) else grant(key)
+    fun toggle(key: String): AgentSessionScope = if (isGranted(key)) revoke(key) else grant(key)
 
     /** Move the session to another working directory. */
     fun moveTo(path: String): AgentSessionScope = copy(workingDirectory = path)
@@ -59,7 +58,7 @@ data class AgentSessionScope(
          * * The agent's file tools default to it when a call carries no directory.
          *
          * Duplicated rather than referenced across module boundaries: `:ui` reads
-         * `AgentChatRepositoryImpl.DEFAULT_DIRECTORY` with its own literal, and two
+         * `RoomAgentChatRepository.DEFAULT_DIRECTORY` with its own literal, and two
          * literals that describe the same directory are cheaper than a dependency
          * from the domain layer onto the data layer to describe it once.
          */
@@ -105,21 +104,20 @@ object ToolPermissions {
      *
      * Ordering matters for a sheet: the list is read as a list, and an order
      * that changes between runs makes the surface feel broken in a way nobody
-     * can report. Sorted by [Tool.name] for the same reason [dev.drosh.agent.tool.ToolRegistry]
+     * can report. Sorted by [Tool.name] for the same reason [dev.drosh.feature.agent.tool.ToolRegistry]
      * sorts by it — the declaration order of a multibinding set is Hilt's, not
      * anyone's, and it is not stable across launches.
      */
-    fun schema(tools: List<Tool>, scope: AgentSessionScope): List<ToolPermission> =
-        tools
-            .sortedBy { it.name }
-            .map { tool ->
-                ToolPermission(
-                    key = tool.name,
-                    requiresApproval = tool.requiresApproval,
-                    granted = scope.isGranted(tool.name),
-                    description = tool.description,
-                )
-            }
+    fun schema(tools: List<Tool>, scope: AgentSessionScope): List<ToolPermission> = tools
+        .sortedBy { it.name }
+        .map { tool ->
+            ToolPermission(
+                key = tool.name,
+                requiresApproval = tool.requiresApproval,
+                granted = scope.isGranted(tool.name),
+                description = tool.description,
+            )
+        }
 
     /**
      * A scope over [tools] that has nothing revoked.
@@ -127,8 +125,7 @@ object ToolPermissions {
      * The shape a fresh session starts in: every tool in the registry is
      * available, and the approval layer decides which of them asks first.
      */
-    fun openScope(tools: List<Tool>, workingDirectory: String): AgentSessionScope =
-        AgentSessionScope(workingDirectory = workingDirectory)
+    fun openScope(tools: List<Tool>, workingDirectory: String): AgentSessionScope = AgentSessionScope(workingDirectory = workingDirectory)
 
     /**
      * Drop revoked keys that no longer exist.

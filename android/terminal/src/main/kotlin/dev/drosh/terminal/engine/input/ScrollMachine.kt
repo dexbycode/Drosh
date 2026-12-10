@@ -160,9 +160,11 @@ class ScrollMachine {
      * a position that disagreed with it would be a picture that is somewhere
      * the engine is not.
      */
-    fun position(engineRow: Int, rowHeight: Float): Float =
-        if (rowHeight <= 0f) engineRow.toFloat()
-        else engineRow - shiftPx / rowHeight
+    fun position(engineRow: Int, rowHeight: Float): Float = if (rowHeight <= 0f) {
+        engineRow.toFloat()
+    } else {
+        engineRow - shiftPx / rowHeight
+    }
 
     /**
      * The engine refused the move.

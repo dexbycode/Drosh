@@ -2,25 +2,25 @@ package dev.drosh.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.settings.AboutInfo
-import dev.drosh.domain.settings.BackgroundImageStore
-import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.AutoLockTimeout
+import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.CursorStyle
+import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.terminal.TerminalZoom
-import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -93,7 +93,6 @@ class SettingsViewModel @Inject constructor(
     suspend fun clearPin() {
         pinLock.clearPin()
     }
-
 
     // ── Appearance ─────────────────────────────────────────────────────────────
 

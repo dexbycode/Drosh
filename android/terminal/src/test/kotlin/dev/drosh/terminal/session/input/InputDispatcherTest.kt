@@ -78,7 +78,7 @@ class InputDispatcherTest {
                 InputIntent.Navigate(ExtraKey.Navigation.ARROW_UP),
                 InputIntent.ArmModifier(ExtraKey.Special.ALT),
                 InputIntent.TypeChar('b'),
-            )
+            ),
         )
         // After consuming one read of CTRL via Navigate's modifier-state
         // check, state should be clear (sticky). ALT should also be

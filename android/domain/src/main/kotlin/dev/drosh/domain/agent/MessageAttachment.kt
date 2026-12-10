@@ -207,8 +207,7 @@ object AttachmentLimits {
     /** Longest edge an inline image is downscaled to before encoding. */
     const val MAX_IMAGE_EDGE_PX: Int = 2000
 
-    fun dataUrlFor(mediaType: String, base64: String): String =
-        "$DATA_URL_PREFIX$mediaType$BASE64_MARKER$base64"
+    fun dataUrlFor(mediaType: String, base64: String): String = "$DATA_URL_PREFIX$mediaType$BASE64_MARKER$base64"
 
     /** The canonical spelling for a type, so `image/jpg` never reaches a wire. */
     fun normalizeMediaType(mediaType: String): String {

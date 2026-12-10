@@ -99,8 +99,16 @@ class EglCore {
         val configs = arrayOfNulls<EGLConfig>(1)
         val configCount = IntArray(1)
         var chosen = EGL14.eglChooseConfig(
-            display, attributes, 0, configs, 0, 1, configCount, 0,
-        ) && configCount[0] > 0
+            display,
+            attributes,
+            0,
+            configs,
+            0,
+            1,
+            configCount,
+            0,
+        ) &&
+            configCount[0] > 0
         if (!chosen) {
             // The same list without the alpha channel: the terminal then paints
             // its own background, as it always did, and the background image
@@ -115,8 +123,16 @@ class EglCore {
                 EGL14.EGL_NONE,
             )
             chosen = EGL14.eglChooseConfig(
-                display, opaque, 0, configs, 0, 1, configCount, 0,
-            ) && configCount[0] > 0
+                display,
+                opaque,
+                0,
+                configs,
+                0,
+                1,
+                configCount,
+                0,
+            ) &&
+                configCount[0] > 0
         }
         if (!chosen) {
             release()
@@ -125,7 +141,8 @@ class EglCore {
         config = configs[0]
 
         val contextAttributes = intArrayOf(
-            EGL14.EGL_CONTEXT_CLIENT_VERSION, 3,
+            EGL14.EGL_CONTEXT_CLIENT_VERSION,
+            3,
             EGL14.EGL_NONE,
         )
         context = EGL14.eglCreateContext(

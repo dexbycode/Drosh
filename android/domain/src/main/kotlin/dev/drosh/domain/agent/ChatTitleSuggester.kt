@@ -1,7 +1,5 @@
 package dev.drosh.domain.agent
 
-import kotlinx.coroutines.flow.Flow
-
 /**
  * Asks the model to name a conversation.
  *

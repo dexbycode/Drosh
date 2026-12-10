@@ -8,10 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.drosh.data.agent.ProviderCatalogRepository
 import dev.drosh.data.agent.ProviderCatalogSource
-import dev.drosh.domain.agent.LlmProviderRepository
-import kotlinx.coroutines.CoroutineScope
 import java.io.File
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Wiring for the provider catalog.
@@ -32,8 +31,7 @@ object CatalogModule {
      */
     @Provides
     @Singleton
-    fun provideCatalogCacheFile(@ApplicationContext context: Context): File =
-        File(context.cacheDir, "models-catalog.json")
+    fun provideCatalogCacheFile(@ApplicationContext context: Context): File = File(context.cacheDir, "models-catalog.json")
 
     @Provides
     @Singleton

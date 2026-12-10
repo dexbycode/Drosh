@@ -33,7 +33,24 @@ private const val TAG = "DroshGuest"
  * that describes the guest rather than the host, and a `/dev` with a fixed
  * whitelist of nodes. The binds below are the ones a guest genuinely needs to
  * see the device: the storage the user's files live in, and `/data`, which
-
+ *
+ * ## The session identity
+ *
+ * A guest that onboarding provisioned has an account, and the session runs as
+ * it. `--fake-id <uid>:<gid>` makes the guest report that identity, and
+ * `--setuid-root`/`--setgid-root` let a setuid binary elevate on exec — which
+ * is what makes `sudo` work from inside a non-root shell.
+ *
+ * The shell is started directly rather than through `/bin/su -`. Under
+ * chroot-ng `su` keeps the real (app) uid as its caller identity, and PAM's
+ * `pam_rootok` keys on that real uid, so `su` would prompt even though the
+ * effective id is 0. Starting the login shell under the faked identity gives
+ * the same environment without an unanswerable prompt, while `su`/`passwd`
+ * still run when the user asks for them.
+ *
+ * A rootfs from before the account step has no session record; it keeps the
+ * old faked-root session so upgrading the app does not send an installed
+ * device back through onboarding.
  */
 class ChrootNgRunner(
     private val rootfsDir: File,
@@ -50,6 +67,11 @@ class ChrootNgRunner(
      * in, and `/data`.
      */
     private val devicePaths: List<String> = listOf("/data", "/storage", "/sdcard"),
+    /**
+     * The account the guest was provisioned with, read from its own record.
+     * Null means an older rootfs, which keeps the faked-root behaviour.
+     */
+    private val sessionUser: GuestSessionUser? = GuestSessionUser.read(rootfsDir),
 ) : GuestLauncher {
 
     private val chrootNgPath: String get() = runtimeFile.absolutePath
@@ -73,14 +95,25 @@ class ChrootNgRunner(
      * chroot-ng refuses a bind whose source does not exist, so each one is
      * checked — a device without secondary storage is normal, not an error.
      */
-    private fun deviceBinds(): List<String> =
-        devicePaths
-            .filter { File(it).isDirectory }
-            .map { "$it:$it" }
+    private fun deviceBinds(): List<String> = devicePaths
+        .filter { File(it).isDirectory }
+        .map { "$it:$it" }
 
-    /** The guest's home, which is where a session starts when nothing says otherwise. */
-    private fun defaultWorkingDirectory(): String =
-        if (File(rootfsPath, "home").isDirectory) "/home" else "/root"
+    /**
+     * The guest's home, which is where a session starts when nothing says
+     * otherwise.
+     *
+     * With an account, that is the account's own home. The existence check is
+     * against the rootfs on the host because chroot-ng refuses a work directory
+     * the guest cannot see; a user whose home was removed still gets a shell.
+     */
+    private fun defaultWorkingDirectory(): String {
+        val accountHome = sessionUser?.home
+        if (accountHome != null && File(rootfsPath, accountHome.removePrefix("/")).isDirectory) {
+            return accountHome
+        }
+        return if (File(rootfsPath, "home").isDirectory) "/home" else "/root"
+    }
 
     /**
      * Where the guest starts, and why it is not always what was asked for.
@@ -110,7 +143,16 @@ class ChrootNgRunner(
             add(chrootNgPath)
             // The long forms of the options the lab ran with: the same
             // options, but the names say what they do.
-            add("--fake-id=0:0") // fake root identity (uid/gid 0)
+            val account = sessionUser
+            if (account != null) {
+                // The guest reports the provisioned account, and setuid
+                // binaries (sudo, su, passwd) keep their privilege on exec.
+                add("--fake-id=${account.uid}:${account.gid}")
+                add("--setuid-root")
+                add("--setgid-root")
+            } else {
+                add("--fake-id=0:0") // fake root identity (uid/gid 0)
+            }
             add("--link2symlink") // emulate hardlinks where the host refuses link(2)
             add("--rewrite") // ahead-of-time svc rewriting
             deviceBinds().forEach { bind ->
@@ -183,11 +225,17 @@ class ChrootNgRunner(
     private fun guestEnvironment(spec: GuestSpec): List<String> {
         val environment = linkedMapOf(
             "PATH" to "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "HOME" to "/home",
+            "HOME" to (sessionUser?.home ?: "/home"),
             "LANG" to "C.UTF-8",
             "TMPDIR" to "/tmp",
             "SHELL" to spec.shell,
         )
+        sessionUser?.let { account ->
+            // A directly started login shell has no su/passwd step to populate
+            // these for it; keep the account visible to prompts and scripts.
+            environment["USER"] = account.name
+            environment["LOGNAME"] = account.name
+        }
         environment.putAll(spec.environment)
         return environment.map { (name, value) -> "$name=$value" }
     }

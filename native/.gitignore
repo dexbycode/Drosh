@@ -3,3 +3,8 @@ ghostty/
 
 # Cargo's outputs.
 target/
+
+# The staging directory CI fills with the libraries it uploads as an artifact.
+# Anchored to the crate root: a bare `jni/` also matched native/src/jni/, which
+# is source, and silently kept a new boundary file out of every commit.
+/jni/

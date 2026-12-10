@@ -18,10 +18,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.core.toast
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** The name Android's save dialog offers for a new archive. */
 private const val BACKUP_FILE_NAME = "drosh-backup.tar.gz"
@@ -180,14 +180,13 @@ private suspend fun writeArchive(
  *
  * @return the copy, or null when the content provider refused the read.
  */
-private suspend fun copyToCache(context: Context, source: Uri): File? =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            val cache = File(context.cacheDir, BACKUP_CACHE_DIR).apply { mkdirs() }
-            val target = File(cache, PICKED_FILE_NAME)
-            context.contentResolver.openInputStream(source)?.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-            } ?: return@runCatching null
-            target
-        }.getOrNull()
-    }
+private suspend fun copyToCache(context: Context, source: Uri): File? = withContext(Dispatchers.IO) {
+    runCatching {
+        val cache = File(context.cacheDir, BACKUP_CACHE_DIR).apply { mkdirs() }
+        val target = File(cache, PICKED_FILE_NAME)
+        context.contentResolver.openInputStream(source)?.use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        } ?: return@runCatching null
+        target
+    }.getOrNull()
+}

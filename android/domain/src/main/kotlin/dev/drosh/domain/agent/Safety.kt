@@ -268,8 +268,11 @@ object CommandSafety {
                 }
                 ch == '\\' -> escaped = true
                 quote != null -> {
-                    if (ch == quote) quote = null
-                    else current.append(ch)
+                    if (ch == quote) {
+                        quote = null
+                    } else {
+                        current.append(ch)
+                    }
                 }
                 ch == '"' || ch == '\'' -> quote = ch
                 ch.isWhitespace() -> {
@@ -291,7 +294,7 @@ object CommandSafety {
     /** The tokens after [wrapper], or null when [tokens] does not start with it. */
     private fun unwrap(tokens: List<String>, wrapper: String): List<String>? {
         val head = tokens.firstOrNull()?.lowercase() ?: return null
-        if (wrapper.startsWith("bash") ) {
+        if (wrapper.startsWith("bash")) {
             if (head != "bash") return null
             // `bash -c "rm -rf /"` — the command is inside the argument.
             return tokens.getOrNull(2)?.let { tokenize(it) }

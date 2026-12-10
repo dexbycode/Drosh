@@ -112,8 +112,12 @@ class TerminalProjectionTest {
             listOf(
                 shell("ls"),
                 ChatMessage.ToolCall(
-                    id = "m2", callId = "c2", name = "write_file", summary = "App.ktx",
-                    state = ToolCallState.Succeeded, finalOutput = "wrote 42 bytes",
+                    id = "m2",
+                    callId = "c2",
+                    name = "write_file",
+                    summary = "App.ktx",
+                    state = ToolCallState.Succeeded,
+                    finalOutput = "wrote 42 bytes",
                 ),
             ),
         )
@@ -127,8 +131,12 @@ class TerminalProjectionTest {
         // Its output belongs to the tool row, which shows it live. Duplicating it
         // here would show a command with no result as if it had finished.
         val running = ChatMessage.ToolCall(
-            id = "m1", callId = "c1", name = "shell", summary = "npm run build",
-            state = ToolCallState.Running, output = listOf("vite v5.4.8"),
+            id = "m1",
+            callId = "c1",
+            name = "shell",
+            summary = "npm run build",
+            state = ToolCallState.Running,
+            output = listOf("vite v5.4.8"),
         )
 
         assertTrue(TerminalProjection.project(listOf(running)).isEmpty())
@@ -137,7 +145,10 @@ class TerminalProjectionTest {
     @Test
     fun `an approved tool waiting on a user is left out`() {
         val waiting = ChatMessage.ToolCall(
-            id = "m1", callId = "c1", name = "shell", summary = "x",
+            id = "m1",
+            callId = "c1",
+            name = "shell",
+            summary = "x",
             state = ToolCallState.AwaitingApproval,
         )
 
@@ -149,8 +160,12 @@ class TerminalProjectionTest {
         // A killed run leaves rows with streamed output and no finalOutput. Those
         // are exactly the ones worth reading.
         val killed = ChatMessage.ToolCall(
-            id = "m1", callId = "c1", name = "shell", summary = "npm run build",
-            state = ToolCallState.Failed, output = listOf("vite v5.4.8", "building..."),
+            id = "m1",
+            callId = "c1",
+            name = "shell",
+            summary = "npm run build",
+            state = ToolCallState.Failed,
+            output = listOf("vite v5.4.8", "building..."),
         )
 
         val lines = TerminalProjection.project(listOf(killed))
@@ -168,7 +183,10 @@ class TerminalProjectionTest {
     @Test
     fun `the truncation marker survives rather than looking like complete output`() {
         val clipped = ChatMessage.ToolCall(
-            id = "m1", callId = "c1", name = "shell", summary = "cat big.log",
+            id = "m1",
+            callId = "c1",
+            name = "shell",
+            summary = "cat big.log",
             state = ToolCallState.Succeeded,
             finalOutput = "exit 0\nline1\n[380 earlier lines omitted from the live view]",
         )
@@ -183,13 +201,19 @@ class TerminalProjectionTest {
     @Test
     fun `a command with no recorded summary is still shown`() {
         val anonymous = ChatMessage.ToolCall(
-            id = "m1", callId = "c1", name = "shell", summary = "",
-            state = ToolCallState.Succeeded, finalOutput = "exit 0",
+            id = "m1",
+            callId = "c1",
+            name = "shell",
+            summary = "",
+            state = ToolCallState.Succeeded,
+            finalOutput = "exit 0",
         )
 
-        assertTrue(TerminalProjection.project(listOf(anonymous)).any {
-            it is TerminalLine.Command && it.text == "(no command recorded)"
-        })
+        assertTrue(
+            TerminalProjection.project(listOf(anonymous)).any {
+                it is TerminalLine.Command && it.text == "(no command recorded)"
+            },
+        )
     }
 
     @Test

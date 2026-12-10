@@ -213,17 +213,16 @@ object DotfileAdapter {
      * 7. `termux-*` tool names — `termux-open-url`, `termux-setup-storage`,
      *    `termux-wake-lock`: bridges to the Android side.
      */
-    internal fun hasTermuxMarker(code: String): Boolean =
-        code.contains("\$PREFIX") ||
-            code.contains("\${PREFIX}") ||
-            code.contains("\$TERMUX_") ||
-            code.contains("\${TERMUX_") ||
-            TERMUX_VAR_ASSIGNED.containsMatchIn(code) ||
-            PREFIX_ASSIGNED.containsMatchIn(code) ||
-            code.contains(".termux") ||
-            code.contains("LD_LIBRARY_PATH") ||
-            PKG_WORD.containsMatchIn(code) ||
-            TERMUX_TOOL.containsMatchIn(code)
+    internal fun hasTermuxMarker(code: String): Boolean = code.contains("\$PREFIX") ||
+        code.contains("\${PREFIX}") ||
+        code.contains("\$TERMUX_") ||
+        code.contains("\${TERMUX_") ||
+        TERMUX_VAR_ASSIGNED.containsMatchIn(code) ||
+        PREFIX_ASSIGNED.containsMatchIn(code) ||
+        code.contains(".termux") ||
+        code.contains("LD_LIBRARY_PATH") ||
+        PKG_WORD.containsMatchIn(code) ||
+        TERMUX_TOOL.containsMatchIn(code)
 
     /** Termux's apt wrapper, as a command word — `pkg-config` excluded. */
     private val PKG_WORD = Regex("""(?<![\w-])pkg(?![\w-])""")

@@ -86,11 +86,17 @@ internal object BlockWireParser {
     fun toEvents(records: List<ParsedRecord>): List<BlockEvent> = records.map { record ->
         when (record) {
             is ParsedRecord.Started -> BlockEvent.Started(
-                record.id, record.prompt, record.command, record.cwd, record.startedAtMs,
+                record.id,
+                record.prompt,
+                record.command,
+                record.cwd,
+                record.startedAtMs,
             )
             is ParsedRecord.Output -> BlockEvent.Output(record.id, record.lines)
             is ParsedRecord.Finished -> BlockEvent.Finished(
-                record.id, record.exitCode, record.completedAtMs,
+                record.id,
+                record.exitCode,
+                record.completedAtMs,
             )
         }
     }
@@ -121,8 +127,7 @@ internal object BlockWireParser {
         return out.toString()
     }
 
-    private fun decodeText(hex: String): String? =
-        decodeHex(hex)?.let { String(it, Charsets.UTF_8) }
+    private fun decodeText(hex: String): String? = decodeHex(hex)?.let { String(it, Charsets.UTF_8) }
 }
 
 /**
@@ -143,6 +148,7 @@ internal class SgrStyledLineParser {
     private val spans = mutableListOf<StyledSpan>()
     private val text = StringBuilder()
     private val pendingCsi = StringBuilder()
+
     /** Style frozen when the open span began; a later SGR must not rewrite it. */
     private var spanFg: Int? = null
     private var spanBg: Int? = null
@@ -225,8 +231,14 @@ internal class SgrStyledLineParser {
 
     /** Split the open run when the style changes mid-text. */
     private fun appendText(char: Char) {
-        if (hasSpan && (spanFg != fg || spanBg != bg || spanBold != bold ||
-            spanItalic != italic || spanUnderline != underline)
+        if (hasSpan &&
+            (
+                spanFg != fg ||
+                    spanBg != bg ||
+                    spanBold != bold ||
+                    spanItalic != italic ||
+                    spanUnderline != underline
+                )
         ) {
             flushSpan()
         }
@@ -326,8 +338,7 @@ internal class SgrStyledLineParser {
         else -> 0
     }
 
-    private fun argb(red: Int, green: Int, blue: Int): Int =
-        (0xff shl 24) or ((red and 0xff) shl 16) or ((green and 0xff) shl 8) or (blue and 0xff)
+    private fun argb(red: Int, green: Int, blue: Int): Int = (0xff shl 24) or ((red and 0xff) shl 16) or ((green and 0xff) shl 8) or (blue and 0xff)
 
     private companion object {
         const val ESC = '\u001b'

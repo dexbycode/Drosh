@@ -2,16 +2,16 @@ package dev.drosh.data.di
 
 import android.content.Context
 import androidx.room.Room
-import dev.drosh.data.agent.AgentChatDao
-import dev.drosh.data.agent.AgentMessageDao
-import dev.drosh.data.local.DroshDatabase
-import dev.drosh.data.ssh.SshHostDao
-import dev.drosh.data.ssh.SshKeyDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.drosh.data.agent.AgentChatDao
+import dev.drosh.data.agent.AgentMessageDao
+import dev.drosh.data.local.DroshDatabase
+import dev.drosh.data.ssh.SshHostDao
+import dev.drosh.data.ssh.SshKeyDao
 import javax.inject.Singleton
 
 /**

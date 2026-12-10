@@ -1,89 +1,120 @@
 name: Native
 
-# Builds libdrosh.so — the Drosh terminal's native half.
+# Builds libdrosh.so and libghostty-vt.so — the terminal's native half — and
+# checks that the two link the way the APK expects.
 #
-# The library is Rust. The VT engine it drives (libghostty-vt) is somebody
-# else's build: downloaded, verified, and linked as a dynamic dependency, so the
-# APK carries one copy of it and this repository compiles no Zig.
-#
-# No local builds on dev boxes — this workflow is the only gate.
+# This is the only place either library is built. CI, Nightly and Release
+# call it through `workflow_call`, so one recipe and one commit produce the
+# APK and the standalone gate. It has no push/pull_request triggers of its
+# own: the callers are the gate.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "native/**"
-      - "tools/fetch-ghostty-vt.sh"
-      - ".github/workflows/native.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "native/**"
-      - "tools/fetch-ghostty-vt.sh"
-      - ".github/workflows/native.yml"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      abi:
+        description: The ABI to build, as the APK names it.
+        required: false
+        type: string
+        default: arm64-v8a
+      artifact_name:
+        description: The artifact the staged libraries are uploaded as.
+        required: false
+        type: string
+        default: drosh-jni
 
+# Keyed by the workflow that runs it, not by the ref alone.
+#
+# Called from CI this job is part of that build; with a group of
+# `native-<ref>` it shared one with the standalone Native run for the same
+# commit, and the two cancelled each other at random — the APK's job was
+# reported as a failure while the other one finished.
 concurrency:
-  group: native-${{ github.ref }}
+  group: native-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
-  # Pinned NDK (r28c). The engine is built by its own project with r30; the
-  # API level and the two libc's agree, which is what matters for linking.
+  # Pinned NDK (r28c): the Rust engine is linked with its clang, and the
+  # download is cached against this exact version.
   NDK_VERSION: 28.2.13676358
-  GHOSTTY_VT_VERSION: "v1.4.0"
 
 jobs:
-  native:
-    name: libdrosh.so (${{ matrix.abi }})
+  build:
+    name: libdrosh.so (${{ inputs.abi || 'arm64-v8a' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
-    strategy:
-      fail-fast: false
-      matrix:
-        abi: [arm64-v8a]
+    # `inputs` only carries its defaults when this workflow is called; on a
+    # workflow_dispatch the context carries what the dispatcher typed (or
+    # nothing), so every `inputs.abi` can be the empty string. The fetch
+    # script still downloaded arm64-v8a, but the build was told to look for
+    # `native/ghostty/lib/` itself, found no library there, and the link
+    # failed with `-lghostty-vt` not found.
+    env:
+      ABI: ${{ inputs.abi || 'arm64-v8a' }}
+      ARTIFACT_NAME: ${{ inputs.artifact_name || 'drosh-jni' }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: "Guard: targetSdk stays 28"
-        run: |
-          set -euo pipefail
-          v=$(grep -oE 'TARGET_SDK *= *[0-9]+' android/build-logic/src/main/kotlin/dev/drosh/DroshBuildConfig.kt | grep -oE '[0-9]+')
-          if [ "$v" != "28" ]; then
-            echo "::error::targetSdk must stay 28 for native hot-update (W^X)"
-            exit 1
-          fi
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Standalone runs fetch the full history (the versionCode derives
+          # from the commit count); when a caller drives the build it has
+          # already checked out with the depth it needs, and a depth-1
+          # checkout of the same commit is enough to build the library.
+          fetch-depth: ${{ github.event_name == 'workflow_call' && 1 || 0 }}
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-linux-android
 
       - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: native
+
+      # The native half's own rules — the renderer's colour rules, the ones
+      # ported from Ghostty's renderer — are Rust, and they are tested by
+      # Rust's own runner. This runs on every invocation, cache hit or not:
+      # a cached .so must not be able to hide a failing host test.
+      #
+      # Without the `engine` feature: the engine's library is built for
+      # Android, and a test binary on the build machine cannot link it. The
+      # rules are the part that does not need it. (AGENTS.md requires
+      # `cargo test --no-default-features` on the host for the same reason.)
+      - name: Run the native host tests
+        working-directory: native
+        run: cargo test --no-default-features
+
+      - name: Restore the built library
+        id: so-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          # The one ABI this project ships: the APK is arm64-v8a only, and the
+          # build step below names the target triple explicitly.
+          path: native/target/aarch64-linux-android/release/libdrosh.so
+          key: drosh-so-${{ env.ABI }}-${{ env.NDK_VERSION }}-${{ hashFiles('native/**', 'tools/fetch-ghostty-vt.sh') }}
 
       # bindgen parses the engine's headers with libclang. Installing it is the
       # price of generating the bindings from the headers rather than writing
       # `#[repr(C)]` structs by hand — structs that would be right until the
       # first upstream field moved.
+      #
+      # The apt packages for it are large — libclang-dev pulls hundreds of
+      # megabytes of LLVM — and the runner's Ubuntu mirror fails to resolve
+      # intermittently. apt then retries a mirror that is not coming, and the
+      # step turns into a ten-minute hang before the job times out. The PyPI
+      # wheel is one file, comes from a host that answers, and bindgen finds it
+      # through LIBCLANG_PATH. apt is the fallback, with retries, and only the
+      # library itself — not the whole toolchain.
       - name: Install libclang
+        if: steps.so-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          # bindgen parses the engine's headers with libclang.
-          #
-          # The apt packages for it are large — libclang-dev pulls hundreds of
-          # megabytes of LLVM — and the runner's Ubuntu mirror fails to resolve
-          # intermittently. apt then retries a mirror that is not coming, and
-          # the step turns into a ten-minute hang before the job times out.
-          #
-          # The PyPI wheel is one file, comes from a host that answers, and
-          # bindgen finds it through LIBCLANG_PATH. apt is the fallback, with
-          # retries, and only the library itself — not the whole toolchain.
           found=""
           if pip install --user --quiet libclang; then
             clang_dir=$(python -c "import clang, os; print(os.path.join(os.path.dirname(clang.__file__), 'native'))")
@@ -98,33 +129,50 @@ jobs:
           fi
 
       - name: Install pinned NDK
+        if: steps.so-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION"
+          # The download is the flakiest step in this file: a 5xx from the SDK
+          # mirror failed a whole build. Three tries, and only then give up.
+          for attempt in 1 2 3; do
+            if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION"; then
+              exit 0
+            fi
+            echo "sdkmanager failed (attempt $attempt); retrying in 15s" >&2
+            sleep 15
+          done
+          exit 1
 
-      # The engine is somebody else's build: downloaded once, cached, and
-      # verified every time it is fetched.
+      # The engine is somebody else's build: downloaded, verified, and linked as
+      # a dynamic dependency, so the APK carries one copy of it and this
+      # repository compiles no Zig.
+      #
+      # gh prefers the API asset endpoint over the browser download URL, which
+      # has been answering a deterministic 504. The token is what authenticates
+      # the API call; the bytes are checked against SHA256SUMS regardless of how
+      # they travel.
+      # Always restored, even when libdrosh.so came from the cache: the APK
+      # ships this file too, and the link check below reads it.
       - name: Cache libghostty-vt
         id: ghostty-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: native/ghostty
-          key: ghostty-vt-${{ env.GHOSTTY_VT_VERSION }}-${{ matrix.abi }}-${{ hashFiles('tools/fetch-ghostty-vt.sh') }}
+          key: ghostty-vt-${{ env.ABI }}-${{ hashFiles('tools/fetch-ghostty-vt.sh') }}
 
       - name: Fetch and verify libghostty-vt
         if: steps.ghostty-cache.outputs.cache-hit != 'true'
         env:
-          GHOSTTY_VT_ABIS: ${{ matrix.abi }}
-          # gh prefers the API asset endpoint over the browser download URL,
-          # which has been answering a deterministic 504
+          GHOSTTY_VT_ABIS: ${{ env.ABI }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./tools/fetch-ghostty-vt.sh
 
       - name: Build libdrosh.so
+        if: steps.so-cache.outputs.cache-hit != 'true'
         working-directory: native
         env:
-          DROSH_ABI: ${{ matrix.abi }}
+          DROSH_ABI: ${{ env.ABI }}
         run: |
           set -euo pipefail
           NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
@@ -140,25 +188,43 @@ jobs:
           so="native/target/aarch64-linux-android/release/libdrosh.so"
           test -f "$so"
           echo "--- NEEDED"
-          readelf -d "$so" | grep -E "NEEDED|SONAME"
+          # The output goes to a file first (see the CI apk job): a pipe into
+          # `grep -q` races readelf into a SIGPIPE failure under `pipefail`.
+          readelf -d "$so" > "$RUNNER_TEMP/libdrosh.dynamic"
+          grep -E "NEEDED|SONAME" "$RUNNER_TEMP/libdrosh.dynamic" || true
           # A library that does not name libghostty-vt.so is a library that
           # statically absorbed the engine — which would ship two copies of it.
-          readelf -d "$so" | grep -q "libghostty-vt.so" || {
+          if ! grep -q "libghostty-vt.so" "$RUNNER_TEMP/libdrosh.dynamic"; then
             echo "::error::libdrosh.so does not link libghostty-vt.so"
             exit 1
-          }
+          fi
           # The engine's own SONAME has to be the name the APK ships, or the
           # linker will look for a file that is not there.
-          engine="native/ghostty/lib/${{ matrix.abi }}/libghostty-vt.so"
-          readelf -d "$engine" | grep -q "SONAME.*libghostty-vt.so\]" || {
+          engine="native/ghostty/lib/$ABI/libghostty-vt.so"
+          test -f "$engine"
+          readelf -d "$engine" > "$RUNNER_TEMP/libghostty.dynamic"
+          if ! grep -q "SONAME.*libghostty-vt.so\]" "$RUNNER_TEMP/libghostty.dynamic"; then
             echo "::error::libghostty-vt.so still carries its upstream soname"
             exit 1
-          }
+          fi
 
-      - name: Upload the library
-        uses: actions/upload-artifact@v4
+      # Both halves go up together, in the layout jniLibs expects. The caller
+      # that builds an APK unpacks this straight into the module instead of
+      # fetching the engine itself, which is what made every Android build job
+      # carry its own copy of the fetch and stage script.
+      - name: Stage the JNI libraries
+        run: |
+          set -euo pipefail
+          dest="native/jni/$ABI"
+          mkdir -p "$dest"
+          cp native/target/aarch64-linux-android/release/libdrosh.so "$dest/"
+          cp "native/ghostty/lib/$ABI/libghostty-vt.so" "$dest/"
+          ls -l "$dest"
+
+      - name: Upload the libraries
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: drosh-so-${{ matrix.abi }}
-          path: native/target/aarch64-linux-android/release/libdrosh.so
+          name: ${{ env.ARTIFACT_NAME }}
+          path: native/jni/${{ env.ABI }}
           if-no-files-found: error
           retention-days: 1

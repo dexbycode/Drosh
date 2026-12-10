@@ -12,13 +12,16 @@ object NativeSearch {
 
     /** Status: more progress is possible without touching the terminal. */
     const val STATUS_RUNNING = 0
+
     /** Status: blocked until [feed]. */
     const val STATUS_FEED_REQUIRED = 1
+
     /** Status: caught up with the terminal as of the last feed. */
     const val STATUS_COMPLETE = 2
 
     /** Scroll policy: scroll only when the match is not already visible. */
     const val SCROLL_IF_NEEDED = 0
+
     /** Scroll policy: never scroll. */
     const val SCROLL_NONE = 1
 

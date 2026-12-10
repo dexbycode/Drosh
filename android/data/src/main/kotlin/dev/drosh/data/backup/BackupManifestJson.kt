@@ -51,8 +51,7 @@ internal object BackupManifestJson {
     }
 
     /** Renders [manifest] as the text of the last member of an archive. */
-    fun encode(manifest: BackupManifest): String =
-        json.encodeToString(ManifestFile.serializer(), manifest.toFile())
+    fun encode(manifest: BackupManifest): String = json.encodeToString(ManifestFile.serializer(), manifest.toFile())
 
     /**
      * Parses manifest text, or answers null when it is not a manifest this

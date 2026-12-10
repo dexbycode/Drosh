@@ -109,9 +109,11 @@ class FrameBuilder(
         out.putShort(FrameFormat.OFFSET_CURSOR_STYLE, cursorStyle.toShort())
         out.putShort(
             FrameFormat.OFFSET_CURSOR_FLAGS,
-            ((if (cursorVisible) FrameFormat.CURSOR_VISIBLE else 0) or
-                (if (cursorBlinking) FrameFormat.CURSOR_BLINKING else 0) or
-                (if (cursorIsRectangle) FrameFormat.CURSOR_IS_RECTANGLE else 0)).toShort(),
+            (
+                (if (cursorVisible) FrameFormat.CURSOR_VISIBLE else 0) or
+                    (if (cursorBlinking) FrameFormat.CURSOR_BLINKING else 0) or
+                    (if (cursorIsRectangle) FrameFormat.CURSOR_IS_RECTANGLE else 0)
+                ).toShort(),
         )
         out.putShort(FrameFormat.OFFSET_DIRTY, dirty.toShort())
         out.putInt(FrameFormat.OFFSET_CELL_COUNT, cellCount)

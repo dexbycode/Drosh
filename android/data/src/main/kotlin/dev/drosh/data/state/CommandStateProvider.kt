@@ -91,12 +91,10 @@ class CommandStateProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
         sortOrder: String?,
-    ): Cursor? {
-        return when (uri.pathSegments.firstOrNull()) {
-            PATH_COMMAND -> queryCommand()
-            PATH_SNIPPETS -> querySnippets()
-            else -> null
-        }
+    ): Cursor? = when (uri.pathSegments.firstOrNull()) {
+        PATH_COMMAND -> queryCommand()
+        PATH_SNIPPETS -> querySnippets()
+        else -> null
     }
 
     private fun queryCommand(): Cursor {

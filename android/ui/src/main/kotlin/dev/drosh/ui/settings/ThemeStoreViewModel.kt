@@ -7,6 +7,7 @@ import dev.drosh.domain.settings.DroshTheme
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.ThemeIndexEntry
 import dev.drosh.domain.settings.ThemeRepository
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * The theme store's state: what is installed, what the store lists, which
@@ -179,9 +179,8 @@ class ThemeStoreViewModel @Inject constructor(
     }
 
     /** "My Dark Theme" → "my-dark-theme", the id a theme file is filed under. */
-    private fun slug(name: String): String =
-        name.trim().lowercase()
-            .replace(Regex("[^a-z0-9]+"), "-")
-            .trim('-')
-            .ifEmpty { "my-theme" }
+    private fun slug(name: String): String = name.trim().lowercase()
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
+        .ifEmpty { "my-theme" }
 }

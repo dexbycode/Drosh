@@ -3,15 +3,15 @@ package dev.drosh.data.agent
 import dev.drosh.data.di.ApplicationScope
 import dev.drosh.domain.agent.CatalogProvider
 import dev.drosh.domain.agent.CatalogState
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Holds the fetched catalog and exposes it as state the settings screen renders.
@@ -102,12 +102,10 @@ class ProviderCatalogRepository @Inject constructor(
     }
 
     /** Look up one model's catalog entry, for the effort list and output limit. */
-    fun model(providerId: String, modelId: String) =
-        provider(providerId)?.models?.get(modelId)
+    fun model(providerId: String, modelId: String) = provider(providerId)?.models?.get(modelId)
 
     /** Look up one provider, or null when it is not in the loaded catalog. */
-    fun provider(providerId: String): CatalogProvider? =
-        providers.firstOrNull { it.id == providerId }
+    fun provider(providerId: String): CatalogProvider? = providers.firstOrNull { it.id == providerId }
 
     private companion object {
         /**

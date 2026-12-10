@@ -303,12 +303,10 @@ data class PaneLayout(
         .map { it * SPLIT_STEP }
 
     /** Docks the second pane beside the first, dropping any float state. */
-    fun docked(): PaneLayout =
-        copy(presentation = PanePresentation.DOCKED, edgeSnapped = false, preEdgeSnapBounds = null)
+    fun docked(): PaneLayout = copy(presentation = PanePresentation.DOCKED, edgeSnapped = false, preEdgeSnapBounds = null)
 
     /** Floats the second pane over the first at its remembered bounds. */
-    fun floating(): PaneLayout =
-        copy(presentation = PanePresentation.FLOATING, edgeSnapped = false)
+    fun floating(): PaneLayout = copy(presentation = PanePresentation.FLOATING, edgeSnapped = false)
 
     /**
      * Tucks the floating pane against whichever edge it was left nearest.
@@ -391,13 +389,15 @@ data class PaneLayout(
      * it on purpose. It is remembered rather than applied, exactly as
      * [secondarySwapped] is.
      */
-    fun systemOverlay(): PaneLayout =
-        if (!isSplit) this
-        else copy(
+    fun systemOverlay(): PaneLayout = if (!isSplit) {
+        this
+    } else {
+        copy(
             presentation = PanePresentation.SYSTEM_OVERLAY,
             edgeSnapped = false,
             preEdgeSnapBounds = null,
         )
+    }
 
     /**
      * Takes the pane back from a system overlay into this app's window.
@@ -406,8 +406,7 @@ data class PaneLayout(
      * a configuration change or a teardown: a pane that was never in an overlay
      * has nothing to reclaim.
      */
-    fun dockedFromOverlay(): PaneLayout =
-        if (presentation != PanePresentation.SYSTEM_OVERLAY) this else docked()
+    fun dockedFromOverlay(): PaneLayout = if (presentation != PanePresentation.SYSTEM_OVERLAY) this else docked()
 
     /** True when the pane's `TerminalView` is owned by the overlay service. */
     val isSystemOverlay: Boolean
@@ -425,9 +424,11 @@ data class PaneLayout(
         get() = isSplit && presentation != PanePresentation.DOCKED
 
     /** Expands or restores the floating pane. Ignored unless it is an in-app float. */
-    fun toggleMaximized(): PaneLayout =
-        if (presentation != PanePresentation.FLOATING) this
-        else copy(maximized = !maximized)
+    fun toggleMaximized(): PaneLayout = if (presentation != PanePresentation.FLOATING) {
+        this
+    } else {
+        copy(maximized = !maximized)
+    }
 
     /**
      * Moves the floating pane, keeping as much of it on screen as possible.

@@ -17,9 +17,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.drosh.domain.terminal.StepState
+import dev.drosh.ui.R
 import dev.drosh.ui.setup.theme.SetupPalette
 
 /**
@@ -57,8 +61,21 @@ fun StepStateIcon(
     val primaryFaint = SetupPalette.Primary.copy(alpha = 0.15f)
     val error = SetupPalette.Error
     val errorFaint = SetupPalette.Error.copy(alpha = 0.15f)
+    val description = stringResource(
+        when (state) {
+            StepState.Pending -> R.string.setup_step_pending
+            StepState.Active -> R.string.setup_step_active
+            StepState.Done -> R.string.setup_step_done
+            StepState.Failed -> R.string.setup_step_failed
+        },
+    )
 
-    Box(modifier = modifier.size(size + 8.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier
+            .size(size + 8.dp)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(modifier = Modifier.size(size + 8.dp)) {
             val center = Offset(this.size.width / 2f, this.size.height / 2f)
             val ringRadius = (size.toPx() / 2f) + 5f

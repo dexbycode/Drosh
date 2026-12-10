@@ -267,18 +267,17 @@ class AssembleModelHistoryTest {
 class ConversationCompactorTest {
 
     /** The model-facing view the loop actually holds. */
-    private fun transcript(size: Int, bodyChar: Int = 2_000): List<LlmMessage> =
-        (0 until size).map { index ->
-            when (index % 3) {
-                0 -> LlmMessage.User("q${"_".repeat(bodyChar)}")
-                1 -> LlmMessage.Assistant("a${"_".repeat(bodyChar)}")
-                else -> LlmMessage.ToolResultMessage(
-                    callId = "call_$index",
-                    name = "shell",
-                    content = "out${"_".repeat(bodyChar)}",
-                )
-            }
+    private fun transcript(size: Int, bodyChar: Int = 2_000): List<LlmMessage> = (0 until size).map { index ->
+        when (index % 3) {
+            0 -> LlmMessage.User("q${"_".repeat(bodyChar)}")
+            1 -> LlmMessage.Assistant("a${"_".repeat(bodyChar)}")
+            else -> LlmMessage.ToolResultMessage(
+                callId = "call_$index",
+                name = "shell",
+                content = "out${"_".repeat(bodyChar)}",
+            )
         }
+    }
 
     @Test
     fun `a short conversation is left alone`() {

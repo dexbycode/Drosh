@@ -20,20 +20,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,26 +46,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshText
@@ -77,6 +71,8 @@ import dev.drosh.theme.DroshTile
 import dev.drosh.theme.DroshTilePressed
 import dev.drosh.theme.DroshTileSelected
 import dev.drosh.theme.DroshTrack
+import dev.drosh.ui.DroshIcons
+import dev.drosh.ui.R
 
 /**
  * Settings, built as a flat list of tiles on the page — no card behind them,
@@ -104,12 +100,16 @@ private val FLOW_RADIUS = 3.dp
 
 internal fun tileShape(cap: TileCap) = when (cap) {
     TileCap.First -> RoundedCornerShape(
-        topStart = CAP_RADIUS, topEnd = CAP_RADIUS,
-        bottomStart = FLOW_RADIUS, bottomEnd = FLOW_RADIUS,
+        topStart = CAP_RADIUS,
+        topEnd = CAP_RADIUS,
+        bottomStart = FLOW_RADIUS,
+        bottomEnd = FLOW_RADIUS,
     )
     TileCap.Last -> RoundedCornerShape(
-        topStart = FLOW_RADIUS, topEnd = FLOW_RADIUS,
-        bottomStart = CAP_RADIUS, bottomEnd = CAP_RADIUS,
+        topStart = FLOW_RADIUS,
+        topEnd = FLOW_RADIUS,
+        bottomStart = CAP_RADIUS,
+        bottomEnd = CAP_RADIUS,
     )
     TileCap.Middle -> RoundedCornerShape(FLOW_RADIUS)
     TileCap.Only -> RoundedCornerShape(CAP_RADIUS)
@@ -272,7 +272,7 @@ fun SettingsTile(
                         onClick = onClick,
                     )
                     else -> Modifier
-                }
+                },
             )
             .padding(horizontal = 16.dp, vertical = 11.dp),
     ) {
@@ -626,7 +626,6 @@ fun SettingsSlider(
 
 private val TRACK_THICKNESS = 12.dp
 private val HANDLE_GAP = 5.dp
-
 
 /**
  * Switch, Grok-style: on is a light track with a large dark thumb, off is a

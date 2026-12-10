@@ -10,22 +10,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextOverflow
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshOutline
 import dev.drosh.theme.DroshSurfaceVariant
@@ -76,8 +74,14 @@ private val SLIM_MENU_SHAPE = RoundedCornerShape(16.dp)
  */
 private val MENU_ITEM_SHAPE = RoundedCornerShape(14.dp)
 
-/** An entry's press shape in the slim card: a pill, the full height of its row. */
-private val SLIM_MENU_ITEM_SHAPE = RoundedCornerShape(percent = 50)
+/**
+ * An entry's press shape in the slim card.
+ *
+ * A rounded rectangle, not a pill: the card is a rectangle with corners, and a
+ * capsule inside it read as a second shape trying to live in the first. The
+ * card's corners are [SLIM_MENU_SHAPE] and this steps in from them.
+ */
+private val SLIM_MENU_ITEM_SHAPE = RoundedCornerShape(11.dp)
 
 data class DroshMenuItem(
     val label: String,
@@ -123,21 +127,21 @@ fun DroshDropdownMenu(
 ) {
     val slim = density == DroshMenuDensity.Slim
     // The slim card's own numbers; the compact menu keeps the padding it had.
-    val horizontalPadding = 14.dp
-    val verticalPadding = if (slim) 9.dp else 11.dp
+    val horizontalPadding = if (slim) 13.dp else 14.dp
+    val verticalPadding = if (slim) 10.dp else 11.dp
     val iconSize = 17.dp
-    val iconGap = if (slim) 11.dp else 12.dp
+    val iconGap = if (slim) 10.dp else 12.dp
     val labelStyle = MaterialTheme.typography.bodyMedium
     val itemShape = if (slim) SLIM_MENU_ITEM_SHAPE else MENU_ITEM_SHAPE
-    val itemMargin = if (slim) 5.dp else 0.dp
+    val itemMargin = if (slim) 4.dp else 0.dp
 
     DropdownMenu(
-        expanded         = expanded,
+        expanded = expanded,
         onDismissRequest = onDismissRequest,
-        offset           = offset,
-        shape            = if (slim) SLIM_MENU_SHAPE else MENU_SHAPE,
-        containerColor   = DroshSurfaceVariant,
-        modifier         = modifier
+        offset = offset,
+        shape = if (slim) SLIM_MENU_SHAPE else MENU_SHAPE,
+        containerColor = DroshSurfaceVariant,
+        modifier = modifier
             .background(DroshSurfaceVariant)
             .widthIn(
                 min = if (slim) SLIM_MENU_MIN_WIDTH else MIN_MENU_WIDTH,
@@ -148,9 +152,9 @@ fun DroshDropdownMenu(
     ) {
         if (!title.isNullOrBlank()) {
             Text(
-                text     = title,
-                style    = MaterialTheme.typography.labelMedium,
-                color    = DroshTextSecondary,
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = DroshTextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -161,7 +165,7 @@ fun DroshDropdownMenu(
             // pill with a margin, which already separates the two.
             if (!slim) {
                 HorizontalDivider(
-                    color    = DroshOutline.copy(alpha = 0.35f),
+                    color = DroshOutline.copy(alpha = 0.35f),
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -170,24 +174,24 @@ fun DroshDropdownMenu(
         items.forEachIndexed { index, item ->
             if (item.dividerBefore && index != 0) {
                 HorizontalDivider(
-                    color    = DroshOutline.copy(alpha = 0.35f),
+                    color = DroshOutline.copy(alpha = 0.35f),
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
 
             val textColor = when {
-                !item.enabled                               -> DroshTextSecondary.copy(alpha = 0.4f)
+                !item.enabled -> DroshTextSecondary.copy(alpha = 0.4f)
                 item.style == DroshMenuItemStyle.Destructive -> DroshError
-                else                                        -> DroshText
+                else -> DroshText
             }
             val iconTint = when {
-                !item.enabled                               -> DroshTextSecondary.copy(alpha = 0.3f)
+                !item.enabled -> DroshTextSecondary.copy(alpha = 0.3f)
                 item.style == DroshMenuItemStyle.Destructive -> DroshError.copy(alpha = 0.85f)
-                else                                        -> DroshTextSecondary
+                else -> DroshTextSecondary
             }
 
             Row(
-                modifier          = Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = itemMargin)
                     .clip(itemShape)
@@ -207,13 +211,13 @@ fun DroshDropdownMenu(
                     Icon(
                         imageVector = item.icon,
                         contentDescription = null,
-                        tint               = iconTint,
-                        modifier           = Modifier.size(iconSize),
+                        tint = iconTint,
+                        modifier = Modifier.size(iconSize),
                     )
                     Spacer(Modifier.width(iconGap))
                 }
                 Text(
-                    text  = item.label,
+                    text = item.label,
                     style = labelStyle,
                     color = textColor,
                 )

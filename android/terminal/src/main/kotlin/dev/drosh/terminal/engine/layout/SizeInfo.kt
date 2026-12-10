@@ -127,22 +127,20 @@ data class SizeInfo(
     }
 
     /** The same size at another font cell, committed: the grid is laid out. */
-    fun withCell(cellWidth: Float, cellHeight: Float): SizeInfo =
-        copy(
-            cellWidth = cellWidth,
-            cellHeight = cellHeight,
-            zooming = false,
-            frozenGrid = false,
-        )
+    fun withCell(cellWidth: Float, cellHeight: Float): SizeInfo = copy(
+        cellWidth = cellWidth,
+        cellHeight = cellHeight,
+        zooming = false,
+        frozenGrid = false,
+    )
 
     /** The same size at another font cell, mid-pinch: the grid does not move. */
-    fun withZoomCell(cellWidth: Float, cellHeight: Float): SizeInfo =
-        copy(
-            cellWidth = cellWidth,
-            cellHeight = cellHeight,
-            zooming = true,
-            frozenGrid = true,
-        )
+    fun withZoomCell(cellWidth: Float, cellHeight: Float): SizeInfo = copy(
+        cellWidth = cellWidth,
+        cellHeight = cellHeight,
+        zooming = true,
+        frozenGrid = true,
+    )
 
     /** The same size at another surface. */
     /**
@@ -154,8 +152,7 @@ data class SizeInfo(
      * above where it belongs — with the keyboard opening, the terminal sits a
      * little high and never quite comes back.
      */
-    fun withSurface(width: Int, height: Int): SizeInfo =
-        copy(width = width, height = height, scrollOffsetPx = 0f)
+    fun withSurface(width: Int, height: Int): SizeInfo = copy(width = width, height = height, scrollOffsetPx = 0f)
 
     /** True when the grid this describes is the same shape as [other]'s. */
     fun sameGridAs(other: SizeInfo): Boolean = columns == other.columns && rows == other.rows

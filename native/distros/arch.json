@@ -1,0 +1,13 @@
+{
+  "id": "arch",
+  "displayName": "Arch Linux ARM",
+  "arch": "aarch64",
+  "rootfsUrl": "https://archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz",
+  "sha256": "PLACEHOLDER: ArchLinuxARM publishes an MD5 and a signature for this rolling image, not a SHA-256; pin a release and record its SHA-256 before enabling this manifest.",
+  "archive": "tar.gz",
+  "packageManager": "pacman",
+  "shell": "/bin/bash",
+  "repositories": [
+    "Server = http://mirror.archlinuxarm.org/$arch/$repo"
+  ]
+}

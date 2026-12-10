@@ -2,7 +2,6 @@ package dev.drosh.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,12 +39,12 @@ import androidx.compose.ui.unit.sp
 import dev.drosh.core.LanguageCatalog
 import dev.drosh.core.LanguageOption
 import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTilePressed
-import dev.drosh.theme.DroshTileSelected
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.theme.DroshTile
+import dev.drosh.theme.DroshTilePressed
+import dev.drosh.theme.DroshTileSelected
 import dev.drosh.theme.DroshTrack
 import dev.drosh.ui.DroshIcons
 
@@ -218,5 +217,4 @@ private fun LanguageOptionRow(
     }
 }
 
-private fun codeFor(option: LanguageOption): String =
-    option.tag.uppercase().take(2).ifEmpty { "SY" }
+private fun codeFor(option: LanguageOption): String = option.tag.uppercase().take(2).ifEmpty { "SY" }

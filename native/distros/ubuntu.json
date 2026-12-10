@@ -1,0 +1,15 @@
+{
+  "id": "ubuntu",
+  "displayName": "Ubuntu 24.04 LTS",
+  "arch": "aarch64",
+  "rootfsUrl": "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64-root.tar.xz",
+  "sha256": "b68ef0444ca56ce4f00ae7e8ccfb0c553ffbc92e4a1b14ed7dd8aa18c6d68652",
+  "archive": "tar.xz",
+  "packageManager": "apt",
+  "shell": "/bin/bash",
+  "repositories": [
+    "deb http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse",
+    "deb http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse",
+    "deb http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse"
+  ]
+}

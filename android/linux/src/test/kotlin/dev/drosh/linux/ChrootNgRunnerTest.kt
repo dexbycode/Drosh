@@ -1,10 +1,10 @@
 package dev.drosh.linux
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The argv chroot-ng is given.
@@ -17,8 +17,7 @@ import java.io.File
  */
 class ChrootNgRunnerTest {
 
-    private fun runner(rootfs: File, devicePaths: List<String> = emptyList()): ChrootNgRunner =
-        ChrootNgRunner(rootfs, stagedRuntime(), devicePaths)
+    private fun runner(rootfs: File, devicePaths: List<String> = emptyList()): ChrootNgRunner = ChrootNgRunner(rootfs, stagedRuntime(), devicePaths)
 
     /** The runtime the bootstrap stages, as a file that is there. */
     private fun stagedRuntime(): File {
@@ -191,5 +190,30 @@ class ChrootNgRunnerTest {
 
         val shellIndex = command.argv.indexOf("/bin/zsh")
         assertEquals("--login", command.argv[shellIndex + 1])
+    }
+
+    @Test
+    fun `a provisioned account owns the session identity and home`() {
+        val rootfs = rootfs()
+        File(rootfs, "home/dev").mkdirs()
+        val account = GuestSessionUser(name = "dev", uid = 1001, gid = 1002, home = "/home/dev")
+        val command = ChrootNgRunner(rootfs, stagedRuntime(), emptyList(), account)
+            .build(GuestSpec(shell = "/bin/bash"))
+
+        assertTrue("--fake-id=1001:1002" in command.argv)
+        assertTrue("--setuid-root" in command.argv)
+        assertTrue("--setgid-root" in command.argv)
+        assertFalse("--fake-id=0:0" in command.argv)
+        assertEquals("/home/dev", argAfter(command.argv, "--work-dir"))
+        assertTrue("HOME=/home/dev" in command.argv)
+    }
+
+    @Test
+    fun `a legacy rootfs keeps the old faked root identity`() {
+        val command = runner(rootfs()).build(GuestSpec())
+
+        assertTrue("--fake-id=0:0" in command.argv)
+        assertFalse("--setuid-root" in command.argv)
+        assertFalse("--setgid-root" in command.argv)
     }
 }

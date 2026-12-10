@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.drosh.domain.terminal.BootstrapStep
 import dev.drosh.theme.DroshBackground
 import dev.drosh.ui.setup.onboarding.components.WormPageIndicator
 
@@ -45,6 +46,7 @@ fun SetupFlowScreen(
 ) {
     var currentPage by rememberSaveable { mutableStateOf(0) }
     val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
 
     if (progress.isFailed) {
         onSetupFailed()
@@ -58,6 +60,15 @@ fun SetupFlowScreen(
     LaunchedEffect(progress.isReady, currentPage) {
         if (progress.isReady && currentPage == 1) {
             onReady()
+        }
+    }
+
+    // A process death loses the in-memory password by design. If Android also
+    // restored the install page, return to the account form instead of leaving
+    // a stranded, idle progress screen with no way to start again.
+    LaunchedEffect(currentPage, account.isValid, progress.currentStep) {
+        if (currentPage == 1 && !account.isValid && progress.currentStep == BootstrapStep.Idle) {
+            currentPage = 0
         }
     }
 
@@ -89,12 +100,25 @@ fun SetupFlowScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomeScreen(
+                    account = account,
+                    onUserNameChange = viewModel::setUserName,
+                    onPasswordChange = viewModel::setPassword,
                     onGetStarted = {
-                        // One action: start the shell-script pipeline with its
-                        // defaults, then show its progress. No choices to collect.
-                        viewModel.startBootstrap()
-                        currentPage = 1
+                        when {
+                            // An installed guest needs no new account. Move to
+                            // the install page so its Ready effect hands off
+                            // to the terminal, even if a completion flag was
+                            // lost just after the last successful install.
+                            progress.isReady -> currentPage = 1
+                            // A fresh install cannot leave the form until its
+                            // account is valid.
+                            account.isValid -> {
+                                viewModel.startBootstrap()
+                                currentPage = 1
+                            }
+                        }
                     },
+                    isGuestReady = progress.isReady,
                 )
                 1 -> SetupScreen(viewModel = viewModel)
             }

@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drosh — yüzen HUD topbar + oturum sheet'i prototipi v3</title>
+<style>
+  /* 1 CSS px = 1 dp. Cihaz: 360×800dp, immersive, 48dp tuş barı. */
+  :root{
+    --pill-surface: rgba(42,42,44,.78);
+    --pill-content: #D6D7DC;
+    --pill-edge: rgba(255,255,255,.14);
+    --bg: #0B0B0C;
+    --fg: #C9CBD1;
+    --fg-dim: #6E7078;
+    --accent: #8AB4F8;
+    --ok: #81C995;
+    --cell-w: 8.4px;
+    --cell-h: 16.3px;
+    --bar-h: 44px;
+    --bar-x: 8px;
+    --bar-y: 6px;
+    --dock-h: 56px;
+    --sb-h: 0px;              /* sistem durum çubuğu (varsayılan: yok) */
+    --tui-inset: 0px;         /* TUI'de içerik bar'ın altından başlar */
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh;
+    background:#141416; color:#d8dae0;
+    font:13px/1.45 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;
+    display:flex; align-items:center; justify-content:center; gap:28px;
+    padding:24px; flex-wrap:wrap;
+  }
+
+  /* ---------- Çerçeve ---------- */
+  .phone{
+    width:360px; height:800px; flex:0 0 auto; position:relative;
+    border-radius:34px; background:#000; overflow:hidden;
+    box-shadow:0 0 0 8px #1c1c1f, 0 0 0 9px #2c2c31, 0 24px 60px rgba(0,0,0,.6);
+  }
+  .screen{position:absolute; inset:0; background:var(--bg); overflow:hidden}
+  .screen.sb{--sb-h:24px}
+  .screen.tui{--tui-inset:var(--dock-h)}
+
+  /* ---------- Sistem durum çubuğu (simülasyon) ---------- */
+  .statusbar{
+    position:absolute; left:0; right:0; top:0; height:var(--sb-h);
+    display:none; align-items:center; justify-content:space-between;
+    padding:0 12px; font:10.5px/1 -apple-system,"Segoe UI",Roboto,sans-serif;
+    color:#e7e8ec; background:#000; z-index:6;
+  }
+  .screen.sb .statusbar{display:flex}
+  .statusbar .right{display:flex; gap:5px; align-items:center}
+  .statusbar .bat{
+    width:17px; height:9px; border:1px solid #cfd2d8; border-radius:2.5px;
+    position:relative; display:inline-block;
+  }
+  .statusbar .bat::before{content:""; position:absolute; inset:1px; right:4.5px; background:#cfd2d8; border-radius:1px}
+  .statusbar .bat::after{content:""; position:absolute; right:-3px; top:2.5px; width:2px; height:3px; background:#cfd2d8; border-radius:0 1px 1px 0}
+
+  /* ---------- Terminal ızgarası ---------- */
+  .grid{
+    position:absolute; inset:0;
+    padding-top:calc(var(--sb-h) + var(--tui-inset));
+    font:11px/var(--cell-h) "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    color:var(--fg); white-space:pre; overflow:hidden;
+  }
+  .prompt{color:#9BE28C}
+  .path{color:var(--accent)}
+  .dim{color:var(--fg-dim)}
+  .ok{color:var(--ok)}
+
+  /* ---------- Örtme kılavuzu ---------- */
+  .occlusion{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .15s; z-index:3}
+  .occlusion.on{opacity:1}
+  .occ-band{
+    position:absolute; left:0; right:0; height:var(--cell-h);
+    border-top:1px dashed rgba(242,139,130,.5);
+    border-bottom:1px dashed rgba(242,139,130,.22);
+  }
+  .occ-band span{
+    position:absolute; right:4px; top:-1px; font:9px/1 ui-monospace,monospace;
+    color:#F28B82; background:rgba(0,0,0,.55); padding:1px 3px; border-radius:3px;
+  }
+  .occ-bar{
+    position:absolute; left:var(--bar-x); right:var(--bar-x);
+    top:calc(var(--bar-y) + var(--sb-h)); height:var(--bar-h);
+    background:rgba(138,180,248,.10); border:1px solid rgba(138,180,248,.45); border-radius:22px;
+  }
+  .occ-bar span{
+    position:absolute; left:8px; bottom:-13px; font:9px/1 ui-monospace,monospace; color:#8AB4F8;
+  }
+
+  /* ---------- Backdrop (HUD arkası) ---------- */
+  .backdrop{
+    position:absolute; left:var(--bar-x); right:var(--bar-x);
+    top:calc(var(--bar-y) + var(--sb-h)); height:var(--bar-h);
+    border-radius:22px; z-index:3; display:none; pointer-events:none;
+    overflow:hidden; border:1px solid rgba(255,255,255,.10);
+  }
+  .backdrop.on{display:block}
+  .backdrop.blur{
+    -webkit-backdrop-filter:blur(16px) saturate(130%);
+    backdrop-filter:blur(16px) saturate(130%);
+    background:rgba(18,18,22,.30);
+    box-shadow:0 8px 26px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .backdrop.cells{background:#0B0B0C; border-color:rgba(255,255,255,.08)}
+  .backdrop.cells canvas{display:block; width:100%; height:100%; image-rendering:pixelated}
+  .screen.tui .backdrop{display:none}
+  /* Backdrop açıkken pill'ler biraz daha saydam olsun ki arkası görünsün */
+  .screen.bd-blur .session-pill, .screen.bd-cells .session-pill{background:rgba(42,42,44,.56)}
+  .screen.bd-blur .round, .screen.bd-cells .round{background:rgba(42,42,44,.58)}
+
+  /* ---------- Scrim ---------- */
+  .scrim{
+    position:absolute; left:0; right:0; top:0;
+    height:calc(var(--sb-h) + 62px);
+    background:linear-gradient(to bottom, rgba(0,0,0,.45), rgba(0,0,0,.22) 60%, rgba(0,0,0,0));
+    opacity:0; transition:opacity .14s linear; pointer-events:none; z-index:2;
+  }
+  .scrim.on{opacity:1}
+
+  /* ---------- TUI dock kutusu ---------- */
+  .tui-box{
+    position:absolute; left:0; right:0; top:var(--sb-h); height:var(--dock-h);
+    background:#121214; border-bottom:1px solid rgba(255,255,255,.09);
+    display:none; z-index:1;
+  }
+  .screen.tui .tui-box{display:block}
+
+  /* ---------- HUD satırı ---------- */
+  .bar{
+    position:absolute; left:var(--bar-x); right:var(--bar-x);
+    top:calc(var(--bar-y) + var(--sb-h)); height:var(--bar-h);
+    display:flex; align-items:center; gap:8px; z-index:4;
+    opacity:0; pointer-events:none; transition:opacity .14s linear;
+  }
+  .bar.on{opacity:1; pointer-events:auto}
+
+  /* Yuvarlak butonlar */
+  .round{
+    -webkit-appearance:none; appearance:none; padding:0;
+    width:var(--bar-h); height:var(--bar-h); flex:0 0 auto;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--pill-surface); color:var(--pill-content);
+    border:1px solid var(--pill-edge);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 6px 18px rgba(0,0,0,.35);
+    font:15px/1 inherit; cursor:pointer; user-select:none;
+    transition:background .12s, transform .08s, box-shadow .12s;
+    touch-action:none;
+  }
+  .round:active{transform:scale(.95)}
+  .round:hover{background:rgba(50,50,53,.88)}
+  .round:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .round.holding{box-shadow:0 0 0 2px var(--accent), 0 6px 18px rgba(0,0,0,.35)}
+  .round.kebab{color:rgba(214,215,220,.62)}
+  .round.kebab:hover{color:var(--pill-content)}
+
+  /* Pasif oturum adı: buton değil */
+  .session-pill{
+    flex:1 1 auto; min-width:0; max-width:320px; height:var(--bar-h);
+    display:flex; align-items:center; gap:7px;
+    padding:0 14px; border-radius:22px;
+    background:rgba(42,42,44,.66); border:1px solid rgba(255,255,255,.10);
+    color:var(--pill-content); font-size:12px;
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 6px 18px rgba(0,0,0,.28);
+    cursor:pointer; user-select:none; text-align:left;
+    font-family:inherit; outline:none;
+    transition:background .12s, border-color .12s;
+  }
+  .session-pill{-webkit-appearance:none; appearance:none}
+  .session-pill:hover{background:rgba(50,50,53,.80); border-color:rgba(255,255,255,.16)}
+  .session-pill:focus-visible{box-shadow:0 0 0 2px var(--accent), 0 6px 18px rgba(0,0,0,.28)}
+  .session-pill .dot{width:6px; height:6px; border-radius:50%; background:var(--ok); flex:0 0 auto}
+  .session-pill .label{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  /* HUD'da mini saat + pil: pasif kapsülün sağ ucu */
+  .session-pill .meta-right{
+    margin-left:auto; flex:0 0 auto;
+    display:flex; align-items:center; gap:5px;
+    padding-left:8px; border-left:1px solid rgba(255,255,255,.10);
+    font:10.5px/1 ui-monospace,monospace; color:rgba(214,215,220,.62);
+    font-variant-numeric:tabular-nums;
+  }
+  .screen.nometa .session-pill .meta-right{display:none}
+  .session-pill .meta-right .bat{
+    position:relative; width:14px; height:7.5px;
+    border:1px solid rgba(214,215,220,.5); border-radius:2px; flex:0 0 auto;
+  }
+  .session-pill .meta-right .bat::before{
+    content:""; position:absolute; left:1px; top:1px; bottom:1px; width:9px;
+    background:rgba(214,215,220,.72); border-radius:1px;
+  }
+  .session-pill .meta-right .bat::after{
+    content:""; position:absolute; right:-2.5px; top:2px; width:1.5px; height:3.5px;
+    background:rgba(214,215,220,.5); border-radius:0 1px 1px 0;
+  }
+
+  /* ---------- Kısa overlay (basılı tut) ---------- */
+  .peek{
+    position:absolute; z-index:7; display:none;
+    left:var(--bar-x); top:calc(var(--bar-y) + var(--sb-h) + var(--bar-h) + 6px);
+    width:236px; padding:5px;
+    background:rgba(28,28,31,.97); border:1px solid rgba(255,255,255,.11);
+    border-radius:14px; box-shadow:0 18px 44px rgba(0,0,0,.6);
+  }
+  .peek.on{display:block}
+  .peek .row{
+    display:flex; align-items:center; gap:8px; padding:8px 10px;
+    border-radius:9px; font-size:12px; color:#d3d5da; cursor:pointer;
+  }
+  .peek .row:hover{background:rgba(255,255,255,.06)}
+  .peek .row .dot{width:6px; height:6px; border-radius:50%; background:#5a5d64; flex:0 0 auto}
+  .peek .row.cur .dot{background:var(--ok)}
+  .peek .row .n{margin-left:auto; font:10px/1 ui-monospace,monospace; color:var(--fg-dim)}
+  .peek .hintline{padding:4px 10px 6px; font:10px/1.3 ui-monospace,monospace; color:#6f737b}
+
+  /* ---------- Tam ekran oturum kartları ---------- */
+  .sessions{
+    position:absolute; inset:0; z-index:10; display:none;
+    background:#0E0E10; padding:calc(14px + var(--sb-h)) 14px 14px;
+    overflow:auto;
+  }
+  .sessions.on{display:block}
+  .ss-head{display:flex; align-items:center; margin-bottom:14px}
+  .ss-head h2{margin:0; font-size:15px; font-weight:600; color:#eceef3}
+  .ss-head .count{margin-left:8px; font:10.5px/1 ui-monospace,monospace; color:#6f737b}
+  .ss-head .close{
+    -webkit-appearance:none; appearance:none; margin-left:auto;
+    width:36px; height:36px; border-radius:50%; border:1px solid rgba(255,255,255,.10);
+    background:rgba(255,255,255,.05); color:#c8cad1; font-size:14px; cursor:pointer;
+  }
+  .ss-head .close:hover{background:rgba(255,255,255,.10)}
+  .ss-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .card{
+    border-radius:14px; padding:11px 11px 11px 12px;
+    background:#17171B; border:1px solid rgba(255,255,255,.08);
+    cursor:pointer; min-height:92px; display:flex; flex-direction:column; gap:3px;
+    position:relative; overflow:hidden;
+  }
+  .card:hover{border-color:rgba(255,255,255,.16)}
+  .card.cur{border-color:rgba(138,180,248,.55); background:#182031}
+  .card.cur::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent)}
+  .card .t{font-size:12.5px; color:#e3e5ea; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .card .c{font:10px/1.35 ui-monospace,monospace; color:#7d818a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .card .s{margin-top:auto; display:flex; align-items:center; gap:5px; font:9.5px/1 ui-monospace,monospace; color:#7d818a}
+  .card .s .d{width:5px; height:5px; border-radius:50%; background:var(--ok)}
+  .card .s .d.idle{background:#6f737b}
+  .card.add{
+    align-items:center; justify-content:center; border-style:dashed;
+    border-color:rgba(138,180,248,.35); color:var(--accent); font-size:12.5px; background:transparent;
+  }
+  .card.add:hover{background:rgba(138,180,248,.06)}
+
+  /* ---------- Tuş barı ---------- */
+  .keybar{
+    position:absolute; left:0; right:0; bottom:0; height:48px; z-index:2;
+    background:#17171A; border-top:1px solid rgba(255,255,255,.07);
+    display:flex; align-items:center; gap:6px; padding:0 6px;
+    font:11px/1 ui-monospace,monospace; color:#A9ABB3;
+  }
+  .key{flex:1 1 0; height:34px; border-radius:9px; background:#222226;
+       display:flex; align-items:center; justify-content:center}
+
+  .hint{
+    position:absolute; left:50%; transform:translateX(-50%);
+    top:calc(var(--sb-h) + 18px);
+    font:10px/1 ui-monospace,monospace; color:rgba(255,255,255,.20);
+    pointer-events:none; z-index:2;
+  }
+
+  /* ---------- Oturum sheet'i ---------- */
+  .sheet-layer{position:absolute; inset:0; z-index:12; visibility:hidden; pointer-events:none}
+  .sheet-layer.on{visibility:visible; pointer-events:auto}
+  .sheet-layer .sheet-scrim{position:absolute; inset:0; background:rgba(0,0,0,.5); opacity:0; transition:opacity .18s}
+  .sheet-layer.on .sheet-scrim{opacity:1}
+  .sheet{
+    position:absolute; left:0; right:0; bottom:0; max-height:88%;
+    display:flex; flex-direction:column;
+    background:#17171B; border-top:1px solid rgba(255,255,255,.11);
+    border-radius:20px 20px 0 0; box-shadow:0 -18px 44px rgba(0,0,0,.6);
+    transform:translateY(101%); transition:transform .24s cubic-bezier(.2,.85,.2,1);
+  }
+  .sheet-layer.on .sheet{transform:translateY(0)}
+  .sheet-layer.picker{z-index:14}
+  .handle{width:36px; height:4px; border-radius:2px; background:rgba(255,255,255,.18); margin:8px auto 0; flex:0 0 auto}
+  .sh-head{display:flex; align-items:flex-start; gap:10px; padding:10px 14px 8px; flex:0 0 auto}
+  .sh-title{font-size:14px; font-weight:600; color:#eceef3}
+  .sh-sub{display:flex; align-items:center; gap:5px; margin-top:3px; font:10.5px/1 ui-monospace,monospace; color:#7d818a}
+  .sh-sub .dot{width:5px; height:5px; border-radius:50%; background:var(--ok)}
+  .sh-head .close{
+    -webkit-appearance:none; appearance:none; margin-left:auto;
+    width:30px; height:30px; border-radius:50%; border:1px solid rgba(255,255,255,.10);
+    background:rgba(255,255,255,.05); color:#c8cad1; font-size:12px; cursor:pointer;
+  }
+  .sh-body{overflow:auto; padding:0 8px 12px; flex:1 1 auto; -webkit-overflow-scrolling:touch}
+  .sh-body h4{
+    display:flex; align-items:center; gap:6px; margin:12px 6px 4px;
+    font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#8b8f98;
+  }
+  .sh-body h4 .tag{
+    text-transform:none; letter-spacing:0; font:9.5px/1 ui-monospace,monospace;
+    color:#8AB4F8; background:rgba(138,180,248,.12); border:1px solid rgba(138,180,248,.28);
+    padding:2px 5px; border-radius:5px;
+  }
+  .kv{padding:4px 6px; display:flex; flex-direction:column; gap:1px}
+  .kv .line{display:flex; gap:10px; padding:5px 8px; border-radius:7px; font-size:11.5px}
+  .kv .line:nth-child(odd){background:rgba(255,255,255,.025)}
+  .kv .line span{color:#7d818a; min-width:88px; flex:0 0 auto}
+  .kv .line b{color:#d5d7dd; font-weight:500; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .sub{margin:10px 10px 2px; font-size:11.5px; color:#c2c5cc}
+  .sub em{font-style:normal; color:#7d818a}
+  .opt{display:flex; align-items:flex-start; gap:9px; padding:8px 10px; border-radius:9px; cursor:pointer}
+  .opt:hover{background:rgba(255,255,255,.04)}
+  .opt input{
+    -webkit-appearance:none; appearance:none; margin:1px 0 0; flex:0 0 auto;
+    width:15px; height:15px; border-radius:50%; border:1.5px solid #5a5d65; cursor:pointer;
+  }
+  .opt input:checked{border-color:var(--accent); background:radial-gradient(circle, var(--accent) 0 4px, transparent 4.5px)}
+  .opt .tx{min-width:0; display:block}
+  .opt .t{display:block; font-size:12.5px; color:#dfe1e7}
+  .opt .s{display:block; font-size:10.5px; color:#82858d; line-height:1.4; margin-top:2px}
+  .note{
+    margin:6px 8px 0; padding:7px 9px; border-radius:8px;
+    background:rgba(138,180,248,.06); border:1px solid rgba(138,180,248,.16);
+    font:10.5px/1.45 ui-monospace,monospace; color:#9aa5b8;
+  }
+  .field{display:flex; gap:7px; align-items:center; padding:0 6px; margin-top:2px}
+  .field-wrap{position:relative; flex:1 1 auto; min-width:0}
+  .field input{
+    width:100%; height:40px; border-radius:11px; padding:0 11px;
+    background:#101013; border:1px solid rgba(255,255,255,.13); color:#e3e5ea;
+    font:12px/1 ui-monospace,monospace;
+  }
+  .field input:focus{outline:none; border-color:rgba(138,180,248,.6); box-shadow:0 0 0 3px rgba(138,180,248,.12)}
+  .field .pick{
+    -webkit-appearance:none; appearance:none; flex:0 0 auto;
+    width:40px; height:40px; border-radius:11px; cursor:pointer;
+    background:#222226; border:1px solid rgba(255,255,255,.12); color:#d6d7dc;
+    font-size:15px; line-height:1; display:flex; align-items:center; justify-content:center;
+  }
+  .field .pick:hover{background:#2a2a2f}
+  .ac{
+    position:absolute; left:0; right:0; top:calc(100% + 5px); z-index:6; display:none;
+    padding:4px; max-height:148px; overflow:auto;
+    background:#1C1C21; border:1px solid rgba(255,255,255,.13); border-radius:11px;
+    box-shadow:0 16px 34px rgba(0,0,0,.6);
+  }
+  .ac.on{display:block}
+  .ac .it{
+    display:flex; gap:6px; padding:7px 8px; border-radius:7px; cursor:pointer;
+    font:11.5px/1.25 ui-monospace,monospace; color:#c9ccd3;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .ac .it.sel{background:rgba(138,180,248,.16); color:#e8f0ff}
+  .ac .it .tail{color:#6f737b; margin-left:auto; flex:0 0 auto; font-size:10px}
+  .srow{display:flex; align-items:center; gap:10px; padding:8px 10px; font-size:12.5px; color:#dfe1e7}
+  .srow .s{display:block; font-size:10.5px; color:#82858d; margin-top:2px}
+  .srow > span{min-width:0}
+  .srow select{
+    margin-left:auto; flex:0 0 auto; background:#1e1e22; color:#d7d9df;
+    border:1px solid #2c2c32; border-radius:7px; padding:6px 7px; font:11.5px/1 ui-monospace,monospace;
+  }
+  .sw{
+    -webkit-appearance:none; appearance:none; width:34px; height:20px; border-radius:10px;
+    background:#2c2c33; border:1px solid rgba(255,255,255,.12); position:relative;
+    cursor:pointer; margin-left:auto; flex:0 0 auto; transition:background .15s;
+  }
+  .sw::before{
+    content:""; position:absolute; top:2px; left:2px; width:14px; height:14px;
+    border-radius:50%; background:#9298a3; transition:transform .15s, background .15s;
+  }
+  .sw:checked{background:#2b4a72; border-color:#3d5d8c}
+  .sw:checked::before{transform:translateX(14px); background:#cfe1fb}
+  .sh-actions{display:flex; gap:8px; padding:9px 12px 12px; border-top:1px solid rgba(255,255,255,.07); flex:0 0 auto}
+  .sh-actions button{
+    -webkit-appearance:none; appearance:none; flex:1 1 0; height:38px; border-radius:10px;
+    font:12.5px/1 inherit; cursor:pointer;
+    background:#232328; border:1px solid rgba(255,255,255,.10); color:#d7d9df;
+  }
+  .sh-actions button:hover{background:#2b2b31}
+  .sh-actions .primary{background:#233046; border-color:#3d5d8c; color:#cfe1fb}
+  .sh-actions .danger{background:rgba(242,139,130,.10); border-color:rgba(242,139,130,.35); color:#F28B82}
+  .crumb{display:flex; align-items:center; gap:3px; padding:0 12px 8px; flex:0 0 auto; flex-wrap:wrap;
+    font:11px/1.6 ui-monospace,monospace; color:#9aa0aa}
+  .crumb .seg{cursor:pointer; padding:1px 4px; border-radius:5px}
+  .crumb .seg:hover{background:rgba(255,255,255,.06); color:#e3e5ea}
+  .crumb .sep{color:#5c6068}
+  .flist{overflow:auto; padding:0 8px 8px; flex:1 1 auto; min-height:180px; max-height:320px}
+  .flist .it{display:flex; align-items:center; gap:9px; padding:9px 10px; border-radius:9px; cursor:pointer}
+  .flist .it:hover{background:rgba(255,255,255,.05)}
+  .flist .it .ico{width:16px; flex:0 0 auto; color:#8AB4F8; font-size:12px}
+  .flist .it .nm{font:12px/1.2 ui-monospace,monospace; color:#d5d7dd; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .flist .it .b{margin-left:auto; font:9.5px/1 ui-monospace,monospace; color:#6f737b; flex:0 0 auto}
+  .flist .it.file{cursor:not-allowed; opacity:.42}
+  .flist .it.file .ico{color:#7d818a}
+  .flist .it.file:hover{background:transparent}
+
+  /* ---------- Panel ---------- */
+  .panel{width:336px; flex:0 0 auto; display:flex; flex-direction:column; gap:13px}
+  .panel h1{font-size:15px; margin:0 0 2px; font-weight:600; color:#e9eaef}
+  .panel p{margin:0; font-size:12px; color:#8f929b}
+  .group{display:flex; flex-direction:column; gap:7px}
+  .seg3{display:flex; gap:6px}
+  .seg3 .btn{flex:1 1 0; text-align:center; padding:8px 6px}
+  .btn{
+    -webkit-appearance:none; appearance:none; text-align:left;
+    padding:9px 11px; border-radius:9px; background:#1e1e22; color:#d7d9df;
+    border:1px solid #2c2c32; font:12.5px/1.2 inherit; cursor:pointer;
+  }
+  .btn:hover{background:#26262c}
+  .btn.on{background:#233046; border-color:#3d5d8c; color:#cfe1fb}
+  .btn small{display:block; color:#82858d; font-size:10.5px; margin-top:3px}
+  .rowline{display:flex; align-items:center; gap:8px; font-size:12px; color:#a9acb4}
+  .rowline select{
+    margin-left:auto; background:#1e1e22; color:#d7d9df; border:1px solid #2c2c32;
+    border-radius:7px; padding:5px 7px; font:12px/1 inherit;
+  }
+  .log{
+    background:#101013; border:1px solid #26262b; border-radius:9px;
+    padding:9px 11px; min-height:88px; max-height:150px; overflow:auto;
+    font:11px/1.5 ui-monospace,monospace; color:#9aa0aa; white-space:pre-wrap;
+  }
+  .legend{font:11px/1.5 ui-monospace,monospace; color:#7d818a}
+  kbd{background:#22222a; border:1px solid #35353d; border-radius:4px; padding:0 4px; font-size:10px}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="screen" id="screen">
+
+    <div class="statusbar">
+      <span class="time">9:41</span>
+      <span class="right"><span>▮▮▮</span><span class="bat"></span><span>87%</span></span>
+    </div>
+
+    <div class="tui-box"></div>
+    <div class="grid" id="grid"></div>
+
+    <div class="occlusion" id="occ">
+      <div class="occ-band" style="top:calc(var(--sb-h) + 0px)"><span>satır 0</span></div>
+      <div class="occ-band" style="top:calc(var(--sb-h) + var(--cell-h))"><span>satır 1</span></div>
+      <div class="occ-band" style="top:calc(var(--sb-h) + var(--cell-h) * 2)"><span>satır 2</span></div>
+      <div class="occ-bar"><span>44dp HUD ⇒ 2.7 satır</span></div>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+
+    <div class="backdrop" id="backdrop">
+      <canvas id="bdCanvas" width="41" height="3" aria-hidden="true"></canvas>
+    </div>
+
+    <div class="bar" id="bar">
+      <button class="round" id="gridBtn" aria-label="Oturumlar — tek dokunuş: tam ekran, basılı tut: kısa liste" title="Tam ekran oturumlar · basılı tut = kısa liste">⌗</button>
+      <button class="session-pill" id="sessionPill" aria-live="polite" aria-haspopup="dialog" title="Oturum ayrıntıları ve ayarlar">
+        <span class="dot"></span>
+        <span class="label" id="sessionLabel">zsh · drosh</span>
+        <span class="meta-right" id="hudMeta">
+          <span id="hudClock">--:--</span>
+          <span class="bat"></span>
+          <span id="hudBat">87%</span>
+        </span>
+      </button>
+      <button class="round kebab" id="kebab" aria-label="Daha fazla">⋮</button>
+    </div>
+
+    <div class="peek" id="peek">
+      <div class="row cur" data-session="zsh · drosh"><span class="dot"></span><span>zsh · drosh</span><span class="n">1</span></div>
+      <div class="row" data-session="ssh · prod-1"><span class="dot"></span><span>ssh · prod-1</span><span class="n">2</span></div>
+      <div class="row" data-session="rust · native"><span class="dot"></span><span>rust · native</span><span class="n">3</span></div>
+      <div class="hintline">basılı tut = kısa liste · tek dokunuş = tam ekran</div>
+    </div>
+
+    <div class="sessions" id="sessionsScreen">
+      <div class="ss-head">
+        <h2>Oturumlar</h2>
+        <span class="count">3 açık</span>
+        <button class="close" id="closeSessions" aria-label="Kapat">✕</button>
+      </div>
+      <div class="ss-grid">
+        <div class="card cur" data-session="zsh · drosh">
+          <div class="t">zsh · drosh</div>
+          <div class="c">~/projects/drosh</div>
+          <div class="s"><span class="d"></span> aktif · 1</div>
+        </div>
+        <div class="card" data-session="ssh · prod-1">
+          <div class="t">ssh · prod-1</div>
+          <div class="c">deploy@prod-1: ~</div>
+          <div class="s"><span class="d"></span> bağlı · 2</div>
+        </div>
+        <div class="card" data-session="rust · native">
+          <div class="t">rust · native</div>
+          <div class="c">~/native — cargo test</div>
+          <div class="s"><span class="d idle"></span> boşta · 3</div>
+        </div>
+        <div class="card add" id="newSession">＋ Yeni oturum</div>
+      </div>
+    </div>
+
+    <!-- ---------- Oturum sheet'i (ad pill'ine dokun) ---------- -->
+    <div class="sheet-layer" id="sheetLayer">
+      <div class="sheet-scrim" data-close="sheet"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <div class="handle"></div>
+        <div class="sh-head">
+          <div>
+            <div class="sh-title" id="sheetTitle">zsh · drosh</div>
+            <div class="sh-sub"><span class="dot"></span> çalışıyor · PID 1077 · <span id="sheetUp">2g 14s 03:12</span></div>
+          </div>
+          <button class="close" id="closeSheet" aria-label="Kapat">✕</button>
+        </div>
+
+        <div class="sh-body">
+          <div class="kv">
+            <div class="line"><span>Çalışma dizini</span><b id="sheetCwd">/home/drosh/projects/drosh</b></div>
+            <div class="line"><span>Kabuk</span><b>/bin/bash · 80×23 · 14sp</b></div>
+            <div class="line"><span>Yalıtım</span><b>chroot-ng · seccomp/SIGSYS (proot değil)</b></div>
+          </div>
+
+          <h4>Uyku <span class="tag">iki ayrı katman</span></h4>
+
+          <div class="sub">İşlemci uykusu <em>— guest süreci ne yapsın?</em></div>
+          <label class="opt">
+            <input type="radio" name="cpuSleep" value="pause" checked>
+            <span class="tx"><span class="t">Ekran kapanınca duraklat</span>
+              <span class="s">PTY süreci SIGSTOP alır: RAM'de bekler, ağ bağlantıları zaman aşımına düşer; ekran açılınca kaldığı yerden devam.</span></span>
+          </label>
+          <label class="opt">
+            <input type="radio" name="cpuSleep" value="wake">
+            <span class="tx"><span class="t">Ekran kapalıyken çalışmaya devam</span>
+              <span class="s">Foreground servis + PARTIAL_WAKE_LOCK + pil optimizasyonu muafiyeti. Doze'da da sürer; pil tüketir, indirme/derleme için gerekli.</span></span>
+          </label>
+          <label class="opt">
+            <input type="radio" name="cpuSleep" value="stop">
+            <span class="tx"><span class="t">5 dk sonra durdur</span>
+              <span class="s">PTY süreci ölür; kalıcı oturum kaydı (persistentId) kalır, açınca yeni süreç başlar.</span></span>
+          </label>
+
+          <div class="sub">Ekran uykusu <em>— ekran ne zaman kararsın?</em></div>
+          <label class="opt">
+            <input type="radio" name="screenSleep" value="system" checked>
+            <span class="tx"><span class="t">Sistem zaman aşımı</span>
+              <span class="s">Cihazın kendi ekran süresi; uygulama karışmaz.</span></span>
+          </label>
+          <label class="opt">
+            <input type="radio" name="screenSleep" value="keep">
+            <span class="tx"><span class="t">Terminal açıkken ekranı açık tut</span>
+              <span class="s">FLAG_KEEP_SCREEN_ON — terminal görünürken ekran hiç kararmaz, uygulamadan çıkınca bırakılır.</span></span>
+          </label>
+          <label class="opt">
+            <input type="radio" name="screenSleep" value="veil">
+            <span class="tx"><span class="t">30 sn sonra karart</span>
+              <span class="s">Uygulama içi siyah perde: süreç çalışmaya devam eder, dokununca ekran geri gelir. Sistem süresi değişmez.</span></span>
+          </label>
+          <div class="note">Ekran süresini uygulama değiştiremez: SCREEN_OFF_TIMEOUT <b>WRITE_SETTINGS</b> ister, Drosh'ta bu izin yok. Bu yüzden yalnızca “açık tut” ya da uygulama içi karartma mümkün; ikisi ayrı ayardır ve birbirini ezmez.</div>
+
+          <h4>Çalışma dizini</h4>
+          <div class="field">
+            <div class="field-wrap">
+              <input id="cwdInput" type="text" spellcheck="false" autocomplete="off"
+                     value="/home/drosh/projects/drosh" aria-label="Çalışma dizini"
+                     aria-autocomplete="list" role="combobox" aria-expanded="false">
+              <div class="ac" id="acList" role="listbox"></div>
+            </div>
+            <button class="pick" id="pickBtn" title="Klasör seç" aria-label="Klasör seç">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+              </svg>
+            </button>
+          </div>
+          <div class="note">chroot-ng geçersiz dizini reddeder: yol guest içinde (rootfs ya da bind) yoksa süreç başlamaz; Drosh /home'a düşüp log'a uyarı yazar. Guest'te görünen bind'lar: /storage, /sdcard, /data. Tamamlama yalnızca var olan klasörleri önerir, serbest yol yazmak serbest. Değişiklik yeni oturumda geçerli — çalışan süreç chdir etmez.</div>
+
+          <h4>Diğer</h4>
+          <div class="srow">
+            <span>Kalıcı oturum<div class="s">PID yaşamaz, yalnızca kayıt (persistentId) kalır</div></span>
+            <input type="checkbox" class="sw" id="persistSw">
+          </div>
+          <div class="srow"><span>Bellek tavanı</span>
+            <select id="memSel">
+              <option value="0">yok</option>
+              <option value="512">512 MB</option>
+              <option value="1024" selected>1 GB</option>
+              <option value="2048">2 GB</option>
+            </select>
+          </div>
+          <div class="srow"><span>Scrollback</span>
+            <select id="scrollSel">
+              <option value="5000">5 000 satır</option>
+              <option value="25000" selected>25 000 satır</option>
+              <option value="100000">100 000 satır</option>
+            </select>
+          </div>
+          <div class="note">CPU yüzdesi kotası yok: cgroup erişimi gerekiyor, uygulama bunu açamaz. Belirtilen tek gerçek sınırlar: <b>ulimit -v</b> ve süreç durdurma.</div>
+        </div>
+
+        <div class="sh-actions">
+          <button class="danger" id="killSession">Sonlandır</button>
+          <button class="primary" id="restartSession">Yeniden başlat</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- İkinci katman: klasör seçici (dosya açılmaz) ---------- -->
+    <div class="sheet-layer picker" id="pickerLayer">
+      <div class="sheet-scrim" data-close="picker"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+        <div class="handle"></div>
+        <div class="sh-head">
+          <div>
+            <div class="sh-title" id="pickerTitle">Klasör seç</div>
+            <div class="sh-sub">yalnızca klasörler gezilir — dosya açılmaz</div>
+          </div>
+          <button class="close" id="closePicker" aria-label="Kapat">✕</button>
+        </div>
+        <div class="crumb" id="crumb"></div>
+        <div class="flist" id="flist"></div>
+        <div class="sh-actions">
+          <button id="upBtn">↑ Yukarı</button>
+          <button class="primary" id="chooseFolder">Bu klasörü seç</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="keybar">
+      <div class="key">ESC</div><div class="key">TAB</div><div class="key">CTRL</div>
+      <div class="key">ALT</div><div class="key">↑</div><div class="key">↓</div>
+      <div class="key">←</div><div class="key">→</div>
+    </div>
+
+    <div class="hint" id="hint">↑ üst bölgeye dokun</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div>
+    <h1>Yüzen HUD topbar — prototip v3</h1>
+    <p>1 px = 1 dp · 360×800dp · 48dp tuş barı · blur yok</p>
+  </div>
+
+  <div class="group">
+    <button class="btn" id="tapTop">Üst bölgeye dokun
+      <small>HUD'u elle çağır — örtme burada başlar</small></button>
+    <button class="btn" id="scrollUp">Kaydır / canlı satırdan çık
+      <small>HUD'u kapat</small></button>
+    <button class="btn" id="tuiBtn">TUI modu (docked kutu)
+      <small>Butonlar kutuda, terminal kutunun altından başlar</small></button>
+    <button class="btn" id="cursorBtn">İmleç satır 0–2'de
+      <small>Otomatik gösterme iptal; yalnızca açık dokunuş</small></button>
+    <button class="btn" id="guideBtn">Örtme kılavuzu
+      <small>44dp'nin kaç satır kapladığını göster</small></button>
+    <button class="btn on" id="metaBtn">HUD'da saat + pil
+      <small>Pasif oturum kapsülünün sağ ucu · 0dp kalıcı kayıp</small></button>
+    <button class="btn" id="sbBtn">Sistem durum çubuğu
+      <small>Bugünkü durum: terminalde gizli (immersive)</small></button>
+    <button class="btn" id="sheetBtn">Oturum sheet'i (ad pill'i)
+      <small>Künye · iki ayrı uyku katmanı · çalışma dizini</small></button>
+    <button class="btn" id="pickerBtn">Klasör seçici (2. katman)
+      <small>Yalnızca klasör gezme; dosya satırları pasif</small></button>
+  </div>
+
+  <div class="rowline"><span>Backdrop</span></div>
+  <div class="seg3">
+    <button class="btn on" data-bd="none">Scrim</button>
+    <button class="btn" data-bd="blur">Gerçek blur</button>
+    <button class="btn" data-bd="cells">Hücre şeridi</button>
+  </div>
+
+  <div class="rowline">
+    <span>Boşta gizlenme</span>
+    <select id="idleSel">
+      <option value="1200">1.2 s</option>
+      <option value="4000" selected>4 s</option>
+      <option value="8000">8 s</option>
+      <option value="0">hiç gizlenme</option>
+    </select>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="legend">
+    Backdrop: <b>scrim</b> bugün uygulanabilir · <b>blur</b> gerçek piksel ister (SurfaceView/GL → FBO + glReadPixels)<br>
+    <b>Hücre şeridi</b>: 41×3 hücre ortalaması — düz tonlamadan ayırt edilemiyor<br>
+    Sol buton: tek dokunuş → tam ekran kartlar · basılı tut (380 ms) → kısa overlay<br>
+    Oturum adı pill'i: <b>dokun → oturum sheet'i</b> (künye · uyku · çalışma dizini)<br>
+    Klasör seçici: sheet'in üstüne ikinci katman · dosyalar listelenir ama açılmaz<br>
+    Görünürlük: <kbd>visible = !atLiveEdge || hasScrolled</kbd>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const CELL_H = 16.3, HOLD_MS = 380;
+  let IDLE_MS = 4000;
+
+  const $ = (id) => document.getElementById(id);
+  const screen = $('screen'), grid = $('grid'), bar = $('bar'), scrim = $('scrim');
+  const occ = $('occ'), logEl = $('log'), hint = $('hint');
+  const peek = $('peek'), sessionsScreen = $('sessionsScreen');
+  const label = $('sessionLabel'), gridBtn = $('gridBtn');
+
+  const state = { barVisible:false, tui:false, cursorTop:false, scrolled:false, guide:false };
+  /* 'none' = düz scrim · 'blur' = gerçek piksel blur · 'cells' = hücre ortalaması */
+  let bdMode = 'none';
+  let idleTimer = null, holdTimer = null, held = false;
+
+  const SHELL = [
+    '<span class="dim">┌ drosh · zsh · aarch64 ───────────────────┐</span>',
+    '<span class="dim">│</span> <span class="prompt">→</span> HUD görünürken bu satırlar örtülür <span class="dim">│</span>',
+    '<span class="dim">└───────────────────────────────────────┘</span>',
+    '',
+    '<span class="dim">$</span> uname -a',
+    'Linux localhost 4.14.190-perf aarch64 GNU/Linux',
+    '',
+    '<span class="prompt">→</span> <span class="path">~/projects/drosh</span> <span class="dim">git:(refactor/structure)</span>',
+    '<span class="dim">$</span> cargo check --no-default-features',
+    '   <span class="ok">Compiling</span> drosh-native v0.4.2',
+    '   <span class="ok">Compiling</span> drosh-engine v0.4.2',
+    '    <span class="ok">Finished</span> dev [unoptimized] in 2.14s',
+    '',
+    '<span class="dim">$</span> ls terminal/src/session | head',
+    'DroshShellIntegration.kt',
+    'TerminalSessionCoordinator.kt',
+    'SessionAppearanceSource.kt',
+    '',
+    '<span class="dim">$</span> _'
+  ];
+
+  const TUI_TEXT = [
+    '<span class="dim">  1  [||||||        25.0%]   Tasks: 84, 312 thr; 4 running</span>',
+    '<span class="dim">  2  [|              7.2%]   Load average: 0.42 0.61 0.58</span>',
+    '  Mem[|||||||||  1.82G/3.71G]  Uptime: 04:12:33',
+    '  Swp[                 0K]',
+    '',
+    '  PID USER      PRI  NI  VIRT   RES S CPU% MEM%   TIME+  Command',
+    ' 1042 u0_a218    20   0  512M  198M S  3.2  5.1  0:12.44 drosh',
+    ' 1077 u0_a218    20   0   41M   18M S  0.6  0.5  0:00.31 zsh',
+    ' 1090 u0_a218    20   0  331M   87M S  0.0  2.3  0:04.02 node',
+    '',
+    '  <span class="ok">F1</span>Help  <span class="ok">F2</span>Setup <span class="ok">F3</span>Search <span class="ok">F4</span>Filter <span class="ok">F5</span>Tree',
+    '  <span class="ok">F7</span>Nice -  <span class="ok">F8</span>Nice +  <span class="ok">F9</span>Kill  <span class="ok">F10</span>Quit',
+    '',
+    '<span class="dim">  Alt buffer: HUD dock kutusunda — terminal 56dp aşağıdan başlıyor</span>'
+  ];
+
+  function say(msg){
+    const t = new Date().toLocaleTimeString('tr-TR',{hour12:false});
+    logEl.textContent = '[' + t + '] ' + msg + '\n' + logEl.textContent;
+    if (logEl.textContent.length > 4000) logEl.textContent = logEl.textContent.slice(0,4000);
+  }
+
+  function renderGrid(){
+    grid.innerHTML = (state.tui ? TUI_TEXT : SHELL).join('\n');
+  }
+
+  function paint(){
+    const visible = state.tui ? true : state.barVisible;
+    bar.classList.toggle('on', visible);
+    scrim.classList.toggle('on', !state.tui && state.barVisible && bdMode === 'none');
+    occ.classList.toggle('on', state.guide);
+    hint.style.display = (state.tui || visible) ? 'none' : '';
+    screen.classList.toggle('tui', state.tui);
+  }
+
+  function closePeek(){ peek.classList.remove('on'); }
+  function closeSessions(){ sessionsScreen.classList.remove('on'); }
+
+  function hideBar(reason){
+    closePeek();
+    if (state.tui || !state.barVisible) return;
+    clearTimeout(idleTimer);
+    state.barVisible = false;
+    paint();
+    if (reason) say('HUD gizlendi — ' + reason);
+  }
+
+  function showBar(source){
+    if (state.tui) { say('TUI: HUD dock kutusunda kalıcı'); return; }
+    if (state.cursorTop && source !== 'explicit') {
+      say('İmleç satır 0–2: otomatik gösterme iptal');
+      return;
+    }
+    state.barVisible = true;
+    paint();
+    say('HUD göründü (' + (source === 'explicit' ? 'elle' : 'otomatik') + ')');
+    clearTimeout(idleTimer);
+    if (IDLE_MS > 0) idleTimer = setTimeout(() => hideBar('boşta'), IDLE_MS);
+  }
+
+  /* ---------- sol buton: tek tık = tam ekran, tut = kısa overlay ---------- */
+  function pressStart(e){
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    held = false;
+    gridBtn.classList.add('holding');
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function(){
+      held = true;
+      gridBtn.classList.remove('holding');
+      closeSessions();
+      peek.classList.add('on');
+      say('Basılı tut (380 ms) → kısa oturum overlay’i');
+    }, HOLD_MS);
+  }
+  function pressEnd(e){
+    clearTimeout(holdTimer);
+    gridBtn.classList.remove('holding');
+    if (held) { held = false; return; }
+    if (e && e.target !== gridBtn && !gridBtn.contains(e.target)) return;
+    closePeek();
+    sessionsScreen.classList.add('on');
+    say('Tek dokunuş → tam ekran oturum kartları');
+  }
+
+  gridBtn.addEventListener('pointerdown', pressStart);
+  gridBtn.addEventListener('pointerup', pressEnd);
+  gridBtn.addEventListener('pointercancel', function(){
+    clearTimeout(holdTimer); held = false; gridBtn.classList.remove('holding');
+  });
+  gridBtn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  gridBtn.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      closePeek(); sessionsScreen.classList.add('on');
+      say('Klavye: tam ekran oturum kartları');
+    }
+  });
+
+  /* ---------- panel ---------- */
+  $('tapTop').addEventListener('click', () => showBar('explicit'));
+  $('scrollUp').addEventListener('click', function(){
+    state.scrolled = true;
+    hideBar('kaydırma / canlı satırdan çıkış');
+  });
+
+  $('tuiBtn').addEventListener('click', function(){
+    state.tui = !state.tui;
+    this.classList.toggle('on', state.tui);
+    this.firstChild.textContent = state.tui ? 'TUI modundan çık' : 'TUI modu (docked kutu)';
+    if (state.tui) { clearTimeout(idleTimer); closePeek(); closeSessions(); }
+    renderGrid();
+    if (bdMode === 'cells') paintCellBackdrop();
+    paint();
+    say(state.tui
+      ? 'TUI: 56dp dock kutusu açık, terminal onun altından başladı'
+      : 'Kabuk buffer’ına dönüldü');
+  });
+
+  $('cursorBtn').addEventListener('click', function(){
+    state.cursorTop = !state.cursorTop;
+    this.classList.toggle('on', state.cursorTop);
+    if (state.cursorTop) hideBar('imleç üstte');
+    say(state.cursorTop ? 'İmleç satır 0–2: otomatik gösterme iptal' : 'İmleç normal konumda');
+  });
+
+  $('guideBtn').addEventListener('click', function(){
+    state.guide = !state.guide;
+    this.classList.toggle('on', state.guide);
+    paint();
+  });
+
+  $('sbBtn').addEventListener('click', function(){
+    const on = !screen.classList.contains('sb');
+    screen.classList.toggle('sb', on);
+    this.classList.toggle('on', on);
+    say(on
+      ? 'Sistem durum çubuğu görünür (+24dp): saat/pil görünür, HUD 24dp aşağı'
+      : 'Immersive: durum çubuğu gizli, saat/pil yok');
+  });
+
+  $('idleSel').addEventListener('change', function(){
+    IDLE_MS = parseInt(this.value, 10);
+    say('Boşta gizlenme: ' + (IDLE_MS === 0 ? 'kapalı' : IDLE_MS + ' ms'));
+  });
+
+  /* ---------- backdrop: scrim / blur / hücre şeridi ---------- */
+  const backdrop = $('backdrop'), bdCanvas = $('bdCanvas');
+  const BD_MSG = {
+    none: 'Backdrop: düz scrim — en ucuz, bugün uygulanabilir tek seçenek',
+    blur: 'Backdrop: gerçek blur — SurfaceView/GL için FBO + glReadPixels gerekir',
+    cells: 'Backdrop: 41×3 hücre ortalaması — düz tonlamadan ayırt edilemiyor'
+  };
+
+  const stripTags = (function(){
+    const d = document.createElement('div');
+    return function(html){ d.innerHTML = html; return d.textContent; };
+  })();
+
+  /* Gerçek örnekleyici tek tek hücrenin ortalama rengini okur; burada
+     aynı şeyi tarayıcıda yapıyoruz: 344×44 çiz, 41×3'e indir, geri büyüt. */
+  function paintCellBackdrop(){
+    const W = 344, H = 44, CW = 8.4, CH = 16.3;
+    const OFF = -6; // bar, ızgaranın 6px altında başlıyor (--bar-y)
+    const tmp = document.createElement('canvas');
+    tmp.width = W; tmp.height = H;
+    const t = tmp.getContext('2d');
+    t.fillStyle = '#0B0B0C'; t.fillRect(0, 0, W, H);
+    t.font = '11px "JetBrains Mono", ui-monospace, monospace';
+    t.textBaseline = 'top';
+
+    const src = state.tui ? TUI_TEXT : SHELL;
+    for (let row = 0; row < 3; row++){
+      const raw = stripTags(src[row] || '');
+      for (let col = 0; col * CW < W && col < raw.length; col++){
+        const ch = raw[col];
+        if (ch === ' ') continue;
+        const green = raw.indexOf('$') >= 0 || raw.indexOf('→') >= 0;
+        t.fillStyle = green ? '#9BE28C' : (row === 0 ? '#6E7078' : '#C9CBD1');
+        t.fillText(ch, col * CW, row * CH + 2 + OFF);
+      }
+    }
+
+    const s = bdCanvas.getContext('2d');
+    s.clearRect(0, 0, bdCanvas.width, bdCanvas.height);
+    s.imageSmoothingEnabled = true;   // hücre başına ortalama = gerçek örnekleyicinin yaptığı
+    s.drawImage(tmp, 0, 0, bdCanvas.width, bdCanvas.height);
+  }
+
+  function setBackdrop(mode){
+    bdMode = mode;
+    backdrop.classList.toggle('on', mode !== 'none');
+    backdrop.classList.toggle('blur', mode === 'blur');
+    backdrop.classList.toggle('cells', mode === 'cells');
+    screen.classList.toggle('bd-blur', mode === 'blur');
+    screen.classList.toggle('bd-cells', mode === 'cells');
+    if (mode === 'cells') paintCellBackdrop();
+    document.querySelectorAll('[data-bd]').forEach(function(b){
+      b.classList.toggle('on', b.dataset.bd === mode);
+    });
+    paint();
+    say(BD_MSG[mode]);
+  }
+
+  document.querySelectorAll('[data-bd]').forEach(function(b){
+    b.addEventListener('click', function(){ setBackdrop(b.dataset.bd); });
+  });
+
+  /* ---------- ekran dokunuşu ---------- */
+  screen.addEventListener('click', function(e){
+    if (e.target.closest('.bar') || e.target.closest('.peek') || e.target.closest('.keybar')) return;
+    if (e.target.closest('.sheet-layer')) return;
+    if (sessionsScreen.classList.contains('on')) return;
+    const y = e.clientY - this.getBoundingClientRect().top;
+    if (!state.barVisible && y < 60) showBar('explicit');
+    else if (state.barVisible) hideBar('boş alana dokunuldu');
+  });
+
+  $('kebab').addEventListener('click', function(e){
+    e.stopPropagation();
+    closePeek();
+    say('⋮ ikincil işlemler: ayarlar · kopyala-yapıştır · yeniden başlat');
+  });
+
+  /* ---------- HUD'da mini saat + pil ---------- */
+  function tickClock(){
+    const d = new Date();
+    $('hudClock').textContent =
+      d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+  }
+  tickClock();
+  setInterval(tickClock, 15000);
+
+  var hudMetaBtn = $('metaBtn');
+  hudMetaBtn.addEventListener('click', function(){
+    const hidden = !screen.classList.contains('nometa');
+    screen.classList.toggle('nometa', hidden);
+    this.classList.toggle('on', !hidden);
+    this.firstChild.textContent = hidden ? 'HUD\'da saat + pil: kapalı' : 'HUD\'da saat + pil';
+    say(hidden ? 'HUD meta gizli (yalnızca sistem çubuğu seçeneği kalır)'
+               : 'HUD meta açık: saat + pil pasif kapsülde');
+  });
+
+  /* ---------- oturum sheet'i: künye + iki ayrı uyku + çalışma dizini ---------- */
+  const sheetLayer = $('sheetLayer'), pickerLayer = $('pickerLayer');
+  const cwdInput = $('cwdInput'), acList = $('acList'), flist = $('flist'), crumb = $('crumb');
+  let acSel = -1, acItems = [];
+  let pickPath = '/home/drosh/projects';
+  let upSec = 2 * 86400 + 14 * 3600 + 3 * 60 + 12;
+
+  /* Guest içindeki ağaç — chroot-ng binds: /, /home, /storage, /sdcard, /data */
+  const FS = {
+    '/': ['home','root','projects','tmp','storage','sdcard','data'],
+    '/home': ['drosh'],
+    '/home/drosh': ['projects','.config','.local'],
+    '/home/drosh/projects': ['drosh','native','iris-shell'],
+    '/home/drosh/projects/drosh': ['android','docs','native'],
+    '/home/drosh/projects/drosh/android': ['app','data','domain','features','linux','terminal','ui'],
+    '/home/drosh/projects/drosh/native': ['src'],
+    '/home/drosh/projects/native': ['src'],
+    '/home/drosh/projects/iris-shell': ['android'],
+    '/home/drosh/.config': ['drosh'],
+    '/home/drosh/.local': ['share'],
+    '/root': ['.ssh'],
+    '/projects': ['demo'],
+    '/tmp': [],
+    '/storage': ['emulated'],
+    '/storage/emulated': ['0'],
+    '/storage/emulated/0': ['Download','Documents','Projects'],
+    '/storage/emulated/0/Download': [],
+    '/storage/emulated/0/Documents': [],
+    '/storage/emulated/0/Projects': ['drosh-notes'],
+    '/sdcard': ['Download','Documents','Projects'],
+    '/data': ['local'],
+    '/data/local': ['tmp'],
+    '/data/local/tmp': []
+  };
+  const FILES = {
+    '/home/drosh': ['.bashrc','.profile','notes.md'],
+    '/home/drosh/projects/drosh': ['README.md','build.gradle.kts','settings.gradle.kts'],
+    '/home/drosh/projects/drosh/native': ['Cargo.toml','Cargo.lock'],
+    '/home/drosh/projects/drosh/android': ['gradlew','gradle.properties'],
+    '/storage/emulated/0/Download': ['ubuntu-base.tar.gz','drosh-backup.tar'],
+    '/storage/emulated/0/Documents': ['todo.txt']
+  };
+
+  function fmtUp(s){
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60), x = s % 60;
+    return d + 'g ' + h + 's ' + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0');
+  }
+  setInterval(function(){ upSec++; $('sheetUp').textContent = fmtUp(upSec); }, 1000);
+
+  function openSheet(){
+    closePeek();
+    sheetLayer.classList.add('on');
+    $('sheetCwd').textContent = cwdInput.value;
+    say('Oturum sheet’i: künye + işlemci/ekran uykusu + çalışma dizini');
+  }
+  function closeSheet(){ closeAc(); sheetLayer.classList.remove('on'); }
+
+  function openPicker(){
+    pickPath = FS[cwdInput.value] ? cwdInput.value : '/home/drosh';
+    renderPicker();
+    pickerLayer.classList.add('on');
+    say('Klasör seçici açıldı (sheet üstünde 2. katman) — dosyalar açılmaz');
+  }
+  function closePicker(){ pickerLayer.classList.remove('on'); }
+
+  /* --- çalışma dizini: otomatik tamamlama --- */
+  const ALL_DIRS = (function(){
+    const set = new Set();
+    Object.keys(FS).forEach(function(p){
+      set.add(p);
+      FS[p].forEach(function(c){ set.add((p === '/' ? '' : p) + '/' + c); });
+    });
+    return Array.from(set).sort();
+  })();
+
+  function closeAc(){
+    acList.classList.remove('on');
+    acList.innerHTML = '';
+    acItems = []; acSel = -1;
+    cwdInput.setAttribute('aria-expanded', 'false');
+  }
+
+  function acRow(p, i){
+    const d = document.createElement('div');
+    d.className = 'it' + (i === acSel ? ' sel' : '');
+    d.setAttribute('role', 'option');
+    const icon = document.createElement('span');
+    icon.textContent = '▸'; icon.style.color = '#8AB4F8';
+    const nm = document.createElement('span');
+    nm.textContent = p;
+    const tail = document.createElement('span');
+    tail.className = 'tail';
+    tail.textContent = FS[p] ? FS[p].length + ' klasör' : 'boş';
+    d.appendChild(icon); d.appendChild(nm); d.appendChild(tail);
+    d.addEventListener('mousedown', function(ev){
+      ev.preventDefault();
+      applyCwd(p, 'otomatik tamamlama');
+    });
+    return d;
+  }
+
+  function renderAc(){
+    const q = cwdInput.value.trim();
+    acList.innerHTML = ''; acItems = []; acSel = -1;
+    if (!q){ closeAc(); return; }
+    acItems = ALL_DIRS.filter(function(p){
+      return p !== q && p.toLowerCase().startsWith(q.toLowerCase());
+    }).slice(0, 7);
+    if (!acItems.length){
+      const d = document.createElement('div');
+      d.className = 'it';
+      d.style.color = '#7d818a'; d.style.cursor = 'default';
+      d.textContent = 'eşleşen klasör yok — serbest yol yazılabilir';
+      acList.appendChild(d);
+    } else {
+      acItems.forEach(function(p, i){ acList.appendChild(acRow(p, i)); });
+    }
+    acList.classList.add('on');
+    cwdInput.setAttribute('aria-expanded', 'true');
+  }
+
+  function applyCwd(path, source){
+    cwdInput.value = path;
+    $('sheetCwd').textContent = path;
+    closeAc();
+    say('Çalışma dizini (' + source + '): ' + path + ' — yeni oturumda geçerli');
+  }
+
+  cwdInput.addEventListener('input', renderAc);
+  cwdInput.addEventListener('focus', renderAc);
+  cwdInput.addEventListener('blur', function(){ setTimeout(closeAc, 120); });
+  cwdInput.addEventListener('keydown', function(e){
+    if (!acList.classList.contains('on') || !acItems.length){
+      if (e.key === 'Enter'){ applyCwd(cwdInput.value.trim(), 'elle yazıldı'); }
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+      e.preventDefault();
+      acSel = e.key === 'ArrowDown'
+        ? (acSel + 1) % acItems.length
+        : (acSel - 1 + acItems.length) % acItems.length;
+      renderAc();
+    } else if (e.key === 'Enter'){
+      e.preventDefault();
+      applyCwd(acSel >= 0 ? acItems[acSel] : cwdInput.value.trim(), 'otomatik tamamlama');
+    } else if (e.key === 'Escape'){
+      e.stopPropagation();
+      closeAc();
+    }
+  });
+
+  /* --- klasör seçici: yalnızca klasörler --- */
+  function crumbSeg(text, path){
+    const s = document.createElement('span');
+    s.className = 'seg'; s.textContent = text;
+    s.addEventListener('click', function(){ goDir(path); });
+    return s;
+  }
+
+  function goDir(p){ pickPath = p; renderPicker(); }
+
+  function renderPicker(){
+    crumb.innerHTML = '';
+    crumb.appendChild(crumbSeg('/', '/'));
+    let acc = '';
+    pickPath.split('/').filter(Boolean).forEach(function(part){
+      acc += '/' + part;
+      const sep = document.createElement('span');
+      sep.className = 'sep'; sep.textContent = '›';
+      crumb.appendChild(sep);
+      crumb.appendChild(crumbSeg(part, acc));
+    });
+
+    flist.innerHTML = '';
+    const dirs = FS[pickPath] || [];
+    const files = FILES[pickPath] || [];
+
+    if (!dirs.length && !files.length){
+      const e = document.createElement('div');
+      e.className = 'note';
+      e.textContent = 'boş klasör';
+      flist.appendChild(e);
+    }
+
+    dirs.forEach(function(name){
+      const child = (pickPath === '/' ? '' : pickPath) + '/' + name;
+      const row = document.createElement('div');
+      row.className = 'it';
+      const ico = document.createElement('span');
+      ico.className = 'ico'; ico.textContent = '▸';
+      const nm = document.createElement('span');
+      nm.className = 'nm'; nm.textContent = name + '/';
+      const b = document.createElement('span');
+      b.className = 'b';
+      b.textContent = FS[child] ? FS[child].length + ' içerik' : 'boş';
+      row.appendChild(ico); row.appendChild(nm); row.appendChild(b);
+      row.addEventListener('click', function(){ goDir(child); });
+      flist.appendChild(row);
+    });
+
+    files.forEach(function(name){
+      const row = document.createElement('div');
+      row.className = 'it file';
+      row.setAttribute('aria-disabled', 'true');
+      const ico = document.createElement('span');
+      ico.className = 'ico'; ico.textContent = '·';
+      const nm = document.createElement('span');
+      nm.className = 'nm'; nm.textContent = name;
+      const b = document.createElement('span');
+      b.className = 'b'; b.textContent = 'dosya';
+      row.appendChild(ico); row.appendChild(nm); row.appendChild(b);
+      row.addEventListener('click', function(){
+        say('Dosyalar açılmaz — seçicide yalnızca klasörler gezilir (' + name + ')');
+      });
+      flist.appendChild(row);
+    });
+  }
+
+  $('upBtn').addEventListener('click', function(){
+    if (pickPath === '/') return;
+    const parts = pickPath.split('/').filter(Boolean);
+    parts.pop();
+    goDir(parts.length ? '/' + parts.join('/') : '/');
+  });
+  $('chooseFolder').addEventListener('click', function(){
+    applyCwd(pickPath, 'klasör seçici');
+    closePicker();
+  });
+  $('closePicker').addEventListener('click', closePicker);
+  $('closeSheet').addEventListener('click', closeSheet);
+  $('pickBtn').addEventListener('click', openPicker);
+  sheetLayer.querySelector('.sheet-scrim').addEventListener('click', closeSheet);
+  pickerLayer.querySelector('.sheet-scrim').addEventListener('click', closePicker);
+
+  $('sessionPill').addEventListener('click', function(e){
+    e.stopPropagation();
+    openSheet();
+  });
+
+  /* --- iki uyku katmanı: ayrı ayrı raporlanır --- */
+  const CPU_MSG = {
+    pause: 'İşlemci uykusu: ekran kapanınca PTY SIGSTOP — RAM\u2019de bekler, uyanınca devam',
+    wake:  'İşlemci uykusu: ekran kapalıyken de çalışır (wakelock + pil muafiyeti) — pil tüketir',
+    stop:  'İşlemci uykusu: ekran kapandıktan 5 dk sonra süreç durur, yalnızca kayıt kalır'
+  };
+  const SCREEN_MSG = {
+    system: 'Ekran uykusu: sistem zaman aşımı (uygulama karışmaz)',
+    keep:   'Ekran uykusu: terminal açıkken FLAG_KEEP_SCREEN_ON — ekran kararmaz',
+    veil:   'Ekran uykusu: 30 sn sonra uygulama içi karartma; süreç durmaz'
+  };
+  document.querySelectorAll('input[name="cpuSleep"]').forEach(function(r){
+    r.addEventListener('change', function(){ if (r.checked) say(CPU_MSG[r.value]); });
+  });
+  document.querySelectorAll('input[name="screenSleep"]').forEach(function(r){
+    r.addEventListener('change', function(){ if (r.checked) say(SCREEN_MSG[r.value]); });
+  });
+
+  $('persistSw').addEventListener('change', function(){
+    say('Kalıcı oturum ' + (this.checked ? 'açık — persistentId saklanır' : 'kapalı')
+      + ' (PID değil, yalnızca oturum kaydı yaşar)');
+  });
+  $('memSel').addEventListener('change', function(){
+    say(this.value === '0' ? 'Bellek tavanı: yok' : 'Bellek tavanı: ulimit -v ' + this.value + ' MB');
+  });
+  $('scrollSel').addEventListener('change', function(){
+    say('Scrollback: ' + Number(this.value).toLocaleString('tr-TR') + ' satır');
+  });
+  $('restartSession').addEventListener('click', function(){
+    say('Yeniden başlat: yeni süreç ' + cwdInput.value + ' dizininde açılır');
+    closePicker(); closeSheet();
+  });
+  $('killSession').addEventListener('click', function(){
+    say('Sonlandır: PTY kapanır' + ($('persistSw').checked ? ', oturum kaydı kalır' : ', kayıt da silinir'));
+    closePicker(); closeSheet();
+  });
+
+  $('sheetBtn').addEventListener('click', openSheet);
+  $('pickerBtn').addEventListener('click', function(){ openSheet(); openPicker(); });
+
+  /* ---------- oturum seçimi ---------- */
+  function selectSession(name){
+    label.textContent = name;
+    document.querySelectorAll('.peek .row').forEach(r => r.classList.toggle('cur', r.dataset.session === name));
+    document.querySelectorAll('.card').forEach(c => c.classList.toggle('cur', c.dataset.session === name));
+    closePeek();
+    say('Oturum: ' + name);
+    setTimeout(closeSessions, 140);
+  }
+
+  peek.querySelectorAll('.row[data-session]').forEach(function(row){
+    row.addEventListener('click', function(e){
+      e.stopPropagation();
+      selectSession(row.dataset.session);
+    });
+  });
+
+  document.querySelectorAll('.card[data-session]').forEach(function(card){
+    card.addEventListener('click', function(){
+      selectSession(card.dataset.session);
+    });
+  });
+
+  $('newSession').addEventListener('click', function(e){
+    e.stopPropagation();
+    closeSessions();
+    say('＋ Yeni oturum — ızgaranın içinde, pill dropdown’ında değil');
+  });
+
+  $('closeSessions').addEventListener('click', closeSessions);
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (pickerLayer.classList.contains('on')) { closePicker(); return; }
+    if (sheetLayer.classList.contains('on')) { closeSheet(); return; }
+    closeSessions(); closePeek();
+  });
+
+  renderGrid(); paint();
+  say('Hazır. Oturum adına dokun → sheet (uyku + çalışma dizini). Sol buton basılı tut → kısa liste.');
+})();
+</script>
+</body>
+</html>

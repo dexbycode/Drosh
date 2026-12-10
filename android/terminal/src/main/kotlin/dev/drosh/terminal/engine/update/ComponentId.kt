@@ -10,12 +10,12 @@ package dev.drosh.terminal.engine.update
 enum class ComponentId(val key: String) {
     APK("apk"),
     GHOSTTY_VT("ghostty_vt"),
-    CHROOT_NG("chroot_ng");
+    CHROOT_NG("chroot_ng"),
+    ;
 
     companion object {
-        fun fromKey(key: String): ComponentId =
-            entries.firstOrNull { it.key == key }
-                ?: throw IllegalArgumentException("unknown component: $key")
+        fun fromKey(key: String): ComponentId = entries.firstOrNull { it.key == key }
+            ?: throw IllegalArgumentException("unknown component: $key")
     }
 }
 
@@ -28,11 +28,11 @@ enum class ComponentId(val key: String) {
  */
 enum class UpdateChannel(val key: String, val label: String, val unstable: Boolean) {
     RELEASE("release", "Kararlı", false),
-    NIGHTLY("nightly", "Gecelik", true);
+    NIGHTLY("nightly", "Gecelik", true),
+    ;
 
     companion object {
-        fun fromKey(key: String): UpdateChannel =
-            entries.firstOrNull { it.key == key } ?: RELEASE
+        fun fromKey(key: String): UpdateChannel = entries.firstOrNull { it.key == key } ?: RELEASE
     }
 }
 

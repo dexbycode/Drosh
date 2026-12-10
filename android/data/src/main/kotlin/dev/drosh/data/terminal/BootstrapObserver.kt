@@ -10,6 +10,8 @@ import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.StepState
 import dev.drosh.linux.BootstrapStatePort
 import dev.drosh.linux.UbuntuSetupState
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
@@ -19,8 +21,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * `:data` implementation of [ObserveBootstrapUseCase].
