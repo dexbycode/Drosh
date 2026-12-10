@@ -122,7 +122,7 @@ androidxTestCore = "1.7.0"
 androidxTestRunner = "1.7.0"
 coroutinesTest = "1.11.0"
 mockk = "1.13.14"
-turbine = "1.2.0"
+turbine = "1.2.1"
 robolectric = "4.14.1"
 
 # Lint
