@@ -16,7 +16,47 @@ class SetupPreferencesTest {
         assertEquals("", preferences.password)
         assertEquals(1000, preferences.userId)
         assertEquals(1000, preferences.groupId)
+        assertEquals("ubuntu", preferences.distroId)
         assertFalse("an empty password must not start a fresh install", preferences.isValid)
+    }
+
+    @Test
+    fun `the default distro is installable and has no problem`() {
+        assertNull(SetupPreferences.defaults().distroProblem)
+        assertNull(SetupPreferences(distroId = "ubuntu").distroProblem)
+    }
+
+    @Test
+    fun `a distro without a published checksum cannot be selected`() {
+        // Debian and Arch are offered by the picker but their manifests still
+        // carry PLACEHOLDER: digests, so the form must not accept them.
+        assertEquals(
+            SetupDistroProblem.Unavailable,
+            SetupPreferences(distroId = "debian").distroProblem,
+        )
+        assertEquals(
+            SetupDistroProblem.Unavailable,
+            SetupPreferences(distroId = "arch").distroProblem,
+        )
+        assertFalse(
+            SetupPreferences(
+                userName = "dev",
+                password = "correct horse",
+                distroId = "debian",
+            ).isValid,
+        )
+    }
+
+    @Test
+    fun `a distro id this build does not ship is rejected, not defaulted`() {
+        assertEquals(
+            SetupDistroProblem.Unknown,
+            SetupPreferences(distroId = "gentoo").distroProblem,
+        )
+        assertEquals(
+            SetupDistroProblem.Unknown,
+            SetupPreferences(distroId = "").distroProblem,
+        )
     }
 
     @Test

@@ -71,6 +71,23 @@ pub struct DistroManifest {
     pub archive: ArchiveKind,
     pub package_manager: PackageManager,
     pub shell: String,
+    /// The archive's size in bytes, when the publisher states one.
+    ///
+    /// The setup screen shows this before a download, so it must be a measured
+    /// value for the pinned archive and not an estimate. `None` means the size
+    /// is not known and the screen says so; zero would read as a real empty
+    /// download.
+    #[serde(default)]
+    pub download_bytes: Option<u64>,
+    /// The extracted rootfs's file bytes, as measured from the archive.
+    ///
+    /// Unlike the download this is a property of a completed extraction, so it
+    /// is `None` until someone has measured that distro's archive. Guessing it
+    /// from the compressed size would be wrong by a factor of two or more, and
+    /// a raw disk image is not a rootfs at all, so its size would be the wrong
+    /// number to show.
+    #[serde(default)]
+    pub installed_bytes: Option<u64>,
     /// The package repository lines the guest's package manager needs.
     ///
     /// For apt this is `/etc/apt/sources.list`; for pacman it is
@@ -135,6 +152,18 @@ impl DistroManifest {
                         .to_string(),
                 });
             }
+        }
+        if self.download_bytes == Some(0) {
+            return Err(ManifestError::Invalid {
+                field: "downloadBytes",
+                reason: "must be a positive byte count or null, not zero".to_string(),
+            });
+        }
+        if self.installed_bytes == Some(0) {
+            return Err(ManifestError::Invalid {
+                field: "installedBytes",
+                reason: "must be a positive byte count or null, not zero".to_string(),
+            });
         }
 
         let checksum = self.sha256.trim();
@@ -390,5 +419,67 @@ mod tests {
         let arch = find("arch").expect("Arch Linux ARM is shipped");
         assert_eq!(arch.package_manager, PackageManager::Pacman);
         assert_eq!(arch.archive, ArchiveKind::TarGz);
+    }
+
+    #[test]
+    fn every_shipped_manifest_states_a_real_download_size() {
+        // The picker shows this number before a download. A manifest with no
+        // size would make every card say "unknown" even though the publisher
+        // states a Content-Length, which is the cheap half of the cost.
+        for manifest in manifests() {
+            let bytes = manifest
+                .download_bytes
+                .unwrap_or_else(|| panic!("{}: downloadBytes is missing", manifest.id));
+            assert!(bytes > 0, "{}: downloadBytes is zero", manifest.id);
+        }
+    }
+
+    #[test]
+    fn an_unmeasured_installed_size_is_null_rather_than_zero() {
+        // `None` is the honest answer until the archive has been extracted;
+        // zero would render as a guest that occupies no space.
+        for manifest in manifests() {
+            if let Some(bytes) = manifest.installed_bytes {
+                assert!(bytes > 0, "{}: installedBytes is zero", manifest.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_zero_size_is_rejected() {
+        let text = r#"{
+            "id": "test",
+            "displayName": "Test",
+            "arch": "aarch64",
+            "rootfsUrl": "https://example.invalid/rootfs.tar.xz",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "archive": "tar.xz",
+            "packageManager": "apt",
+            "shell": "/bin/sh",
+            "repositories": [],
+            "downloadBytes": 0
+        }"#;
+        assert!(matches!(
+            DistroManifest::from_json(text),
+            Err(ManifestError::Invalid { field: "downloadBytes", .. })
+        ));
+    }
+
+    #[test]
+    fn a_manifest_may_omit_both_sizes() {
+        let text = r#"{
+            "id": "test",
+            "displayName": "Test",
+            "arch": "aarch64",
+            "rootfsUrl": "https://example.invalid/rootfs.tar.xz",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "archive": "tar.xz",
+            "packageManager": "apt",
+            "shell": "/bin/sh",
+            "repositories": []
+        }"#;
+        let manifest = DistroManifest::from_json(text).expect("sizes are optional");
+        assert_eq!(manifest.download_bytes, None);
+        assert_eq!(manifest.installed_bytes, None);
     }
 }

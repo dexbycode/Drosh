@@ -78,10 +78,14 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
      * gate send a device with a stale flag but an incomplete guest back to
      * setup instead of into an empty terminal.
      *
-     * [distroId] is the distro to ask about; the default is the one every
-     * install before the picker used.
+     * The no-argument form asks about the distro whose marker is on disk, so a
+     * Debian install is found on the next launch instead of being measured
+     * against Ubuntu's directory and reported missing.
      */
-    fun isInstalled(distroId: String = SetupPreferences.distroId(null)): Boolean = bootstrap.isInstalled(distroId)
+    fun isInstalled(): Boolean = bootstrap.isInstalled
+
+    /** Whether [distroId]'s guest is installed, whatever marker is on disk. */
+    fun isInstalled(distroId: String): Boolean = bootstrap.isInstalled(distroId)
 
     /**
      * Hands the account to the next [runBootstrap] call, in this process only.

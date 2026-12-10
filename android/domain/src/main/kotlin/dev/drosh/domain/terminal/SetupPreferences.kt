@@ -16,16 +16,16 @@ package dev.drosh.domain.terminal
  * `/var/lib/drosh/session`, so a taken uid cannot desynchronise the session
  * from the account.
  *
- * [distroId] is the manifest the guest is installed from; null means the
- * default distro. It is the one setup choice that survives a process death,
- * because it says what is already on disk.
+ * [distroId] is the manifest the guest is installed from; it defaults to
+ * [DistroManifest.DEFAULT]. It is the one setup choice that survives a process
+ * death, because it says what is already on disk.
  */
 data class SetupPreferences(
     val userName: String = DEFAULT_USER_NAME,
     val password: String = "",
     val userId: Int = DEFAULT_USER_ID,
     val groupId: Int = DEFAULT_GROUP_ID,
-    val distroId: String? = null,
+    val distroId: String = DistroManifest.DEFAULT.id,
 ) {
     val userNameProblem: SetupAccountProblem?
         get() = userNameProblem(userName)
@@ -33,8 +33,22 @@ data class SetupPreferences(
     val passwordProblem: SetupAccountProblem?
         get() = passwordProblem(password)
 
+    /**
+     * Why the chosen distro cannot be installed, or null when it can.
+     *
+     * An id this build does not know and a distro whose digest is still a
+     * placeholder both fail here, before the welcome form enables the button,
+     * so the install is never asked to fall back silently to Ubuntu.
+     */
+    val distroProblem: SetupDistroProblem?
+        get() = when {
+            !DistroManifest.isKnownId(distroId) -> SetupDistroProblem.Unknown
+            DistroManifest.find(distroId)?.isInstallable != true -> SetupDistroProblem.Unavailable
+            else -> null
+        }
+
     val isValid: Boolean
-        get() = userNameProblem == null && passwordProblem == null
+        get() = userNameProblem == null && passwordProblem == null && distroProblem == null
 
     companion object {
         const val DEFAULT_USER_NAME = "user"
@@ -96,4 +110,15 @@ enum class SetupAccountProblem {
     PasswordTooShort,
     PasswordTooLong,
     PasswordHasLineBreak,
+}
+
+/**
+ * Why the chosen distro cannot be installed.
+ *
+ * Two states, because the fixes differ: an unknown id is a build/state bug,
+ * while a known-but-unavailable distro is waiting for its published digest.
+ */
+enum class SetupDistroProblem {
+    Unknown,
+    Unavailable,
 }

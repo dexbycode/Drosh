@@ -6,8 +6,11 @@ import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.SetupPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * What the bootstrap asks the installer for, and what it does when the
@@ -20,6 +23,9 @@ import org.junit.Test
  */
 class RootfsInstallerTest {
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private class FakeInstaller(
         private val manifests: Map<String, PackageManager> = mapOf(
             "ubuntu" to PackageManager.Apt,
@@ -29,9 +35,11 @@ class RootfsInstallerTest {
         val failure: Exception? = null,
     ) : RootfsInstaller {
         val installed = mutableListOf<String>()
+        val requested = mutableListOf<String>()
         var progress: ((RootfsDownloadProgress) -> Unit)? = null
 
         override fun manifestFor(distroId: String): DistroManifest {
+            requested += distroId
             val manager = manifests[distroId]
                 ?: throw NativeRootfs.RootfsInstallException.Failed(
                     "no rootfs manifest is shipped for distro `$distroId`",
@@ -101,6 +109,48 @@ class RootfsInstallerTest {
         assertEquals("ubuntu", SetupPreferences.distroId(null))
         assertEquals("debian", SetupPreferences.distroId(SetupPreferences(distroId = "debian")))
         assertEquals(DistroManifest.DEFAULT.id, SetupPreferences.defaults().installDistroId())
+    }
+
+    @Test
+    fun `the chosen distro is the one the bootstrap resolves`() {
+        // Regression: Phase 2 resolved the manifest with a hardcoded default,
+        // so a picked distro was recorded but Ubuntu was installed.
+        val installer = FakeInstaller()
+
+        val manifest = installer.manifestFor(SetupPreferences(distroId = "arch"))
+
+        assertEquals("arch", manifest.id)
+        assertEquals(listOf("arch"), installer.requested)
+
+        installer.manifestFor(SetupPreferences.defaults())
+        assertEquals("ubuntu", installer.requested.last())
+    }
+
+    @Test
+    fun `a completion marker names the installed distro`() {
+        val marker = folder.newFile("setup-complete")
+        marker.writeText(
+            """
+            drosh_setup_version=2
+            completed_at=2026-12-10T00:00:00Z
+            abi=arm64-v8a
+            distro=debian
+            """.trimIndent(),
+        )
+
+        assertEquals("debian", UbuntuBootstrap.recordedDistroId(marker))
+    }
+
+    @Test
+    fun `a marker without a known distro falls back to the default directory`() {
+        val legacy = folder.newFile("legacy-marker")
+        legacy.writeText("drosh_setup_version=1\ncompleted_at=2026-01-01T00:00:00Z\n")
+        assertNull(UbuntuBootstrap.recordedDistroId(legacy))
+
+        val unknown = folder.newFile("unknown-marker")
+        unknown.writeText("drosh_setup_version=2\n" + "distro=gentoo\n")
+        assertNull(UbuntuBootstrap.recordedDistroId(unknown))
+        assertNull(UbuntuBootstrap.recordedDistroId(folder.root.resolve("missing")))
     }
 
     @Test

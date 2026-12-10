@@ -1,24 +1,79 @@
-# Onboarding — Phase 2
+# Onboarding — Phases 2 and 3
 
 Phase 1 kept the two-screen flow and made sudo work in an app-owned guest.
 Phase 2 moves the rootfs from a Kotlin, Ubuntu-only downloader to a Rust
 component driven by distro manifests, and leaves the account and sudo outcome
-exactly as Phase 1 left it.
+exactly as Phase 1 left it. Phase 3 adds the install-time distro picker, with
+the measured cost of each distro shown before the download.
 
 ## What the install does now
 
-1. `BootstrapStatePort.prepare()` receives the account and the requested distro.
-2. `UbuntuBootstrap` stages the chroot-ng runtime from the APK (unchanged).
-3. `RootfsInstaller` (the Rust component behind `libdrosh.so`) downloads the
+1. The welcome screen collects the account and the distro (Ubuntu by default).
+2. `BootstrapStatePort.prepare()` receives both; `UbuntuBootstrap` resolves the
+   chosen id through `RootfsInstaller.manifestFor(distroId)`, so an explicit
+   choice is what gets installed and there is no silent fallback to Ubuntu.
+3. `UbuntuBootstrap` stages the chroot-ng runtime from the APK (unchanged).
+4. `RootfsInstaller` (the Rust component behind `libdrosh.so`) downloads the
    distro's archive over HTTPS, checks it against the manifest's SHA-256,
    extracts it into a staging tree and swaps it into place only when the tree
    contains the manifest's shell.
-4. `setup.sh`, with the package-manager fragment for the distro prepended on
+5. `setup.sh`, with the package-manager fragment for the distro prepended on
    stdin, provisions the account, sudo and the completion marker.
 
-A distro the user has not chosen is the default (`ubuntu`), and the default
+A run without a chosen distro installs the default (`ubuntu`), and the default
 keeps the `filesDir/ubuntu/` directory Phase 1 used, so an installed guest is
-found rather than downloaded again.
+found rather than downloaded again. Other distros get a directory named after
+their id, and the marker's `distro=<id>` line is what `UbuntuBootstrap` reads on
+the next launch: the terminal, backup and settings paths then resolve to the
+guest that is actually on disk instead of assuming Ubuntu.
+
+## The install-time picker (Phase 3)
+
+The welcome screen shows three cards: **Ubuntu 24.04 LTS** (default),
+**Debian 12 (bookworm)** and **Arch Linux ARM**. Each card carries the distro's
+own logo (the existing Simple Icons vectors, tinted to the theme), the package
+manager's command, the measured download size and the measured installed size.
+Ubuntu is selected out of the box.
+
+The picker reads `DistroManifest.CATALOG` in `:domain`. That catalog is the
+display copy of the Rust manifests: same ids, same names, same measured byte
+counts, plus the `isInstallable` flag the UI needs. A distro whose digest is
+still a `PLACEHOLDER:` is shown but disabled — styled as unavailable, with a
+lock glyph and the reason, not hidden. Its card cannot be selected, and
+`SetupPreferences.distroProblem` rejects it before the button that starts the
+install is enabled. The view model and the domain both refuse it independently,
+so a restored or synthetic state cannot start a download the installer would
+abort.
+
+Selected is never colour alone: the border thickens from 1 dp to 2 dp, the
+surface tints, a check mark appears and the word "Selected" is written out. The
+whole card is the touch target (minimum 92 dp tall), each card has a
+content description naming the distro, package manager and both sizes, the rows
+follow the layout direction (RTL-safe), and the trailing radio/lock mark changes
+shape, not just colour.
+
+### Measured sizes
+
+The byte counts were measured on 2026-12-10 against the URLs in the manifests:
+
+| Distro | Download | Installed | Installable |
+| --- | --- | --- | --- |
+| Ubuntu 24.04 LTS | 216,215,656 B (Content-Length; SHA-256 verified against the manifest) | 1,093,727,131 B (sum of archive member sizes) | yes |
+| Debian 12 | 208,295,296 B (Content-Length) | unknown (`null`) | no — placeholder digest, and see below |
+| Arch Linux ARM | 829,367,415 B (Content-Length) | 2,112,939,831 B (sum of archive member sizes) | no — placeholder digest |
+
+A size that has not been measured is `null` in both manifests, and the card
+says "installed size unknown" rather than inventing a number. "Installed" means
+the bytes in the archive's files, not the block-rounded size on a particular
+filesystem. The download sizes for Debian and Arch are snapshots of rolling
+images; they are informational until a dated release and digest are pinned.
+
+**Debian's archive is not a rootfs.** The manifest points at
+`debian-12-genericcloud-arm64.tar.xz`, whose entire contents are a single
+3,221,225,472-byte `disk.raw` image. Even with a digest it would not install a
+guest through the current extractor, so enabling Debian also requires pointing
+the manifest at a rootfs tarball. That is why its installed size stays `null`;
+there is no extracted rootfs to measure.
 
 ## Distro manifests
 
@@ -34,6 +89,8 @@ A manifest is JSON, compiled into the library from `native/distros/`:
   "archive": "tar.xz",
   "packageManager": "apt",
   "shell": "/bin/bash",
+  "downloadBytes": 216215656,
+  "installedBytes": 1093727131,
   "repositories": ["deb http://ports.ubuntu.com/ubuntu-ports noble main ..."]
 }
 ```
@@ -56,7 +113,8 @@ own note, which the setup log shows.
 | Arch Linux ARM | `archlinuxarm.org` rolling image | **placeholder** — ArchLinuxARM publishes an MD5 and a signature, not a SHA-256 | no, by design |
 
 Enabling Debian or Arch is a reviewed manifest edit: pin a dated release and
-record its published digest. Nothing else in the pipeline changes — the
+record its published digest. For Debian, also replace the genericcloud disk
+image URL with a rootfs tarball. Nothing else in the pipeline changes — the
 fragments and the Kotlin wiring already exist.
 
 ## Provisioning fragments
@@ -135,11 +193,18 @@ shell.
 
 ## What is not verified
 
-- **On-device installs.** The Phase 2 gate in the plan is Ubuntu, then Debian,
-  then Manjaro on a device. Only the Rust and Kotlin test suites ran here; no
-  device build was produced.
+- **On-device installs.** The Phase 2/3 gate in the plan is Ubuntu, then
+  Debian, then Manjaro on a device. Only the Rust and Kotlin/JVM test suites ran
+  here; no device build was produced (this checkout has no NDK, so the Android
+  native build is CI-only).
 - **Debian and Arch provisioning.** Their fragments exist and are tested for
   shape, but neither distro can be installed until its manifest has a recorded
-  digest.
-- **Debian's archive layout.** The genericcloud image's top level was not
-  inspected on this branch.
+  digest. Debian additionally needs a rootfs URL (see above).
+- **The picker on a device.** Layout, TalkBack output and the disabled card
+  state were reviewed in code and covered by the JVM tests; they have not been
+  checked on a phone or with a screen reader.
+- **Installed sizes after a real extraction.** The figures are the sum of the
+  archives' member sizes. The filesystem's block rounding and metadata add a
+  little, and a device that runs out of space mid-extract still fails the
+  install after the download.
+

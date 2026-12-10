@@ -7,6 +7,8 @@
   "archive": "tar.gz",
   "packageManager": "pacman",
   "shell": "/bin/bash",
+  "downloadBytes": 829367415,
+  "installedBytes": 2112939831,
   "repositories": [
     "Server = http://mirror.archlinuxarm.org/$arch/$repo"
   ]

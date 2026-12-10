@@ -21,7 +21,6 @@ import dev.drosh.domain.terminal.SetupPreferences
  * and the native call is one small implementation of the interface.
  */
 internal interface RootfsInstaller {
-
     /**
      * The manifest for [distroId].
      *
@@ -56,21 +55,27 @@ internal interface RootfsInstaller {
  * string answers onto exceptions.
  */
 internal class NativeRootfsInstaller : RootfsInstaller {
-
     override fun manifestFor(distroId: String): DistroManifest {
-        val packageManager = NativeRootfs.packageManager(distroId)
-            ?: throw NativeRootfs.RootfsInstallException.Failed(
-                "no rootfs manifest is shipped for distro `$distroId`",
-            )
-        val manager = PackageManager.fromNative(packageManager)
-            ?: throw NativeRootfs.RootfsInstallException.Failed(
-                "distro `$distroId` uses an unknown package manager `$packageManager`",
-            )
-        return DistroManifest(
-            id = distroId,
-            displayName = distroId,
-            packageManager = manager,
-        )
+        val packageManager =
+            NativeRootfs.packageManager(distroId)
+                ?: throw NativeRootfs.RootfsInstallException.Failed(
+                    "no rootfs manifest is shipped for distro `$distroId`",
+                )
+        val manager =
+            PackageManager.fromNative(packageManager)
+                ?: throw NativeRootfs.RootfsInstallException.Failed(
+                    "distro `$distroId` uses an unknown package manager `$packageManager`",
+                )
+        // The native side is the install source, but it carries no display
+        // data. The domain catalog is the one place a name, a measured cost
+        // and an availability flag live; an id that is missing there would be
+        // a card the picker cannot draw, so fail rather than invent a label.
+        val described =
+            DistroManifest.find(distroId)
+                ?: throw NativeRootfs.RootfsInstallException.Failed(
+                    "distro `$distroId` is shipped by the installer but is not in this build's catalog",
+                )
+        return described.copy(packageManager = manager)
     }
 
     override fun install(
@@ -96,3 +101,12 @@ internal class NativeRootfsInstaller : RootfsInstaller {
 
 /** The distro a run installs: the requested one, or the default. */
 internal fun SetupPreferences?.installDistroId(): String = SetupPreferences.distroId(this)
+
+/**
+ * The manifest a run installs, resolved from the account form.
+ *
+ * One function rather than an inline `manifestFor(preferences.distroId)`
+ * because the bug this replaces was an install that always resolved the
+ * default: the resolution point is now testable without a device.
+ */
+internal fun RootfsInstaller.manifestFor(preferences: SetupPreferences): DistroManifest = manifestFor(preferences.installDistroId())
