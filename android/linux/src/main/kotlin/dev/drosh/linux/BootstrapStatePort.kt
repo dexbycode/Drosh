@@ -81,8 +81,7 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
      * [distroId] is the distro to ask about; the default is the one every
      * install before the picker used.
      */
-    fun isInstalled(distroId: String = SetupPreferences.distroId(null)): Boolean =
-        bootstrap.isInstalled(distroId)
+    fun isInstalled(distroId: String = SetupPreferences.distroId(null)): Boolean = bootstrap.isInstalled(distroId)
 
     /**
      * Hands the account to the next [runBootstrap] call, in this process only.

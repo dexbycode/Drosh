@@ -37,8 +37,7 @@ import dev.drosh.linux.native.NativeRootfsBindings
 internal object NativeRootfs {
 
     /** Thrown when the installer could not produce a rootfs. */
-    sealed class RootfsInstallException(message: String, cause: Throwable? = null) :
-        IllegalStateException(message, cause) {
+    sealed class RootfsInstallException(message: String, cause: Throwable? = null) : IllegalStateException(message, cause) {
         /** The manifest is shipped but cannot be installed yet. */
         class NotInstallable(message: String) : RootfsInstallException(message)
 

@@ -41,10 +41,9 @@ internal enum class ProvisioningFlavour(val fragmentAsset: String) {
          * fragment would fail on the first `apt-get`, after the account
          * directory has already been created.
          */
-        fun forPackageManager(manager: PackageManager): ProvisioningFlavour? =
-            when (manager) {
-                PackageManager.Apt -> Apt
-                PackageManager.Pacman -> Pacman
-            }
+        fun forPackageManager(manager: PackageManager): ProvisioningFlavour? = when (manager) {
+            PackageManager.Apt -> Apt
+            PackageManager.Pacman -> Pacman
+        }
     }
 }
