@@ -65,7 +65,7 @@ serde_json = "1.0"
 # the bindings from those headers is what keeps the two sides from drifting;
 # hand-written `#[repr(C)]` structs would be right until the first upstream
 # field moved.
-bindgen = "0.71"
+bindgen = "0.73"
 
 [profile.release]
 # A panic across the JNI boundary is a process abort, and `panic = "abort"`
