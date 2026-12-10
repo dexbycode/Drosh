@@ -120,3 +120,10 @@ android/terminal/src/main/jniLibs/
 # ai agents
 .opencode/
 .freebuff
+
+# Agent chat exports and knowledge-graph dumps: session logs, not source. They
+# were once committed by accident and are removed from the index, but a stale
+# checkout or a new export must never put them back.
+freebuff-chat-*.md
+session-*.md
+graphify-out/
