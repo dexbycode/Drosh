@@ -5,12 +5,12 @@ import android.util.Log
 import dev.drosh.domain.terminal.DistroManifest
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.SetupPreferences
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStreamReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // Inspired by: github.com/termux/termux-app (asset staging and rootfs layout)
 //
@@ -270,13 +270,14 @@ class UbuntuBootstrap internal constructor(
         } catch (e: Exception) {
             Log.e("UbuntuBootstrap", "Setup failed", e)
             onLog("✗ FAILED at [$lastFailedStep]: ${e::class.simpleName}: ${e.message ?: "Unknown error"}")
-            onState(UbuntuSetupState.Failed(
-                error = "${e::class.simpleName}: ${e.message ?: "Unknown error"}",
-                failedStep = lastFailedStep,
-            ))
+            onState(
+                UbuntuSetupState.Failed(
+                    error = "${e::class.simpleName}: ${e.message ?: "Unknown error"}",
+                    failedStep = lastFailedStep,
+                ),
+            )
         }
     }
-
 
     // One script does all guest configuration. It lives under
     // linux/src/main/assets/shell-scripts/setup/ and is streamed to the guest
@@ -297,8 +298,7 @@ class UbuntuBootstrap internal constructor(
      * is the fallback every Ubuntu rootfs does have. HOME follows the same
      * directory so the shell never starts with a home that does not exist.
      */
-    private fun workDirIn(rootfs: String): String =
-        if (File(rootfs, "home").isDirectory) "/home" else "/root"
+    private fun workDirIn(rootfs: String): String = if (File(rootfs, "home").isDirectory) "/home" else "/root"
 
     /**
      * Runs a shell script inside the guest, streaming its output.
@@ -324,7 +324,10 @@ class UbuntuBootstrap internal constructor(
             add("--rewrite")
             listOf("/data", "/storage", "/sdcard")
                 .filter { File(it).isDirectory }
-                .forEach { add("--bind"); add("$it:$it") }
+                .forEach {
+                    add("--bind")
+                    add("$it:$it")
+                }
             add("--work-dir")
             add(workDir)
             val environment = linkedMapOf(
@@ -334,7 +337,10 @@ class UbuntuBootstrap internal constructor(
                 "TMPDIR" to "/tmp",
             )
             environment.putAll(envExtras)
-            environment.forEach { (name, value) -> add("-E"); add("$name=$value") }
+            environment.forEach { (name, value) ->
+                add("-E")
+                add("$name=$value")
+            }
             add(rootfs)
             add("/bin/bash")
             add("-s")
@@ -374,7 +380,6 @@ class UbuntuBootstrap internal constructor(
         return pipeScriptInGuest(body, onLog, envExtras, stdinPrefix)
     }
 
-
     // ─── Guest command execution (for setup steps) ─────────────────
 
     /**
@@ -398,7 +403,10 @@ class UbuntuBootstrap internal constructor(
             add("--rewrite")
             listOf("/data", "/storage", "/sdcard")
                 .filter { File(it).isDirectory }
-                .forEach { add("--bind"); add("$it:$it") }
+                .forEach {
+                    add("--bind")
+                    add("$it:$it")
+                }
             add("--work-dir")
             add(workDir)
             listOf(
@@ -406,7 +414,10 @@ class UbuntuBootstrap internal constructor(
                 "HOME" to workDir,
                 "LANG" to "C.UTF-8",
                 "TMPDIR" to "/tmp",
-            ).forEach { (name, value) -> add("-E"); add("$name=$value") }
+            ).forEach { (name, value) ->
+                add("-E")
+                add("$name=$value")
+            }
             add(rootfs)
             add("/bin/bash")
             add("-c")
@@ -457,8 +468,7 @@ class UbuntuBootstrap internal constructor(
          * The default distro keeps Phase 1's `ubuntu/`, so an installed guest
          * is found after the update instead of being downloaded again.
          */
-        internal fun directoryNameFor(distroId: String): String =
-            if (distroId == DistroManifest.DEFAULT.id) LEGACY_DIRECTORY else distroId
+        internal fun directoryNameFor(distroId: String): String = if (distroId == DistroManifest.DEFAULT.id) LEGACY_DIRECTORY else distroId
 
         private const val LEGACY_DIRECTORY = "ubuntu"
     }

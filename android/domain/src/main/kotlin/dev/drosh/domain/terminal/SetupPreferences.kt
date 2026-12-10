@@ -66,8 +66,7 @@ data class SetupPreferences(
         fun defaults(): SetupPreferences = SetupPreferences()
 
         /** The distro a run installs: the requested one, or the default. */
-        fun distroId(preferences: SetupPreferences?): String =
-            preferences?.distroId?.takeIf { it.isNotBlank() } ?: DistroManifest.DEFAULT.id
+        fun distroId(preferences: SetupPreferences?): String = preferences?.distroId?.takeIf { it.isNotBlank() } ?: DistroManifest.DEFAULT.id
 
         fun userNameProblem(name: String): SetupAccountProblem? = when {
             !USER_NAME_PATTERN.matches(name) -> SetupAccountProblem.UserNameInvalid

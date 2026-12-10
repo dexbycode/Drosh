@@ -1,10 +1,10 @@
 package dev.drosh.linux
 
 import dev.drosh.domain.terminal.PackageManager
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The package-manager half of provisioning.
