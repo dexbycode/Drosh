@@ -17,12 +17,13 @@ plugins {
 // debug signing key checked into git (see .gitignore and keystore.properties)
 // so that CI-built APKs and locally-built APKs share a signing identity and
 // can be installed over each other without uninstalling.
-val keystoreProperties = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) {
-        f.inputStream().use { load(it) }
+val keystoreProperties =
+    Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) {
+            f.inputStream().use { load(it) }
+        }
     }
-}
 
 // Release signing comes from the environment (CI secrets), never from a
 // committed file. KEYSTORE_PATH is resolved against the root project, so
@@ -36,8 +37,10 @@ val releaseStorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").or
 val releaseKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
 val releaseKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
 val isReleaseSigningConfigured =
-    releaseKeystorePath != null && releaseStorePassword != null &&
-        releaseKeyAlias != null && releaseKeyPassword != null
+    releaseKeystorePath != null &&
+        releaseStorePassword != null &&
+        releaseKeyAlias != null &&
+        releaseKeyPassword != null
 
 android {
     namespace = "dev.drosh"
@@ -67,8 +70,10 @@ android {
         // The real release key, from the environment. Deliberately separate
         // from the debug config above: a release build must never silently
         // fall back to signing with the committed debug key.
-        if (releaseKeystorePath != null && releaseStorePassword != null &&
-            releaseKeyAlias != null && releaseKeyPassword != null
+        if (releaseKeystorePath != null &&
+            releaseStorePassword != null &&
+            releaseKeyAlias != null &&
+            releaseKeyPassword != null
         ) {
             create("release") {
                 storeFile = rootProject.file(releaseKeystorePath)
@@ -176,12 +181,13 @@ android {
 // APK that silently ships unsigned or signed with the committed debug key.
 gradle.taskGraph.whenReady {
     if (!isReleaseSigningConfigured) {
-        val requestedReleaseBuild = allTasks.any { task ->
-            val simpleName = task.path.substringAfterLast(":").lowercase()
-            task.path.startsWith(":app:") &&
-                (simpleName.startsWith("assemble") || simpleName.startsWith("bundle")) &&
-                simpleName.endsWith("release")
-        }
+        val requestedReleaseBuild =
+            allTasks.any { task ->
+                val simpleName = task.path.substringAfterLast(":").lowercase()
+                task.path.startsWith(":app:") &&
+                    (simpleName.startsWith("assemble") || simpleName.startsWith("bundle")) &&
+                    simpleName.endsWith("release")
+            }
         if (requestedReleaseBuild) {
             throw org.gradle.api.GradleException(
                 "Release signing is not configured: set KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
@@ -229,8 +235,6 @@ dependencies {
     // WorkManager — cron / agent watch scheduled background work.
     implementation(libs.androidx.work.runtime.ktx)
 
-
-
     // Splash screen + exported launcher theme (Material You launch).
     debugImplementation(libs.compose.ui.tooling)
 
@@ -252,7 +256,6 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
-
 /**
  * The commit this build was made from.
  *
@@ -262,7 +265,11 @@ dependencies {
  * that goes wrong — no git, a shallow checkout — answers "unknown"; a build
  * that cannot say where it came from is still a build.
  */
-val gitShortSha: String = providers.exec {
-    commandLine("git", "rev-parse", "--short", "HEAD")
-    workingDir = rootDir
-}.standardOutput.asText.map { it.trim() }.getOrElse("unknown")
+val gitShortSha: String =
+    providers
+        .exec {
+            commandLine("git", "rev-parse", "--short", "HEAD")
+            workingDir = rootDir
+        }.standardOutput.asText
+        .map { it.trim() }
+        .getOrElse("unknown")
