@@ -2,10 +2,8 @@ package dev.drosh.ui.session
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,7 +41,6 @@ import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
 
 /**
  * Rename dialog, styled to match the reference app's: a raised panel, the

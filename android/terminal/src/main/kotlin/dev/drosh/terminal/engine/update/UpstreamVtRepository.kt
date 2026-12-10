@@ -21,6 +21,10 @@ class UpstreamVtRepository : UpdateRepository {
                 UpdateChannel.NIGHTLY -> tag.startsWith("nightly-")
             }
             if (!matched) continue
+            // Upstream marks its own previews as prereleases; the stable
+            // channel follows releases only. The nightly channel is already
+            // an opt-in to previews, so it keeps them.
+            if (channel == UpdateChannel.RELEASE && release.prerelease) continue
             val asset = release.assets.firstOrNull { it.name == "libghostty-vt-$abi.so" } ?: continue
             val digest = digestFor(release, "libghostty-vt-$abi.so", abi) ?: continue
             return ComponentRelease(
@@ -36,8 +40,7 @@ class UpstreamVtRepository : UpdateRepository {
         return null
     }
 
-    override suspend fun download(release: ComponentRelease): ByteArray? =
-        httpGetBytes(release.url)
+    override suspend fun download(release: ComponentRelease): ByteArray? = httpGetBytes(release.url)
 
     private suspend fun releases(): List<GhRelease>? {
         val body = httpGetText("https://api.github.com/repos/ancientcatz/libghostty-android/releases?per_page=20")

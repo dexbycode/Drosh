@@ -3,20 +3,15 @@ package dev.drosh.data.settings.toml
 import dev.drosh.core.toml.TomlDocument
 import dev.drosh.domain.agent.ApprovalRule
 import dev.drosh.domain.agent.AutonomyLevel
-import dev.drosh.domain.settings.AgentSettings
-import dev.drosh.domain.settings.AppearanceSettings
 import dev.drosh.domain.settings.AutoLockTimeout
-import dev.drosh.domain.settings.BackgroundSettings
+import dev.drosh.domain.settings.CpuSleep
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.domain.settings.GuestIsolation
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.InputSettings
-import dev.drosh.domain.settings.MetaSettings
+import dev.drosh.domain.settings.GuestIsolation
+import dev.drosh.domain.settings.KeyboardActivation
 import dev.drosh.domain.settings.MotdMode
-import dev.drosh.domain.settings.SecuritySettings
-import dev.drosh.domain.settings.SessionSettings
-import dev.drosh.domain.settings.ShellSettings
+import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.domain.settings.ThemeMode
@@ -42,19 +37,30 @@ internal object DroshSettingsToml {
         with(settings.appearance) {
             putString("appearance", "theme_mode", themeMode.tomlName())
             putString("appearance", "font_pack", fontPack.tomlName())
+            putString("appearance", "terminal_font", terminalFontId)
             putString("appearance", "language", language)
-            putBoolean("appearance", "session_surface", sessionSurface)
         }
         with(settings.terminal) {
             putString("terminal", "mode", mode.tomlName())
             putString("terminal", "guest_isolation", guestIsolation.name)
-            putBoolean("terminal", "ghostty_engine", ghosttyEngine)
             putFloat("terminal", "default_font_size_sp", defaultFontSizeSp)
             putString("terminal", "cursor_style", cursorStyle.tomlName())
             putInt("terminal", "cursor_blink_ms", cursorBlinkMs)
-            putBoolean("terminal", "keep_awake", keepAwake)
+            // The guest's start directory, as the guest sees it. Written even
+            // when blank: an absent key reads as "this build does not know
+            // about it", and a user who opened the file to find out would get
+            // the wrong answer.
+            putString("terminal", "working_directory", workingDirectory)
+            putString("terminal", "cpu_sleep", cpuSleep.tomlName)
+            putString("terminal", "screen_sleep", screenSleep.tomlName)
+            // Still written for builds that predate the split: they read this
+            // key as the whole sleep policy, and the screen half is the half
+            // they could act on.
+            putBoolean("terminal", "keep_awake", screenSleep == ScreenSleep.KeepAwake)
             putBoolean("terminal", "bold_brightens", boldBrightens)
             putBoolean("terminal", "ligatures", ligatures)
+            putFloat("terminal", "line_height", lineHeight)
+            putInt("terminal", "scrollback_lines", scrollbackLines)
             putBoolean("terminal", "dim_inactive_panes", dimInactivePanes)
             putBoolean("terminal", "immersive", immersive)
             putString("terminal", "theme_id", themeId)
@@ -95,6 +101,8 @@ internal object DroshSettingsToml {
             putBoolean("input", "mouse_reporting", mouseReporting)
             putBoolean("input", "bell_enabled", bellEnabled)
             putBoolean("input", "allow_clipboard_writes", allowClipboardWrites)
+            putString("input", "keyboard_activation", keyboardActivation.tomlName)
+            putBoolean("input", "command_prediction", commandPrediction)
         }
         with(settings.shell) {
             putString("shell", "motd_mode", motdMode.tomlName())
@@ -148,27 +156,53 @@ internal object DroshSettingsToml {
             appearance = base.appearance.copy(
                 themeMode = ThemeMode.fromName(document.getStringOrNull("appearance", "theme_mode")),
                 fontPack = FontPack.fromName(document.getStringOrNull("appearance", "font_pack")),
-                language = document.getString("appearance", "language", base.appearance.language),
-                sessionSurface = document.getBoolean(
-                    "appearance", "session_surface", base.appearance.sessionSurface,
+                terminalFontId = document.getString(
+                    "appearance",
+                    "terminal_font",
+                    base.appearance.terminalFontId,
                 ),
+                language = document.getString("appearance", "language", base.appearance.language),
             ),
             terminal = base.terminal.copy(
                 mode = TerminalMode.fromToml(document.getStringOrNull("terminal", "mode")),
                 guestIsolation = GuestIsolation.fromName(
                     document.getStringOrNull("terminal", "guest_isolation"),
                 ) ?: base.terminal.guestIsolation,
-                ghosttyEngine = document.getBoolean(
-                    "terminal", "ghostty_engine", base.terminal.ghosttyEngine,
-                ),
                 defaultFontSizeSp = document.getFloat(
-                    "terminal", "default_font_size_sp", base.terminal.defaultFontSizeSp,
+                    "terminal",
+                    "default_font_size_sp",
+                    base.terminal.defaultFontSizeSp,
                 ),
                 cursorStyle = CursorStyle.fromString(document.getString("terminal", "cursor_style", "")),
                 cursorBlinkMs = document.getInt("terminal", "cursor_blink_ms", base.terminal.cursorBlinkMs),
-                keepAwake = document.getBoolean("terminal", "keep_awake", base.terminal.keepAwake),
+                workingDirectory = document.getString(
+                    "terminal",
+                    "working_directory",
+                    base.terminal.workingDirectory,
+                ).trim(),
+                cpuSleep = CpuSleep.fromToml(document.getStringOrNull("terminal", "cpu_sleep"))
+                    ?: base.terminal.cpuSleep,
+                // The old file had one boolean for both halves. Reading it as
+                // the screen half is the only honest mapping: it was wired to
+                // `keepScreenOn`, so that is the behaviour it actually had.
+                screenSleep = ScreenSleep.fromToml(document.getStringOrNull("terminal", "screen_sleep"))
+                    ?: if (document.getBoolean("terminal", "keep_awake", false)) {
+                        ScreenSleep.KeepAwake
+                    } else {
+                        base.terminal.screenSleep
+                    },
                 boldBrightens = document.getBoolean("terminal", "bold_brightens", base.terminal.boldBrightens),
                 ligatures = document.getBoolean("terminal", "ligatures", base.terminal.ligatures),
+                lineHeight = document.getFloat("terminal", "line_height", base.terminal.lineHeight)
+                    .coerceIn(
+                        TerminalSettings.MIN_LINE_HEIGHT,
+                        TerminalSettings.MAX_LINE_HEIGHT,
+                    ),
+                scrollbackLines = document.getInt(
+                    "terminal",
+                    "scrollback_lines",
+                    base.terminal.scrollbackLines,
+                ).coerceIn(0, TerminalSettings.MAX_SCROLLBACK_LINES),
                 dimInactivePanes = document.getBoolean("terminal", "dim_inactive_panes", base.terminal.dimInactivePanes),
                 immersive = document.getBoolean("terminal", "immersive", base.terminal.immersive),
                 themeId = document.getString("terminal", "theme_id", base.terminal.themeId),
@@ -184,13 +218,27 @@ internal object DroshSettingsToml {
             input = base.input.copy(
                 extraKeysBar = document.getBoolean("input", "extra_keys_bar", base.input.extraKeysBar),
                 mouseReporting = document.getBoolean(
-                    "input", "mouse_reporting", base.input.mouseReporting,
+                    "input",
+                    "mouse_reporting",
+                    base.input.mouseReporting,
                 ),
                 bellEnabled = document.getBoolean(
-                    "input", "bell_enabled", base.input.bellEnabled,
+                    "input",
+                    "bell_enabled",
+                    base.input.bellEnabled,
                 ),
                 allowClipboardWrites = document.getBoolean(
-                    "input", "allow_clipboard_writes", base.input.allowClipboardWrites,
+                    "input",
+                    "allow_clipboard_writes",
+                    base.input.allowClipboardWrites,
+                ),
+                keyboardActivation = document.getStringOrNull("input", "keyboard_activation")
+                    ?.let { KeyboardActivation.fromName(it) }
+                    ?: base.input.keyboardActivation,
+                commandPrediction = document.getBoolean(
+                    "input",
+                    "command_prediction",
+                    base.input.commandPrediction,
                 ),
             ),
             shell = base.shell.copy(
@@ -212,7 +260,9 @@ internal object DroshSettingsToml {
                 autoLock = AutoLockTimeout.fromString(document.getString("security", "auto_lock", "")),
                 pinLength = document.getInt("security", "pin_length", base.security.pinLength),
                 blockScreenshots = document.getBoolean(
-                    "security", "block_screenshots", base.security.blockScreenshots,
+                    "security",
+                    "block_screenshots",
+                    base.security.blockScreenshots,
                 ),
             ),
             agent = base.agent.copy(
@@ -224,7 +274,9 @@ internal object DroshSettingsToml {
             ),
             session = base.session.copy(
                 secondarySessionId = document.getString(
-                    "session", "secondary_session_id", base.session.secondarySessionId,
+                    "session",
+                    "secondary_session_id",
+                    base.session.secondarySessionId,
                 ),
                 presentation = panePresentationFrom(document.getStringOrNull("session", "presentation")),
                 splitFraction = document.getFloat("session", "split_fraction", base.session.splitFraction),
@@ -236,7 +288,9 @@ internal object DroshSettingsToml {
             ),
             meta = base.meta.copy(
                 firstLaunchCompleted = document.getBoolean(
-                    "meta", "first_launch_completed", base.meta.firstLaunchCompleted,
+                    "meta",
+                    "first_launch_completed",
+                    base.meta.firstLaunchCompleted,
                 ),
                 settingsVersion = document.getInt("meta", "settings_version", base.meta.settingsVersion),
             ),
@@ -263,7 +317,6 @@ internal val SETTINGS_FILE_HEADER: String = """
     # API keys do not live here. They stay in encrypted app storage.
 """.trimIndent()
 
-
 /**
  * Lower-case in the file, case-insensitive on the way back in — the shape a
  * hand-edit expects (`shell = "bash"`), and the safety an older build's
@@ -277,36 +330,30 @@ private fun AutoLockTimeout.tomlName(): String = name.lowercase()
 private fun PanePresentation.tomlName(): String = name.lowercase()
 private fun TerminalMode.tomlName(): String = name.lowercase()
 
-private fun TerminalMode.Companion.fromToml(value: String?): TerminalMode =
-    TerminalMode.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: TerminalMode.Stream
-
-private fun panePresentationFrom(value: String?): PanePresentation =
-    PanePresentation.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: PanePresentation.DOCKED
-
+private fun panePresentationFrom(value: String?): PanePresentation = PanePresentation.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: PanePresentation.DOCKED
 
 /** Reads the twenty-two colours; each missing key keeps its default. */
-private fun readPalette(document: TomlDocument, base: ThemePalette): ThemePalette =
-    base.copy(
-        background = document.getString("palette", "background", base.background),
-        foreground = document.getString("palette", "foreground", base.foreground),
-        cursor = document.getString("palette", "cursor", base.cursor),
-        selectionBackground = document.getString("palette", "selection_background", base.selectionBackground),
-        selectionForeground = document.getString("palette", "selection_foreground", base.selectionForeground),
-        accent = document.getString("palette", "accent", base.accent),
-        black = document.getString("palette", "black", base.black),
-        red = document.getString("palette", "red", base.red),
-        green = document.getString("palette", "green", base.green),
-        yellow = document.getString("palette", "yellow", base.yellow),
-        blue = document.getString("palette", "blue", base.blue),
-        magenta = document.getString("palette", "magenta", base.magenta),
-        cyan = document.getString("palette", "cyan", base.cyan),
-        white = document.getString("palette", "white", base.white),
-        brightBlack = document.getString("palette", "bright_black", base.brightBlack),
-        brightRed = document.getString("palette", "bright_red", base.brightRed),
-        brightGreen = document.getString("palette", "bright_green", base.brightGreen),
-        brightYellow = document.getString("palette", "bright_yellow", base.brightYellow),
-        brightBlue = document.getString("palette", "bright_blue", base.brightBlue),
-        brightMagenta = document.getString("palette", "bright_magenta", base.brightMagenta),
-        brightCyan = document.getString("palette", "bright_cyan", base.brightCyan),
-        brightWhite = document.getString("palette", "bright_white", base.brightWhite),
-    )
+private fun readPalette(document: TomlDocument, base: ThemePalette): ThemePalette = base.copy(
+    background = document.getString("palette", "background", base.background),
+    foreground = document.getString("palette", "foreground", base.foreground),
+    cursor = document.getString("palette", "cursor", base.cursor),
+    selectionBackground = document.getString("palette", "selection_background", base.selectionBackground),
+    selectionForeground = document.getString("palette", "selection_foreground", base.selectionForeground),
+    accent = document.getString("palette", "accent", base.accent),
+    black = document.getString("palette", "black", base.black),
+    red = document.getString("palette", "red", base.red),
+    green = document.getString("palette", "green", base.green),
+    yellow = document.getString("palette", "yellow", base.yellow),
+    blue = document.getString("palette", "blue", base.blue),
+    magenta = document.getString("palette", "magenta", base.magenta),
+    cyan = document.getString("palette", "cyan", base.cyan),
+    white = document.getString("palette", "white", base.white),
+    brightBlack = document.getString("palette", "bright_black", base.brightBlack),
+    brightRed = document.getString("palette", "bright_red", base.brightRed),
+    brightGreen = document.getString("palette", "bright_green", base.brightGreen),
+    brightYellow = document.getString("palette", "bright_yellow", base.brightYellow),
+    brightBlue = document.getString("palette", "bright_blue", base.brightBlue),
+    brightMagenta = document.getString("palette", "bright_magenta", base.brightMagenta),
+    brightCyan = document.getString("palette", "bright_cyan", base.brightCyan),
+    brightWhite = document.getString("palette", "bright_white", base.brightWhite),
+)

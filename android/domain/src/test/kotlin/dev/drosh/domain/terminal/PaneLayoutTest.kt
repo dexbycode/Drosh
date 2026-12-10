@@ -2,9 +2,9 @@ package dev.drosh.domain.terminal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.Assert.assertNull
 
 /**
  * The divider and the floating window.
@@ -278,7 +278,6 @@ class PaneLayoutTest {
         val arranged = split().withSplitFraction(0.6f)
         assertEquals(0.6f, arranged.withSecondary("b").splitFraction, 0.001f)
     }
-
 
     // ── Parking at an edge ─────────────────────────────────────────────────────
 

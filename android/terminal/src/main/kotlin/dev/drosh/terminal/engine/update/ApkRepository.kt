@@ -6,6 +6,9 @@ package dev.drosh.terminal.engine.update
  * The APK carries Rust and Kotlin together, so it is the only thing that
  * updates both at once. Nightly builds are published from `main` daily;
  * releases are tagged.
+ *
+ * Asset names are the contract with `.github/workflows/release.yml` and
+ * `nightly.yml`: `app-<abi>-release.apk` next to its `.sha256`.
  */
 class ApkRepository : UpdateRepository {
     override val id = ComponentId.APK
@@ -22,6 +25,10 @@ class ApkRepository : UpdateRepository {
                 UpdateChannel.NIGHTLY -> tag.startsWith("nightly-")
             }
             if (!matched) continue
+            // A preview is opt-in, not an update. `v0.1.0-alpha1` is published
+            // as a GitHub prerelease; handing it to the stable channel would
+            // push an alpha to everyone who never chose one.
+            if (channel == UpdateChannel.RELEASE && release.prerelease) continue
             val assetName = "app-$abi-release.apk"
             val asset = release.assets.firstOrNull { it.name == assetName } ?: continue
             val digest = digestFor(release, assetName) ?: continue
@@ -38,22 +45,31 @@ class ApkRepository : UpdateRepository {
         return null
     }
 
-    override suspend fun download(release: ComponentRelease): ByteArray? =
-        httpGetBytes(release.url)
+    override suspend fun download(release: ComponentRelease): ByteArray? = httpGetBytes(release.url)
 
     private suspend fun releases(): List<GhRelease>? {
-        val body = httpGetText("https://api.github.com/repos/mmuhofy/Drosh/releases?per_page=20")
+        val body = httpGetText("https://api.github.com/repos/dexbycode/Drosh/releases?per_page=20")
             ?: return null
         val list = runCatching { UpdateJson.decodeFromString<List<GhRelease>>(body) }.getOrNull()
             ?: return null
         return list.sortedByDescending { versionKey(it.tag_name) }
     }
 
+    /**
+     * A sortable key for a tag, so the API's creation order does not decide
+     * which build is newest.
+     *
+     * The base version is padded part by part. A prerelease keeps only its
+     * base, so it sorts below the release it previews (`~` is above every
+     * digit): `0.1.0-alpha1` can never outrank `0.1.0`.
+     */
     private fun versionKey(tag: String): String {
-        val cleaned = tag.removePrefix("v").removePrefix("nightly-").split('-').first()
-        return cleaned.split('.').joinToString(".") { part ->
+        val cleaned = tag.removePrefix("v").removePrefix("nightly-")
+        val base = cleaned.substringBefore('-')
+        val padded = base.split('.').joinToString(".") { part ->
             part.filter { it.isDigit() }.padStart(6, '0')
         }
+        return if ('-' in cleaned) padded else "$padded~"
     }
 
     private suspend fun digestFor(release: GhRelease, fileName: String): String? {

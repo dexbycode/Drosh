@@ -76,7 +76,10 @@ object RunSplitter {
 
             while (i < max) {
                 if (isInvisible(codepoints[i])) break
-                if (isSpacer(codepoints[i])) { i += 1; continue }
+                if (isSpacer(codepoints[i])) {
+                    i += 1
+                    continue
+                }
 
                 // The cursor breaks the run around it.
                 if (cursor >= 0 && i == cursor) break
@@ -111,16 +114,13 @@ object RunSplitter {
     }
 
     /** Whether a codepoint is invisible and carries no glyph. */
-    private fun isInvisible(codepoint: Int): Boolean =
-        codepoint == 0 || codepoint == ' '.code
+    private fun isInvisible(codepoint: Int): Boolean = codepoint == 0 || codepoint == ' '.code
 
     /** Whether a codepoint is a wide-character spacer. */
-    private fun isSpacer(codepoint: Int): Boolean =
-        codepoint == 0xE000 // placeholder; the engine's width=0 cells are the real spacers
+    private fun isSpacer(codepoint: Int): Boolean = codepoint == 0xE000 // placeholder; the engine's width=0 cells are the real spacers
 
     /** The presentation a codepoint is drawn with. */
-    private fun presentationOf(codepoint: Int): Int =
-        if (Emoji.isEmoji(codepoint)) 1 else 0
+    private fun presentationOf(codepoint: Int): Int = if (Emoji.isEmoji(codepoint)) 1 else 0
 
     /** The two pairs Ghostty breaks on purpose. */
     private fun isBadLigature(previous: Int, current: Int): Boolean {

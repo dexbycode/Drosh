@@ -61,8 +61,7 @@ object ToolOutputTrimmer {
     }
 
     /** Tells the model output was removed so it knows to re-read if it needs it. */
-    fun truncationMarker(maxChars: Int, maxLines: Int): String =
-        "… [output truncated: $maxLines line / $maxChars char limit]"
+    fun truncationMarker(maxChars: Int, maxLines: Int): String = "… [output truncated: $maxLines line / $maxChars char limit]"
 
     private fun takeHead(text: String, budget: Int, maxLines: Int, cut: Boolean): String {
         var slice = if (cut && text.length > budget) text.substring(0, budget) else text

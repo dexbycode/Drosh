@@ -63,9 +63,13 @@ class CommandBoundaryDetector {
         }
 
         // Spaceship / oh-my-zsh with status: `~/path git:(main) ❯`.
-        if (line.endsWith("❯") || line.endsWith("➜") ||
-            line.endsWith("✗") || line.endsWith("✓")
-        ) return true
+        if (line.endsWith("❯") ||
+            line.endsWith("➜") ||
+            line.endsWith("✗") ||
+            line.endsWith("✓")
+        ) {
+            return true
+        }
 
         return false
     }

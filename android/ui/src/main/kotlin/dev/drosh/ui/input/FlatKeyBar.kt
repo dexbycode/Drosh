@@ -12,6 +12,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,14 +42,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.input.ExtraKey
+import dev.drosh.domain.input.InputIntent
 import dev.drosh.theme.DroshBorderSubtle
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshSurfaceLow
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
-import dev.drosh.domain.input.ExtraKey
-import dev.drosh.domain.input.InputIntent
 import kotlinx.coroutines.delay
 
 private val KEY_CORNER = RoundedCornerShape(4.dp)
@@ -117,7 +117,7 @@ fun FlatKeyBar(
         )
 
         // Foreground content — keys rendered sharp, no blur applied.
-         Row(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(scrollState)
@@ -204,8 +204,7 @@ private data class FlatKeySpec(
 
     companion object {
         fun Text(label: String, key: ExtraKey) = FlatKeySpec(label, key, Default)
-        fun Primary(label: String, key: ExtraKey, stuck: Boolean) =
-            FlatKeySpec(label, key, if (stuck) Primary else Default)
+        fun Primary(label: String, key: ExtraKey, stuck: Boolean) = FlatKeySpec(label, key, if (stuck) Primary else Default)
         fun Fn(label: String, key: ExtraKey) = FlatKeySpec(label, key, Fn)
     }
 }

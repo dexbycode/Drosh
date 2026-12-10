@@ -78,8 +78,7 @@ sealed interface AgentEvent {
     data class UsageUpdated(val usage: TokenUsage) : AgentEvent
 
     /** A transient provider failure; the loop will resend after [delayMs]. */
-    data class Retrying(val attempt: Int, val maxAttempts: Int, val delayMs: Long, val reason: String) :
-        AgentEvent
+    data class Retrying(val attempt: Int, val maxAttempts: Int, val delayMs: Long, val reason: String) : AgentEvent
 
     /** One loop iteration ended. Emitted after tool results are folded into history. */
     data class TurnCompleted(val step: Int) : AgentEvent

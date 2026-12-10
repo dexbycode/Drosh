@@ -28,7 +28,6 @@ object ReasoningEffort {
         modelId: String,
         declared: List<String>,
     ): List<String> = when (provider.kind) {
-
         // Every gateway in this bucket takes the same flat spelling. Whether a
         // given upstream honours all seven values is a different question, and
         // the catalog's per-model list is the answer to it.
@@ -122,8 +121,14 @@ object ReasoningEffort {
     private val ANTHROPIC_46_EFFORTS = listOf("low", "medium", "high", "max")
 
     private val ANTHROPIC_46 = listOf(
-        "opus-4-6", "opus-4.6", "4-6-opus", "4.6-opus",
-        "sonnet-4-6", "sonnet-4.6", "4-6-sonnet", "4.6-sonnet",
+        "opus-4-6",
+        "opus-4.6",
+        "4-6-opus",
+        "4.6-opus",
+        "sonnet-4-6",
+        "sonnet-4.6",
+        "4-6-sonnet",
+        "4.6-sonnet",
     )
 
     private val ALL_GEMINI_LEVELS = listOf("minimal", "low", "medium", "high")

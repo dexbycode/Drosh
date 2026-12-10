@@ -1,6 +1,5 @@
 package dev.drosh.domain.settings
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**

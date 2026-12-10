@@ -21,7 +21,8 @@ enum class Phase(val code: Int) {
     RUNNING(3),
 
     /** The command finished. */
-    FINISHED(4);
+    FINISHED(4),
+    ;
 
     companion object {
         /** The phase for a code the native side reported. */
@@ -106,8 +107,7 @@ class Scanner {
     }
 
     /** The working directory the shell last reported, or null. */
-    fun currentDirectory(): String? =
-        if (directoryLength == 0) null else String(directory, 0, directoryLength, Charsets.UTF_8)
+    fun currentDirectory(): String? = if (directoryLength == 0) null else String(directory, 0, directoryLength, Charsets.UTF_8)
 
     /**
      * Try to read one mark at [offset]. Returns the bytes consumed, or 0 when

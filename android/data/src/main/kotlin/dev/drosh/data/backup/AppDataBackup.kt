@@ -8,13 +8,6 @@ import dev.drosh.domain.backup.BackupSection
 import dev.drosh.domain.backup.BackupSectionKind
 import dev.drosh.domain.input.InputPreferencesRepository
 import dev.drosh.terminal.session.SnippetsStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -28,6 +21,13 @@ import java.security.DigestOutputStream
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import timber.log.Timber
 
 /**
  * Every directory the app-data half of a backup touches, in one plain data
@@ -39,10 +39,10 @@ import javax.inject.Singleton
  * (`filesDir/.drosh`), which survives a rootfs reset. The app reads the guest
  * copy when there is one and falls back to the mirror otherwise — see
  * [dev.drosh.data.settings.toml.SettingsPaths] and
- * [dev.drosh.data.theme.ThemeRepositoryImpl], which own that arrangement.
+ * [dev.drosh.data.theme.FileThemeRepository], which own that arrangement.
  *
  * This class exists so the backup code can be pointed at a temp directory in a
- * JVM test: the default graph (see the module in `BackupRepositoryImpl.kt`)
+ * JVM test: the default graph (see the module in `FileBackupRepository.kt`)
  * builds one from the real paths, and every other caller simply receives one.
  */
 data class BackupPaths(
@@ -256,8 +256,7 @@ internal object TarFormat {
     }
 
     /** The block padding a member of [size] bytes is followed by. */
-    fun paddingOf(size: Long): Long =
-        ((BLOCK_SIZE - (size % BLOCK_SIZE)) % BLOCK_SIZE).toLong()
+    fun paddingOf(size: Long): Long = ((BLOCK_SIZE - (size % BLOCK_SIZE)) % BLOCK_SIZE).toLong()
 }
 
 /**
@@ -614,10 +613,9 @@ internal class TarSectionSink(private val writer: TarMemberWriter) : SectionSink
         }
     }
 
-    override fun writeBytes(name: String, bytes: ByteArray): SectionMember =
-        write(name, bytes.size.toLong(), System.currentTimeMillis(), false) { member ->
-            member.write(bytes)
-        }
+    override fun writeBytes(name: String, bytes: ByteArray): SectionMember = write(name, bytes.size.toLong(), System.currentTimeMillis(), false) { member ->
+        member.write(bytes)
+    }
 
     private fun write(
         name: String,
@@ -811,8 +809,7 @@ internal fun moveAtomically(from: File, to: File) {
 }
 
 /** Every file under this directory, symlinks not followed, in a stable order. */
-internal fun File.filesUnder(): List<File> =
-    walkTopDown().maxDepth(8).filter { it.isFile }.sortedBy { it.path }.toList()
+internal fun File.filesUnder(): List<File> = walkTopDown().maxDepth(8).filter { it.isFile }.sortedBy { it.path }.toList()
 
 /**
  * The app-private half of a backup.
@@ -927,7 +924,7 @@ class AppDataBackup @Inject constructor(
      * contract has no section of their own (`BackupSectionKind` has no
      * BACKGROUND) and they are appearance state exactly like the settings they
      * are set from. Their blurred caches are left behind: they are regenerated
-     * on demand by `BackgroundImageStoreImpl`, and megabytes of derived pixels
+     * on demand by `FileBackgroundImageStore`, and megabytes of derived pixels
      * have no business in a backup.
      */
     private suspend fun writeSettings(sink: SectionSink): BackupSection? = withContext(Dispatchers.IO) {
@@ -991,7 +988,7 @@ class AppDataBackup @Inject constructor(
      * Installed theme files, from both copies.
      *
      * The guest copy wins per file name, matching the precedence
-     * `ThemeRepositoryImpl.refreshInstalled()` applies when it reads the two
+     * `FileThemeRepository.refreshInstalled()` applies when it reads the two
      * directories — so the archive holds what the app would actually load. A
      * backup that also includes the rootfs therefore holds each theme file
      * twice (once here, once inside the rootfs member), which is a few
@@ -1127,7 +1124,7 @@ class AppDataBackup @Inject constructor(
      *
      * Unlike the settings file, theme files are per-id files rather than one
      * document the whole app reads, and the guest copy is the one
-     * `ThemeRepositoryImpl` consults first — so a user who restores themes
+     * `FileThemeRepository` consults first — so a user who restores themes
      * while keeping their rootfs gets the archived themes in both places, not
      * only in the mirror the app falls back to.
      */
@@ -1167,15 +1164,13 @@ class AppDataBackup @Inject constructor(
 
     // ── plumbing ──────────────────────────────────────────────────────────────
 
-    private fun hasSettingsSources(): Boolean =
-        paths.appSettingsFile.isFile || backgroundFiles().isNotEmpty()
+    private fun hasSettingsSources(): Boolean = paths.appSettingsFile.isFile || backgroundFiles().isNotEmpty()
 
     /** `background.*` in the app-private mirror, blurred caches excluded. */
-    private fun backgroundFiles(): List<File> =
-        paths.appDroshDir.listFiles { file -> file.isFile && file.name.startsWith("background.") }
-            ?.filterNot { it.name.contains(".blurred.") }
-            ?.sortedBy { it.name }
-            ?: emptyList()
+    private fun backgroundFiles(): List<File> = paths.appDroshDir.listFiles { file -> file.isFile && file.name.startsWith("background.") }
+        ?.filterNot { it.name.contains(".blurred.") }
+        ?.sortedBy { it.name }
+        ?: emptyList()
 
     /** Theme files from both copies, the guest copy winning per file name. */
     private fun themeFiles(): List<Pair<String, File>> {
@@ -1208,6 +1203,9 @@ class AppDataBackup @Inject constructor(
     )
 
     private companion object {
-        val inputPrefsJson = Json { ignoreUnknownKeys = true; isLenient = true }
+        val inputPrefsJson = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
     }
 }

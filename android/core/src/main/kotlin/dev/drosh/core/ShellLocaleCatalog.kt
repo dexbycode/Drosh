@@ -36,6 +36,5 @@ object ShellLocaleCatalog {
         ShellLocale("fil_PH.UTF-8", "Filipino (PH)"),
     )
 
-    fun displayName(tag: String): String =
-        options.firstOrNull { it.tag == tag }?.displayName ?: tag
+    fun displayName(tag: String): String = options.firstOrNull { it.tag == tag }?.displayName ?: tag
 }

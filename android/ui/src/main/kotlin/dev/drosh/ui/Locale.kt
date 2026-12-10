@@ -1,16 +1,14 @@
 package dev.drosh.ui
 
 import android.app.Activity
-import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
-import dev.drosh.core.localizedContext
+import androidx.compose.ui.platform.LocalResources
 import java.util.Locale
 
 /**
@@ -67,4 +65,3 @@ fun ProvideLocale(languageTag: String, content: @Composable () -> Unit) {
         content = content,
     )
 }
-

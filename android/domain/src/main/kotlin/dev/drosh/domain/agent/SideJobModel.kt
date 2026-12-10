@@ -63,8 +63,7 @@ data class SideJobModel(
         }
 
         /** The conversation's own provider and model, which is the fallback. */
-        fun main(providerId: String, modelId: String): SideJobModel =
-            SideJobModel(providerId = providerId, modelId = modelId)
+        fun main(providerId: String, modelId: String): SideJobModel = SideJobModel(providerId = providerId, modelId = modelId)
     }
 }
 

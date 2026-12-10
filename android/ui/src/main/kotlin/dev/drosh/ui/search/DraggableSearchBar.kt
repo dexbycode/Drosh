@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -53,7 +53,8 @@ import dev.drosh.ui.DroshIcons
 private val SEARCH_BAR_SHAPE = RoundedCornerShape(20.dp)
 
 enum class SearchScope {
-    GLOBAL, BLOCK
+    GLOBAL,
+    BLOCK,
 }
 
 @Composable
@@ -81,11 +82,11 @@ fun DraggableSearchBar(
             }
             .pointerInput(Unit) {
                 detectDragGestures(
-                onDrag = { change, dragAmount ->
-                    offsetX += dragAmount.x
-                    offsetY += dragAmount.y
-                    change.consume()
-                },
+                    onDrag = { change, dragAmount ->
+                        offsetX += dragAmount.x
+                        offsetY += dragAmount.y
+                        change.consume()
+                    },
                 )
             },
     ) {
@@ -137,8 +138,11 @@ fun DraggableSearchBar(
                         .size(48.dp, 24.dp)
                         .padding(vertical = 4.dp),
                     colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        containerColor = if (searchScope == SearchScope.BLOCK)
-                            DroshPrimary.copy(alpha = 0.2f) else Color.Transparent,
+                        containerColor = if (searchScope == SearchScope.BLOCK) {
+                            DroshPrimary.copy(alpha = 0.2f)
+                        } else {
+                            Color.Transparent
+                        },
                     ),
                 ) {
                     Text(

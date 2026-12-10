@@ -212,5 +212,6 @@ object GlassPillDefaults {
      * plain `Dp`.
      */
     val ActiveTint: Color
-        @Composable @ReadOnlyComposable get() = DroshPrimary
+        @Composable @ReadOnlyComposable
+        get() = DroshPrimary
 }

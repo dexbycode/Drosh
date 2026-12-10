@@ -5,13 +5,14 @@ import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.domain.terminal.BackgroundSetup
+import dev.drosh.domain.terminal.SetupPreferences
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
 import dev.drosh.linux.BootstrapStatePort
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Hands setup to the app's foreground service instead of running it in an
@@ -21,6 +22,11 @@ import javax.inject.Singleton
  * depend on `:app`. The work itself lives in the process-scoped
  * [BootstrapStatePort], so a recreated setup screen re-binds to the same
  * download instead of starting a second one.
+ *
+ * The account is handed to the port *before* the service starts. It is not an
+ * Intent extra and not a stored preference: the service is in the same
+ * process, the port is its only reader, and a process that dies loses the
+ * password rather than leaving a copy behind.
  */
 // Inspired by: github.com/termux/termux-app (asset staging)
 // Adapted for Drosh — dev.drosh
@@ -39,8 +45,15 @@ class TriggerBootstrap @Inject constructor(
 
     override fun isInstalled(): Boolean = port.isInstalled()
 
-    override fun start() = send(BackgroundSetup.ACTION_START)
+    override fun start(preferences: SetupPreferences) {
+        port.prepare(preferences)
+        send(BackgroundSetup.ACTION_START)
+    }
 
+    // Retry and the recovery actions reuse the account the port still holds.
+    // MainActivity's no-argument start is reserved for an installed guest;
+    // an incomplete guest always comes through the welcome form with real
+    // preferences, so it cannot overwrite them with empty-password defaults.
     override fun retry() = send(BackgroundSetup.ACTION_START)
 
     override fun reDownloadRootfs() = send(BackgroundSetup.ACTION_START)

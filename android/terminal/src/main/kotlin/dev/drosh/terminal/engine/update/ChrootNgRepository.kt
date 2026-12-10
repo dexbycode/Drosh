@@ -10,8 +10,7 @@ package dev.drosh.terminal.engine.update
 class ChrootNgRepository : UpdateRepository {
     override val id = ComponentId.CHROOT_NG
 
-    override fun supports(channel: UpdateChannel): Boolean =
-        channel == UpdateChannel.RELEASE
+    override fun supports(channel: UpdateChannel): Boolean = channel == UpdateChannel.RELEASE
 
     override suspend fun latest(channel: UpdateChannel, abi: String): ComponentRelease? {
         if (channel != UpdateChannel.RELEASE) return null
@@ -35,11 +34,10 @@ class ChrootNgRepository : UpdateRepository {
         return null
     }
 
-    override suspend fun download(release: ComponentRelease): ByteArray? =
-        httpGetBytes(release.url)
+    override suspend fun download(release: ComponentRelease): ByteArray? = httpGetBytes(release.url)
 
     private suspend fun releases(): List<GhRelease>? {
-        val body = httpGetText("https://api.github.com/repos/mmuhofy/chroot-ng/releases?per_page=20")
+        val body = httpGetText("https://api.github.com/repos/dexbycode/chroot-ng/releases?per_page=20")
             ?: return null
         val list = runCatching { UpdateJson.decodeFromString<List<GhRelease>>(body) }.getOrNull()
             ?: return null

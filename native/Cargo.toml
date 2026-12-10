@@ -39,6 +39,27 @@ ab_glyph = "=0.2.32"
 # versions and the renderer depends on their exact shapes.
 harfrust = "=0.16.0"
 
+# The rootfs installer: manifests, HTTPS download, SHA-256, and tar.
+#
+# `ureq` 2.12 is pinned because its `tls` feature selects rustls' ring
+# provider, which has an Android toolchain; `ureq` 3 defaults to a different
+# provider that needs a C build the NDK does not supply out of the box. The
+# rootfs archives are not content-encoded, so gzip decoding is deliberately
+# off.
+ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
+sha2 = "=0.10.9"
+# xz and gzip are decoded as streams so the archive never has to fit in RAM.
+# `lzma-rust2` is the maintained pure-Rust XZ decoder; only its `std` and `xz`
+# features are needed, and disabling `encoder`/`optimization` keeps the
+# Android build free of assembly and of an unused encoder.
+lzma-rust2 = { version = "=0.26.0", default-features = false, features = ["std", "xz"] }
+flate2 = { version = "=1.1.5", default-features = false, features = ["rust_backend"] }
+tar = "=0.4.46"
+# Manifests are data, not a Rust match arm. Parsing them is what lets the test
+# suite prove every shipped distro is well formed before a device sees it.
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
 [build-dependencies]
 # The engine's ABI is described by the headers that ship next to it. Generating
 # the bindings from those headers is what keeps the two sides from drifting;

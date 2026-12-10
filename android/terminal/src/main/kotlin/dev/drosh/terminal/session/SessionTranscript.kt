@@ -1,6 +1,5 @@
 package dev.drosh.terminal.session
 
-
 /** What a tab becomes in a log: four spaces, the width it stood for. */
 private const val TAB_WIDTH = "    "
 
@@ -84,8 +83,7 @@ sealed interface SessionTranscript {
              * them: a program that redrew its line shows every redraw, and the
              * carriage returns that separated them are still in the text.
              */
-            fun of(lines: List<String>): Engine =
-                Engine(linesOf(lines))
+            fun of(lines: List<String>): Engine = Engine(linesOf(lines))
 
             /**
              * The plain-text lines of the engine's lines.
@@ -99,8 +97,7 @@ sealed interface SessionTranscript {
              * text sheet, and the grid it came from is gone, so it becomes
              * four spaces. The engine's parser keeps the tab.
              */
-            fun linesOf(engineLines: List<String>): List<String> =
-                engineLines.map { line -> line.replace("\t", TAB_WIDTH) }
+            fun linesOf(engineLines: List<String>): List<String> = engineLines.map { line -> line.replace("\t", TAB_WIDTH) }
         }
     }
 }

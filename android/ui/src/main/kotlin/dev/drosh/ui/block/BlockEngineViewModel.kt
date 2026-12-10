@@ -2,24 +2,21 @@ package dev.drosh.ui.block
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.block.Block
 import dev.drosh.domain.block.BlockEngineState
 import dev.drosh.domain.block.BlockRepository
 import dev.drosh.domain.block.NetworkMetricsCollector
 import dev.drosh.domain.terminal.SubmitBlockCommandUseCase
-import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * ViewModel for the Block Mode terminal view.
@@ -87,7 +84,7 @@ class BlockEngineViewModel @Inject constructor(
 
     /** Prompt suffix character extracted from the latest prompt (e.g. "$", "#", "❯"). */
     val promptSuffix: StateFlow<String> = MutableStateFlow(
-        blockEngineState.lastPrompt.extractSuffix()
+        blockEngineState.lastPrompt.extractSuffix(),
     ).also { sf ->
         viewModelScope.launch {
             while (true) {
@@ -97,9 +94,15 @@ class BlockEngineViewModel @Inject constructor(
         }
     }.asStateFlow()
 
-    fun consumePendingEdit() { _pendingEdit.value = null }
-    fun consumeExportRequest() { _exportRequest.value = null }
-    fun consumeClipboardRequest() { _clipboardRequest.value = null }
+    fun consumePendingEdit() {
+        _pendingEdit.value = null
+    }
+    fun consumeExportRequest() {
+        _exportRequest.value = null
+    }
+    fun consumeClipboardRequest() {
+        _clipboardRequest.value = null
+    }
 
     sealed interface ClipboardEvent {
         data class Command(val prompt: String, val command: String) : ClipboardEvent

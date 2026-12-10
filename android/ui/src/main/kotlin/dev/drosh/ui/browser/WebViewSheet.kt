@@ -16,14 +16,14 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,13 +59,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.drosh.core.copyToClipboard
 import dev.drosh.core.shareText
 import dev.drosh.core.toast
-import dev.drosh.ui.DroshDropdownMenu
-import dev.drosh.ui.DroshMenuItem
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.DroshDropdownMenu
 import dev.drosh.ui.DroshIcons
+import dev.drosh.ui.DroshMenuItem
 import kotlinx.coroutines.launch
 
 /** Snapping points for the sheet, as a fraction of screen height. */
@@ -82,8 +82,7 @@ private val TOOLBAR_BUTTON_SIZE = 40.dp
 private val MENU_WIDTH = 190.dp
 
 /** Nearest snap point to [fraction]. */
-private fun settleTarget(fraction: Float): Float =
-    if (fraction >= (SHEET_HALF + SHEET_FULL) / 2f) SHEET_FULL else SHEET_HALF
+private fun settleTarget(fraction: Float): Float = if (fraction >= (SHEET_HALF + SHEET_FULL) / 2f) SHEET_FULL else SHEET_HALF
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

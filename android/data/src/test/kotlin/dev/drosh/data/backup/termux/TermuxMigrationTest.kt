@@ -1,12 +1,12 @@
 package dev.drosh.data.backup.termux
 
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The Termux migration, exercised at the data layer: the dpkg status parse,
@@ -38,10 +38,9 @@ class TermuxMigrationTest {
         return dir
     }
 
-    private fun tempFile(name: String, content: String): File =
-        File.createTempFile(name, null)
-            .also { temporaries += it }
-            .apply { writeText(content) }
+    private fun tempFile(name: String, content: String): File = File.createTempFile(name, null)
+        .also { temporaries += it }
+        .apply { writeText(content) }
 
     // ---- dpkg status parsing ----------------------------------------------
 
@@ -185,8 +184,14 @@ class TermuxMigrationTest {
     fun `classify sorts a list into mapped, dropped and unmapped`() {
         val classification = TermuxPackageMap.classify(
             listOf(
-                "python", "git", "python2", "termux-tools", "pkg",
-                "termux-ponytail", "science-repo", "ripgrep",
+                "python",
+                "git",
+                "python2",
+                "termux-tools",
+                "pkg",
+                "termux-ponytail",
+                "science-repo",
+                "ripgrep",
             ),
         )
 

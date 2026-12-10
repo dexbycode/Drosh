@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * End-to-end scenario tests for the block engine pipeline.
  *
- * These simulate the actual terminal transcript that BlockEngineWire
+ * These simulate the actual terminal transcript that BlockEventBridge
  * would see — prompt, echoed command, output, new prompt — and assert
  * that the diff + prompt detection produce the right slices.
  */
@@ -23,14 +23,14 @@ class BlockEngineScenarioTest {
         //   previous prompt (zsh), echo of the typed command, ls output, new prompt.
         val previous = listOf(
             "",
-            "muhofy@drosh:~/Drosh$",  // previous prompt (no trailing space)
+            "muhofy@drosh:~/Drosh$", // previous prompt (no trailing space)
         )
         val current = listOf(
             "",
-            "muhofy@drosh:~/Drosh$",  // unchanged prompt
-            "muhofy@drosh:~/Drosh$ ls",  // echoed command line
-            "muhofy-projects",                // ls output
-            "root@drosh:~$",             // new prompt (different shell/identity)
+            "muhofy@drosh:~/Drosh$", // unchanged prompt
+            "muhofy@drosh:~/Drosh$ ls", // echoed command line
+            "muhofy-projects", // ls output
+            "root@drosh:~$", // new prompt (different shell/identity)
         )
 
         // Anchor on the previous prompt (which still exists in current at index 1).
@@ -83,7 +83,7 @@ class BlockEngineScenarioTest {
     }
 
     /**
-     * Mirror of BlockEngineWire.computeNewLines — reproduced here so the
+     * Mirror of BlockEventBridge.computeNewLines — reproduced here so the
      * scenarios can be tested without instantiating the wire (which lives
      * in the :terminal module and depends on Android APIs).
      */

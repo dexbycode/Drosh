@@ -118,7 +118,7 @@ private fun gitCommitCount(project: Project): Int? = runCatching {
     if (isShallowCheckout(project)) {
         project.logger.warn(
             "Drosh: the git checkout is shallow, so versionCode was derived from " +
-                "${count} commit(s) instead of the real history. Fetch the full " +
+                "$count commit(s) instead of the real history. Fetch the full " +
                 "history (CI: actions/checkout with fetch-depth: 0) or pass " +
                 "-PversionCode=<n>.",
         )

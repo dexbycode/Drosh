@@ -45,9 +45,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.timber)
 
-    // The rootfs is downloaded over HTTPS as a .tar.xz and decoded here.
-    implementation(libs.okhttp)
-    implementation(libs.xz)
+    // The rootfs download, SHA-256 check and extraction live in the Rust
+    // component (native/src/rootfs, exported as NativeRootfs). `:linux` only
+    // calls it, so the HTTP client and the XZ decoder that used to be here
+    // went with the code that used them.
 
     testImplementation(libs.junit)
 }

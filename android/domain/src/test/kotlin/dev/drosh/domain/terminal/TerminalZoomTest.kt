@@ -27,12 +27,10 @@ class TerminalZoomTest {
     }
 
     /** Whether a gesture's accumulated travel is past the dead zone. */
-    private fun pastDeadZone(accumulated: Float): Boolean =
-        Math.abs(Math.log(accumulated.toDouble())) >= TerminalZoom.DEAD_ZONE
+    private fun pastDeadZone(accumulated: Float): Boolean = Math.abs(Math.log(accumulated.toDouble())) >= TerminalZoom.DEAD_ZONE
 
     /** The per-event clamp applied before accumulating travel. */
-    private fun clampStep(scale: Float): Float =
-        scale.coerceIn(1f / TerminalZoom.MAX_STEP_FACTOR, TerminalZoom.MAX_STEP_FACTOR)
+    private fun clampStep(scale: Float): Float = scale.coerceIn(1f / TerminalZoom.MAX_STEP_FACTOR, TerminalZoom.MAX_STEP_FACTOR)
 
     @Test
     fun `quantise lands on a tenth of an sp`() {
@@ -128,6 +126,7 @@ class TerminalZoomTest {
         val base = 14f
         var accumulated = 1f
         var latched = false
+
         // NaN while the gesture is still inside the dead zone: "no size change
         // yet", which a Float cannot otherwise express without a sentinel that
         // a real size could collide with.

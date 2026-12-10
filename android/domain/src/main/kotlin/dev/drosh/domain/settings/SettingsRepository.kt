@@ -57,6 +57,16 @@ interface SettingsRepository {
     suspend fun setMouseReporting(enabled: Boolean)
 
     /**
+     * Hot stream of the command-prediction flag. Emits true on first launch:
+     * the suggestions come from the session's own history and never leave the
+     * device, so they are on until the user says otherwise.
+     */
+    val commandPrediction: Flow<Boolean>
+
+    /** Persists the command-prediction flag. */
+    suspend fun setCommandPrediction(enabled: Boolean)
+
+    /**
      * Hot stream of the bell's flag. Emits true on first launch: a terminal
      * that says nothing when a program rings the bell is a terminal that
      * swallowed something.
@@ -170,11 +180,11 @@ interface SettingsRepository {
 enum class ThemeMode {
     System,
     Light,
-    Dark;
+    Dark,
+    ;
 
     companion object {
-        fun fromName(value: String?): ThemeMode =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: System
+        fun fromName(value: String?): ThemeMode = entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: System
     }
 }
 
@@ -196,7 +206,6 @@ enum class FontPack {
     ;
 
     companion object {
-        fun fromName(value: String?): FontPack =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Geist
+        fun fromName(value: String?): FontPack = entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Geist
     }
 }

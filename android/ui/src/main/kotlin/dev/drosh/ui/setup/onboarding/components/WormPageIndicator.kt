@@ -19,10 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshTextMuted
+import dev.drosh.ui.R
 
 @Composable
 fun WormPageIndicator(
@@ -53,12 +57,14 @@ fun WormPageIndicator(
     val wormEndPos = dotPositions.getOrElse(toPage) { 0f }
 
     val wormX = wormStartPos + (wormEndPos - wormStartPos) * wormProgress
+    val pageDescription = stringResource(R.string.setup_page_indicator, currentPage + 1, pageCount)
 
     Box(
         modifier = modifier
             .height(wormHeight)
+            .semantics { contentDescription = pageDescription }
             .width(
-                (dotPositions.lastIndex * (activeDotWidth.value + spacing.value) + activeDotWidth.value).dp
+                (dotPositions.lastIndex * (activeDotWidth.value + spacing.value) + activeDotWidth.value).dp,
             ),
     ) {
         Row(
@@ -79,7 +85,13 @@ fun WormPageIndicator(
                             shape = CircleShape,
                         )
                         .graphicsLayer {
-                            alpha = if (isCurrent) 1f else if (isActivePage && index != currentPage) 0.4f else 0.3f
+                            alpha = if (isCurrent) {
+                                1f
+                            } else if (isActivePage && index != currentPage) {
+                                0.4f
+                            } else {
+                                0.3f
+                            }
                         },
                 )
                 if (index < pageCount - 1) {
