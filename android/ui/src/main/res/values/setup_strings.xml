@@ -9,4 +9,17 @@
     <string name="setup_failed_short">Setup failed</string>
     <string name="setup_cancelled">Setup cancelled</string>
     <string name="setup_cancel">Cancel download</string>
+
+    <!-- Install-time distro picker. -->
+    <string name="setup_distro_title">CHOOSE YOUR LINUX</string>
+    <string name="setup_distro_subtitle">Ubuntu is the default. All three are arm64 and run in the same chroot; Debian and Arch become selectable once their published digests are pinned.</string>
+    <string name="setup_distro_download_size">Download %1$s</string>
+    <string name="setup_distro_installed">%1$s installed</string>
+    <string name="setup_distro_installed_unknown">installed size unknown</string>
+    <string name="setup_distro_size_unknown">unknown</string>
+    <string name="setup_distro_meta">%1$s · %2$s · %3$s</string>
+    <string name="setup_distro_selected">Selected</string>
+    <string name="setup_distro_unavailable">Unavailable — checksum not published yet</string>
+    <string name="setup_distro_card_description">%1$s. Package manager %2$s. %3$s. %4$s.</string>
+    <string name="setup_distro_card_unavailable_description"> Unavailable until the published checksum is pinned.</string>
 </resources>

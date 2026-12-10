@@ -103,6 +103,7 @@ fun SetupFlowScreen(
                     account = account,
                     onUserNameChange = viewModel::setUserName,
                     onPasswordChange = viewModel::setPassword,
+                    onDistroChange = viewModel::setDistro,
                     onGetStarted = {
                         when {
                             // An installed guest needs no new account. Move to

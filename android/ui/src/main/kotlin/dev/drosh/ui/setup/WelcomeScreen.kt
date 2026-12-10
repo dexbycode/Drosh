@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.terminal.DistroManifest
 import dev.drosh.domain.terminal.SetupPreferences
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshPrimary
@@ -45,6 +46,7 @@ import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.R
 import dev.drosh.ui.setup.components.AccountSetupCard
+import dev.drosh.ui.setup.components.DistroPicker
 import dev.drosh.ui.setup.components.PillButtonFull
 import dev.drosh.ui.setup.components.WelcomeBrandMark
 import dev.drosh.ui.setup.components.WelcomeFeatureGrid
@@ -52,21 +54,23 @@ import dev.drosh.ui.setup.components.WelcomeHero
 
 /**
  * The first of two onboarding screens: what Drosh is, and the account that
- * will own the Ubuntu session. The feature list stays complete; the account
- * card is the one focused input step before the install begins.
+ * will own the Linux session. The feature list stays complete; the distro
+ * picker and the account card are the two focused steps before the install
+ * begins.
  *
  * No palette is picked here. The app draws in its own tokens, and setup starts
  * with the defaults — the theme is a Settings concern, not a prerequisite for
  * getting a shell. Every claim on this screen names something that ships: the
  * Ghostty VT core and our OpenGL renderer, the agent tools and provider
- * protocols, SSH, the editor, split panes, backup, the Ubuntu bash rootfs and
- * the bundled locales.
+ * protocols, SSH, the editor, split panes, backup, the Linux rootfs and the
+ * bundled locales.
  */
 @Composable
 fun WelcomeScreen(
     account: SetupPreferences,
     onUserNameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onDistroChange: (DistroManifest) -> Unit,
     onGetStarted: () -> Unit,
     modifier: Modifier = Modifier,
     /** An installed guest can continue even though no password is in memory. */
@@ -141,6 +145,13 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            DistroPicker(
+                selected = DistroManifest.find(account.distroId) ?: DistroManifest.DEFAULT,
+                onSelect = onDistroChange,
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             AccountSetupCard(
                 account = account,
                 onUserNameChange = onUserNameChange,
@@ -180,6 +191,7 @@ private fun WelcomeScreenPreview() {
         account = SetupPreferences(userName = "user", password = "preview-password"),
         onUserNameChange = {},
         onPasswordChange = {},
+        onDistroChange = {},
         onGetStarted = {},
     )
 }

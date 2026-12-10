@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.terminal.BootstrapProgress
+import dev.drosh.domain.terminal.DistroManifest
 import dev.drosh.domain.terminal.ObserveBootstrapUseCase
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.SetupPreferences
@@ -105,6 +106,20 @@ class SetupWizardViewModel @Inject constructor(
 
     fun setPassword(value: String) {
         _account.value = _account.value.copy(password = value)
+    }
+
+    /**
+     * Selects [distro].
+     *
+     * The id is validated against the build's catalog, not trusted from the
+     * caller, and an unavailable distro is ignored here as well as disabled in
+     * the picker: a restored or synthetic state must not start an install the
+     * installer will refuse.
+     */
+    fun setDistro(distro: DistroManifest) {
+        val catalogued = DistroManifest.find(distro.id) ?: return
+        if (!catalogued.isInstallable) return
+        _account.value = _account.value.copy(distroId = catalogued.id)
     }
 
     fun startBootstrap() {

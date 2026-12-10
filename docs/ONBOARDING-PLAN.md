@@ -102,6 +102,30 @@ distro-agnostic, sudo-correct installer:
 - Welcome/Install lets the user pick a distro (default Ubuntu); documented
   disk/time cost per distro before download.
 
+**Status: implemented (2026-12-10), on-device gate not yet run.**
+
+- `SetupPreferences.distroId` defaults to `ubuntu` and is validated against
+  `DistroManifest.CATALOG`; an unknown id or a distro whose digest is a
+  placeholder is rejected before the install button enables.
+- `UbuntuBootstrap` resolves the chosen id through
+  `RootfsInstaller.manifestFor(preferences)` (the Phase 2 code resolved the
+  default unconditionally), installs into the id's directory, and reads
+  `distro=<id>` from the completion marker on the next launch so the terminal,
+  backup and settings paths follow the guest that is actually on disk.
+- The picker is `:ui/setup/components/DistroPicker.kt`: logo, package manager,
+  measured download and installed sizes, and an explicit unavailable state
+  (lock + reason, not selectable). Selection uses border weight, tint, a check
+  mark and the word "Selected", so it is not colour-only; cards are at least
+  92 dp tall, carry a content description, and follow the layout direction.
+- Sizes are in both manifests (`downloadBytes`, `installedBytes`). Ubuntu and
+  Arch are measured; Debian's installed size stays `null` because its current
+  archive is a `disk.raw` image rather than a rootfs.
+- Tests: `:domain:test` (id validation, availability, catalog, sizes),
+  `:linux:test` (chosen distro resolution, marker parsing), `:ui:test`
+  (unavailable selection guard, size formatting).
+- **Still open:** the on-device UX review, TalkBack pass, and enabling Debian
+  or Arch once their manifests are pinned (Debian also needs a rootfs URL).
+
 ## 4b. chroot-ng multi-distro — confirmed feasible (2026-12-09)
 
 Investigated `dexbycode/chroot-ng` (README, v1.6.0): chroot-ng is a
@@ -141,4 +165,5 @@ Phase 1: `./gradlew :ui:test` (or CI) green + on-device: create user, `sudo
 whoami` works, terminal opens as the user.
 Phase 2: JNI symbol parity + unit tests + on-device install of Ubuntu then
 Debian then Manjaro.
-Phase 3: distro picker UX review.
+Phase 3: distro picker UX review; the JVM tests and selection guards are in
+place, the device/TalkBack pass is not.

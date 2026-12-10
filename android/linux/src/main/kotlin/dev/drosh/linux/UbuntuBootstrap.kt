@@ -27,23 +27,37 @@ class UbuntuBootstrap internal constructor(
     constructor(context: Context) : this(context, NativeRootfsInstaller())
 
     /**
-     * The app-private directory of the distro being installed.
+     * The app-private directory of the distro that is installed, or of the
+     * default when nothing is on disk yet.
      *
      * Phase 1 used `ubuntu/` and a device that already has it must not be
      * downloaded again, so the default distro keeps that directory and any
-     * other distro gets one named after itself.
+     * other distro gets one named after itself. The marker written at the end
+     * of setup names the distro, so the rest of the app (terminal, backup,
+     * settings paths) reads the same directory the install wrote.
      */
-    private val baseDir: File get() = File(context.filesDir, directoryNameFor(distro.id))
+    private val baseDir: File get() = File(context.filesDir, directoryNameFor(activeDistroId))
 
     /**
-     * The distro this bootstrap installs.
+     * The distro whose guest is on disk, or null before the first install.
      *
-     * Resolved through the native manifests rather than assumed, so an id the
-     * installer does not ship fails here, before a directory is created or a
-     * byte is fetched. The default keeps Phase 1's `ubuntu/` directory so an
-     * installed guest is found rather than downloaded again.
+     * Read from `setup.sh`'s completion marker rather than from a preference:
+     * the rootfs carries its own record, so a process death between install and
+     * first launch does not lose which distro was installed.
      */
-    private val distro: DistroManifest by lazy { installer.manifestFor(SetupPreferences.distroId(null)) }
+    private val installedDistroId: String?
+        get() = DistroManifest.CATALOG.firstNotNullOfOrNull { manifest ->
+            recordedDistroId(markerIn(File(context.filesDir, directoryNameFor(manifest.id))))
+        }
+
+    /**
+     * The distro whose files the app-facing [baseDir] resolves to.
+     *
+     * Before an install this is the default, which is also the directory a
+     * legacy guest lives in; after one it is whatever the marker says.
+     */
+    private val activeDistroId: String
+        get() = installedDistroId ?: DistroManifest.DEFAULT.id
 
     /**
      * The chroot-ng runtime, staged where it can be run.
@@ -59,14 +73,20 @@ class UbuntuBootstrap internal constructor(
             val file = File(override)
             if (file.isFile) return file
         }
-        return File(baseDir, "bin/libchrootng.so")
+        return chrootNgFileIn(baseDir)
     }
-    val libDir: File get() = File(baseDir, "lib")
-    val rootfsDir: File get() = File(baseDir, "rootfs")
+    val libDir: File get() = libDirIn(baseDir)
+    val rootfsDir: File get() = rootfsDirIn(baseDir)
 
     /** Marker file written by `setup.sh` once bootstrap completes. */
-    private val setupMarker: File
-        get() = File(baseDir, SETUP_MARKER_PATH)
+    private val setupMarker: File get() = setupMarkerIn(baseDir)
+
+    private fun chrootNgFileIn(directory: File): File = File(directory, CHROOT_NG_PATH)
+    private fun libDirIn(directory: File): File = File(directory, "lib")
+    private fun rootfsDirIn(directory: File): File = File(directory, "rootfs")
+    private fun setupMarkerIn(directory: File): File = File(directory, SETUP_MARKER_PATH)
+    private fun markerIn(directory: File): File = setupMarkerIn(directory)
+    private fun guestShellIn(directory: File): File = File(directory, GUEST_SHELL_PATH)
 
     /**
      * The guest's login shell — the one file a usable rootfs must contain.
@@ -76,7 +96,7 @@ class UbuntuBootstrap internal constructor(
      * `File.exists()` follows it, so either path answers for the same file.
      */
     private val guestShell: File
-        get() = File(baseDir, GUEST_SHELL_PATH)
+        get() = guestShellIn(baseDir)
 
     /**
      * Whether the guest's filesystem is installed.
@@ -111,8 +131,7 @@ class UbuntuBootstrap internal constructor(
      */
     fun isInstalled(distroId: String): Boolean {
         val directory = File(context.filesDir, directoryNameFor(distroId))
-        return File(directory, SETUP_MARKER_PATH).exists() &&
-            File(directory, GUEST_SHELL_PATH).exists()
+        return setupMarkerIn(directory).exists() && guestShellIn(directory).exists()
     }
 
     /**
@@ -155,18 +174,23 @@ class UbuntuBootstrap internal constructor(
      * alone.
      */
     suspend fun stageRuntimes() = withContext(Dispatchers.IO) {
-        baseDir.mkdirs()
-        File(baseDir, "bin").mkdirs()
-        libDir.mkdirs()
+        stageRuntimesIn(baseDir)
+    }
 
-        if (!chrootNgFile.canExecute()) {
+    private suspend fun stageRuntimesIn(directory: File) = withContext(Dispatchers.IO) {
+        directory.mkdirs()
+        File(directory, "bin").mkdirs()
+        libDirIn(directory).mkdirs()
+
+        val runtime = chrootNgFileIn(directory)
+        if (!runtime.canExecute()) {
             context.assets.open(CHROOT_NG_ASSET).use { input ->
-                chrootNgFile.parentFile!!.mkdirs()
-                FileOutputStream(chrootNgFile).use { out ->
+                runtime.parentFile!!.mkdirs()
+                FileOutputStream(runtime).use { out ->
                     input.copyTo(out)
                 }
             }
-            chrootNgFile.setExecutable(true, false)
+            runtime.setExecutable(true, false)
         }
     }
 
@@ -176,27 +200,36 @@ class UbuntuBootstrap internal constructor(
         onLog: (String) -> Unit = {},
         onDownloadProgress: (RootfsDownloadProgress) -> Unit = {},
     ) {
+        // The chosen distro is resolved before a directory is created or a
+        // byte is fetched: an id the installer does not ship fails here, and
+        // the default is only a default, never a silent fallback for an
+        // explicit choice.
+        val distro = installer.manifestFor(preferences)
+        val directory = File(context.filesDir, directoryNameFor(distro.id))
+
         // The rootfs is reused when it is already there, so a missing runtime
         // costs the staging of the binary and not the download of the image.
-        if (isInstalled && isChrootNgAvailable) {
-            onLog("✓ Bootstrap already installed — skipping.")
+        if (isInstalled(distro.id) && chrootNgFileIn(directory).canExecute()) {
+            onLog("✓ ${distro.displayName} bootstrap already installed — skipping.")
             onState(UbuntuSetupState.Ready)
             return
         }
-        runInstall(preferences, onState, onLog, onDownloadProgress)
+        runInstall(preferences, distro, directory, onState, onLog, onDownloadProgress)
     }
 
     private suspend fun runInstall(
         preferences: SetupPreferences,
+        distro: DistroManifest,
+        directory: File,
         onState: (UbuntuSetupState) -> Unit,
         onLog: (String) -> Unit,
         onDownloadProgress: (RootfsDownloadProgress) -> Unit,
     ) {
         try {
             withContext(Dispatchers.IO) {
-                baseDir.mkdirs()
-                File(baseDir, "bin").mkdirs()
-                libDir.mkdirs()
+                directory.mkdirs()
+                File(directory, "bin").mkdirs()
+                libDirIn(directory).mkdirs()
 
                 onLog("→ Installing the ${distro.displayName} rootfs…")
                 onState(UbuntuSetupState.Extracting)
@@ -205,7 +238,7 @@ class UbuntuBootstrap internal constructor(
                 // rootfs but not the runtime gets it without the rootfs being
                 // extracted again.
                 lastFailedStep = "Rootfs"
-                stageRuntimes()
+                stageRuntimesIn(directory)
                 onLog("  · Guest launchers staged.")
 
                 // The Rust installer downloads over HTTPS, checks the
@@ -214,13 +247,13 @@ class UbuntuBootstrap internal constructor(
                 // an earlier attempt already extracted a rootfs (e.g. setup.sh
                 // failed later), it is reused so a retry re-runs setup.sh
                 // instead of re-downloading hundreds of megabytes.
-                if (guestShell.exists()) {
+                if (guestShellIn(directory).exists()) {
                     onLog("  · Reusing extracted rootfs.")
                 } else {
                     onLog("  · Downloading and verifying ${distro.displayName} (the archive is several hundred MB)…")
                     installer.install(
                         distroId = distro.id,
-                        destination = rootfsDir.absolutePath,
+                        destination = rootfsDirIn(directory).absolutePath,
                         onProgress = onDownloadProgress,
                     )
                     onLog("✓ Rootfs verified and extracted.")
@@ -239,6 +272,7 @@ class UbuntuBootstrap internal constructor(
                     )
                 val setupExit = runScriptInGuest(
                     SCRIPT_SETUP,
+                    directory = directory,
                     onLog = onLog,
                     envExtras = preferences.guestAccountEnvironment() +
                         mapOf("ABI" to abi, "DROSH_DISTRO" to distro.id),
@@ -257,6 +291,7 @@ class UbuntuBootstrap internal constructor(
                         "setup.sh failed in the guest with exit code $setupExit",
                     )
                 }
+                val setupMarker = setupMarkerIn(directory)
                 if (!setupMarker.exists()) {
                     throw IllegalStateException(
                         "setup.sh exited 0 but never wrote ${setupMarker.path} — the guest is not set up",
@@ -309,12 +344,13 @@ class UbuntuBootstrap internal constructor(
      */
     private fun pipeScriptInGuest(
         scriptBody: String,
+        directory: File,
         onLog: (String) -> Unit,
         envExtras: Map<String, String> = emptyMap(),
         stdinPrefix: String = "",
     ): Int {
-        val rootfs = rootfsDir.absolutePath
-        val runtime = chrootNgFile.absolutePath
+        val rootfs = rootfsDirIn(directory).absolutePath
+        val runtime = chrootNgFileIn(directory).absolutePath
         val workDir = workDirIn(rootfs)
 
         val argv = mutableListOf<String>().apply {
@@ -372,73 +408,16 @@ class UbuntuBootstrap internal constructor(
 
     private fun runScriptInGuest(
         scriptName: String,
+        directory: File,
         onLog: (String) -> Unit,
         envExtras: Map<String, String> = emptyMap(),
         stdinPrefix: String = "",
     ): Int {
         val body = loadAssetScript(scriptName)
-        return pipeScriptInGuest(body, onLog, envExtras, stdinPrefix)
+        return pipeScriptInGuest(body, directory, onLog, envExtras, stdinPrefix)
     }
 
     // ─── Guest command execution (for setup steps) ─────────────────
-
-    /**
-     * Runs one shell command inside the guest and streams its output.
-     *
-     * The same argv shape [ChrootNgRunner] builds for a session, kept here
-     * because the bootstrap runs before a session exists.
-     */
-    private fun runInGuest(
-        command: String,
-        onLog: (String) -> Unit = {},
-    ): Int {
-        val rootfs = rootfsDir.absolutePath
-        val runtime = chrootNgFile.absolutePath
-        val workDir = workDirIn(rootfs)
-
-        val argv = mutableListOf<String>().apply {
-            add(runtime)
-            add("--fake-id=0:0")
-            add("--link2symlink")
-            add("--rewrite")
-            listOf("/data", "/storage", "/sdcard")
-                .filter { File(it).isDirectory }
-                .forEach {
-                    add("--bind")
-                    add("$it:$it")
-                }
-            add("--work-dir")
-            add(workDir)
-            listOf(
-                "PATH" to "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "HOME" to workDir,
-                "LANG" to "C.UTF-8",
-                "TMPDIR" to "/tmp",
-            ).forEach { (name, value) ->
-                add("-E")
-                add("$name=$value")
-            }
-            add(rootfs)
-            add("/bin/bash")
-            add("-c")
-            add(command)
-        }
-
-        val pb = ProcessBuilder(argv)
-        pb.environment().clear()
-        pb.environment()["TERM"] = "xterm-256color"
-        pb.directory(File(rootfs))
-        pb.redirectErrorStream(true)
-
-        val process = pb.start()
-        // Consume + forward output to prevent buffer deadlock and surface logs.
-        val reader = BufferedReader(InputStreamReader(process.inputStream))
-        var line: String?
-        while (reader.readLine().also { line = it } != null) {
-            onLog(line ?: "")
-        }
-        return process.waitFor()
-    }
 
     /**
      * Remove everything this distro's guest lives in, so the next run starts
@@ -461,6 +440,32 @@ class UbuntuBootstrap internal constructor(
 
         /** The guest shell, under the distro dir. */
         private const val GUEST_SHELL_PATH = "rootfs/bin/bash"
+
+        /** The chroot-ng launcher, under the distro dir. */
+        private const val CHROOT_NG_PATH = "bin/libchrootng.so"
+
+        /**
+         * The distro recorded in a completion marker, or null when there is no
+         * usable record.
+         *
+         * `setup.sh` writes `distro=<id>` as the last line of the marker. An
+         * older marker (or one whose id this build does not ship) is not a
+         * reason to treat the guest as missing: null sends the caller to the
+         * default directory, which is where every pre-picker install lives.
+         */
+        internal fun recordedDistroId(marker: File): String? {
+            if (!marker.isFile) return null
+            return runCatching {
+                marker.useLines { lines ->
+                    lines.firstOrNull { it.startsWith(DISTRO_MARKER_PREFIX) }
+                        ?.removePrefix(DISTRO_MARKER_PREFIX)
+                        ?.trim()
+                        ?.takeIf(DistroManifest::isKnownId)
+                }
+            }.getOrNull()
+        }
+
+        private const val DISTRO_MARKER_PREFIX = "distro="
 
         /**
          * The app-private directory a distro's guest lives in.

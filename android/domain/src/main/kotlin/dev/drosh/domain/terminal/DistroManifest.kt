@@ -10,19 +10,79 @@ package dev.drosh.domain.terminal
  *
  * [displayName] is a product name ("Ubuntu 24.04 LTS") and is deliberately not
  * translated: it is the distro's own name, not a description of it.
+ *
+ * ## The two manifests
+ *
+ * The Rust manifests in `native/distros/` are the install source: the URL,
+ * digest, archive format and package manager the installer uses. [CATALOG] is
+ * the Kotlin view a screen needs before it may install anything: the name, the
+ * measured cost and whether this build can install it at all. Both sides must
+ * name the same ids, and adding a distro in Rust without adding it here leaves
+ * it invisible on the picker — which is the safe direction for a mismatch.
+ *
+ * [downloadBytes] and [installedBytes] are byte counts of the pinned archive,
+ * not estimates. A null size is shown as unknown; zero never is.
  */
 data class DistroManifest(
     val id: String,
     val displayName: String,
     val packageManager: PackageManager,
+    /** The archive's size, measured from the pinned URL's Content-Length. */
+    val downloadBytes: Long? = null,
+    /** The extracted rootfs's size; null until someone has measured it. */
+    val installedBytes: Long? = null,
+    /**
+     * Whether this build can install the distro.
+     *
+     * False for a manifest whose digest is still a `PLACEHOLDER:` in
+     * `native/distros/`. Such a card is shown so the choice is honest about
+     * what is coming, but it cannot be selected and the installer refuses it
+     * before the first byte.
+     */
+    val isInstallable: Boolean = false,
 ) {
     companion object {
-        /** The distro a fresh install uses when the user has not chosen one. */
-        val DEFAULT: DistroManifest = DistroManifest(
+        /** Ubuntu 24.04 LTS, the arm64 cloud image the installer pins. */
+        val UBUNTU = DistroManifest(
             id = "ubuntu",
             displayName = "Ubuntu 24.04 LTS",
             packageManager = PackageManager.Apt,
+            downloadBytes = 216_215_656,
+            installedBytes = 1_093_727_131,
+            isInstallable = true,
         )
+
+        /** Debian 12 (bookworm), arm64 generic cloud image. */
+        val DEBIAN = DistroManifest(
+            id = "debian",
+            displayName = "Debian 12 (bookworm)",
+            packageManager = PackageManager.Apt,
+            downloadBytes = 208_295_296,
+            installedBytes = null,
+            isInstallable = false,
+        )
+
+        /** Arch Linux ARM's rolling aarch64 image. */
+        val ARCH = DistroManifest(
+            id = "arch",
+            displayName = "Arch Linux ARM",
+            packageManager = PackageManager.Pacman,
+            downloadBytes = 829_367_415,
+            installedBytes = 2_112_939_831,
+            isInstallable = false,
+        )
+
+        /** Every distro the picker offers, in the order it shows them. */
+        val CATALOG: List<DistroManifest> = listOf(UBUNTU, DEBIAN, ARCH)
+
+        /** The distro a fresh install uses when the user has not chosen one. */
+        val DEFAULT: DistroManifest = UBUNTU
+
+        /** The catalog entry for [id], or null for an id this build does not know. */
+        fun find(id: String): DistroManifest? = CATALOG.firstOrNull { it.id == id }
+
+        /** Whether [id] names a distro this build knows how to display. */
+        fun isKnownId(id: String): Boolean = find(id) != null
     }
 }
 
