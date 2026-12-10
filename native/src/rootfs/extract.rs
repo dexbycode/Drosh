@@ -124,10 +124,9 @@ fn extract_symlink<R: Read>(
     let target = entry
         .link_name()
         .map_err(|error| RootfsError::Archive(error.to_string()))?
-        .ok_or_else(|| RootfsError::UnsafeEntry(format!(
-            "symlink {} has no target",
-            relative.display()
-        )))?
+        .ok_or_else(|| {
+            RootfsError::UnsafeEntry(format!("symlink {} has no target", relative.display()))
+        })?
         .into_owned();
 
     let rewritten = normalised_link_target(relative, &target)?;
@@ -148,13 +147,15 @@ fn extract_hard_link<R: Read>(
     let target = entry
         .link_name()
         .map_err(|error| RootfsError::Archive(error.to_string()))?
-        .ok_or_else(|| RootfsError::UnsafeEntry(format!(
-            "hard link {} has no target",
-            relative.display()
-        )))?
+        .ok_or_else(|| {
+            RootfsError::UnsafeEntry(format!("hard link {} has no target", relative.display()))
+        })?
         .into_owned();
     let source_relative = safe_relative(&target)?.ok_or_else(|| {
-        RootfsError::UnsafeEntry(format!("hard link {} points at the rootfs root", relative.display()))
+        RootfsError::UnsafeEntry(format!(
+            "hard link {} points at the rootfs root",
+            relative.display()
+        ))
     })?;
     let source = root.join(&source_relative);
     match fs::symlink_metadata(&source) {
@@ -383,7 +384,12 @@ mod tests {
     fn raw_entry(name: &[u8], data: &[u8], kind: u8, link: Option<&[u8]>) -> Vec<u8> {
         let mut header = [0u8; 512];
         header[..name.len()].copy_from_slice(name);
-        write_octal(&mut header[100..108], 0o644);
+        // A directory entry needs the execute bit to be entered and, in the
+        // fixtures, the write bit for the entries extracted into it. 0644 on a
+        // directory is a permission error on any non-root account — which is
+        // what the CI runner is.
+        let mode = if kind == b'5' { 0o755 } else { 0o644 };
+        write_octal(&mut header[100..108], mode);
         write_octal(&mut header[108..116], 0);
         write_octal(&mut header[116..124], 0);
         write_octal(&mut header[124..136], data.len() as u64);
@@ -484,7 +490,8 @@ mod tests {
             raw_entry(b"a", b"", b'2', Some(b"b")),
             raw_entry(b"a/file", b"no", b'0', None),
         ]);
-        let error = extract_tar(bytes.as_slice(), root.path()).expect_err("a symlink parent is refused");
+        let error =
+            extract_tar(bytes.as_slice(), root.path()).expect_err("a symlink parent is refused");
         assert!(matches!(error, RootfsError::UnsafeEntry(_)));
         assert!(!root.path().join("a/file").exists());
     }
