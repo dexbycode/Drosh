@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
-# Drosh guest setup — the one script streamed into the Ubuntu rootfs.
+# Drosh guest setup — the distro-independent half of provisioning.
 #   setup.sh — runs INSIDE the guest via `bash -s` (see UbuntuBootstrap).
 #
-# Everything the terminal needs, in order: DNS and hosts, apt sources, the
-# unprivileged account and its sudo rule, the bash prompt, a deb-cache purge
-# and the completion marker. No shell choices or package profiles — bash is
-# the only guest shell.
+# Everything the terminal needs, in order: DNS and hosts, package sources, the
+# unprivileged account and its sudo rule, the bash prompt and the completion
+# marker. No shell choices or package profiles — bash is the only guest shell.
+#
+# The package-manager half is not here. A flavour fragment (see
+# ProvisioningFlavour) is prepended on stdin and defines:
+#
+#   drosh_repository_file       the file the repository lines are written to
+#   drosh_write_repositories    writes $DROSH_REPOSITORIES there
+#   drosh_refresh_packages      makes the package index current
+#   drosh_ensure_package NAME   installs NAME only when it is missing
+#
+# The rest of this script is identical for every distro, which is what keeps a
+# new distro a fragment rather than a second script.
 #
 # Idempotent: every file is rewritten with a fixed value, an existing account
 # is reused, and cleaning an already-empty cache is harmless, so re-running is
@@ -49,7 +59,9 @@ if (( DROSH_UID < 1 || DROSH_UID > 60000 )); then DROSH_UID=1000; fi
 if (( DROSH_GID < 1 || DROSH_GID > 60000 )); then DROSH_GID=1000; fi
 
 echo "setup: writing network configuration..."
-mkdir -p /etc/apt /root /tmp
+# The package-manager directory is the flavour's business, not this script's:
+# the distributions do not share one.
+mkdir -p /root /tmp
 
 # The cloud rootfs ships a dangling resolv.conf symlink; replace it outright
 # so a real regular file exists and the write below can never fail on it.
@@ -66,14 +78,12 @@ cat > /etc/hosts <<'HOSTS'
 ::1 localhost ip6-localhost ip6-loopback
 HOSTS
 
-# Newer Ubuntu images ship a deb822 sources file; remove it so the classic
-# .list below is the only source apt sees on the ports architectures.
-rm -f /etc/apt/sources.list.d/ubuntu.sources
-cat > /etc/apt/sources.list <<'SOURCES'
-deb http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse
-deb http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse
-deb http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse
-SOURCES
+# The flavour owns the package-manager half; a caller that sent no repository
+# lines keeps the rootfs's own sources.
+if [[ -n "${DROSH_REPOSITORIES:-}" ]]; then
+    echo "setup: writing package sources..."
+    drosh_write_repositories
+fi
 
 echo "setup: provisioning Linux account ${DROSH_USERNAME}..."
 created_account=0
@@ -131,13 +141,11 @@ elif (( created_account )); then
     echo "setup: no password supplied; the account password remains locked"
 fi
 
-# Ubuntu cloud images normally carry sudo. A minimal image may not; install it
-# only in that case, after networking and apt sources are in place.
+# Cloud images normally carry sudo. A minimal one may not; install it only in
+# that case, through the distro's own package manager.
 if ! command -v sudo >/dev/null 2>&1; then
     echo "setup: installing sudo..."
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq
-    apt-get install -y -qq sudo
+    drosh_ensure_package sudo
 fi
 # The app's small tar extractor preserves executable files but not special
 # mode bits. chroot-ng's --setuid-root can only elevate a binary that still
@@ -219,6 +227,7 @@ chmod 0644 "$MARKER_DIR/session"
     echo "drosh_setup_version=2"
     echo "completed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "abi=${ABI:-unknown}"
+    echo "distro=${DROSH_DISTRO:-unknown}"
 } > "$MARKER_FILE"
 
 echo "setup: ok"

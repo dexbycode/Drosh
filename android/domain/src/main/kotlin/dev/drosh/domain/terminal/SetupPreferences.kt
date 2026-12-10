@@ -15,12 +15,17 @@ package dev.drosh.domain.terminal
  * only the ids to *try*: the guest records the ids it actually assigned in
  * `/var/lib/drosh/session`, so a taken uid cannot desynchronise the session
  * from the account.
+ *
+ * [distroId] is the manifest the guest is installed from; null means the
+ * default distro. It is the one setup choice that survives a process death,
+ * because it says what is already on disk.
  */
 data class SetupPreferences(
     val userName: String = DEFAULT_USER_NAME,
     val password: String = "",
     val userId: Int = DEFAULT_USER_ID,
     val groupId: Int = DEFAULT_GROUP_ID,
+    val distroId: String? = null,
 ) {
     val userNameProblem: SetupAccountProblem?
         get() = userNameProblem(userName)
@@ -59,6 +64,10 @@ data class SetupPreferences(
         )
 
         fun defaults(): SetupPreferences = SetupPreferences()
+
+        /** The distro a run installs: the requested one, or the default. */
+        fun distroId(preferences: SetupPreferences?): String =
+            preferences?.distroId?.takeIf { it.isNotBlank() } ?: DistroManifest.DEFAULT.id
 
         fun userNameProblem(name: String): SetupAccountProblem? = when {
             !USER_NAME_PATTERN.matches(name) -> SetupAccountProblem.UserNameInvalid
