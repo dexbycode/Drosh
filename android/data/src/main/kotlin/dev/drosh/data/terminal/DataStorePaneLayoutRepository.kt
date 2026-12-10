@@ -6,10 +6,10 @@ import dev.drosh.domain.terminal.NormalizedRect
 import dev.drosh.domain.terminal.PaneLayout
 import dev.drosh.domain.terminal.PaneLayoutRepository
 import dev.drosh.domain.terminal.PanePresentation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * TOML-backed [PaneLayoutRepository].
@@ -65,15 +65,14 @@ class DataStorePaneLayoutRepository @Inject constructor(
         return layout
     }
 
-    private fun SessionSettings.from(layout: PaneLayout): SessionSettings =
-        copy(
-            secondarySessionId = layout.secondarySessionId ?: "",
-            presentation = layout.presentation,
-            splitFraction = layout.splitFraction,
-            floatLeft = layout.floatingBounds.left,
-            floatTop = layout.floatingBounds.top,
-            floatWidth = layout.floatingBounds.width,
-            floatHeight = layout.floatingBounds.height,
-            maximized = layout.maximized,
-        )
+    private fun SessionSettings.from(layout: PaneLayout): SessionSettings = copy(
+        secondarySessionId = layout.secondarySessionId ?: "",
+        presentation = layout.presentation,
+        splitFraction = layout.splitFraction,
+        floatLeft = layout.floatingBounds.left,
+        floatTop = layout.floatingBounds.top,
+        floatWidth = layout.floatingBounds.width,
+        floatHeight = layout.floatingBounds.height,
+        maximized = layout.maximized,
+    )
 }

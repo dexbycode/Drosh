@@ -1,12 +1,15 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.domain.agent.Tool
-import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.AgentTodo
 import dev.drosh.domain.agent.AgentTodoCodec
 import dev.drosh.domain.agent.AgentTodoStatus
+import dev.drosh.domain.agent.Tool
+import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.toolSchema
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,9 +17,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Keeps a checklist of what the agent intends to do.
@@ -166,10 +166,13 @@ class UpdateTodoTool @Inject constructor() : Tool {
                             )
                         },
                     )
-                    put("required", buildJsonArray {
-                        add(JsonPrimitive("id"))
-                        add(JsonPrimitive("title"))
-                    })
+                    put(
+                        "required",
+                        buildJsonArray {
+                            add(JsonPrimitive("id"))
+                            add(JsonPrimitive("title"))
+                        },
+                    )
                 },
             )
         }

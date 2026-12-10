@@ -1,19 +1,19 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.feature.agent.tool.GuestPaths
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.ApprovalRequest
 import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.ToolUpdate
+import dev.drosh.feature.agent.tool.GuestPaths
+import java.io.File
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 /**
  * The two file tools, tested against a real directory.
@@ -47,8 +47,10 @@ class FileToolsTest {
     /** The guest working directory, mirrored under the fake guest root. */
     private val home: File get() = File(root, "home").apply { mkdirs() }
 
-    private fun write(path: String, content: String): File =
-        File(home, path).apply { parentFile?.mkdirs(); writeText(content) }
+    private fun write(path: String, content: String): File = File(home, path).apply {
+        parentFile?.mkdirs()
+        writeText(content)
+    }
 
     private fun setUp() {
         root = File(System.getProperty("java.io.tmpdir"), "drosh-tools-${System.nanoTime()}")
@@ -88,9 +90,11 @@ class FileToolsTest {
             write("a.kt", "target\n")
             write("b.txt", "target\n")
 
-            val output = (GrepTool(guestPaths())
-                .execute(args("pattern" to "target", "glob" to "*.kt"), context())
-                as ToolResult.Success).output
+            val output = (
+                GrepTool(guestPaths())
+                    .execute(args("pattern" to "target", "glob" to "*.kt"), context())
+                    as ToolResult.Success
+                ).output
 
             assertTrue(output.contains("a.kt"))
             assertTrue("txt should have been skipped: $output", !output.contains("b.txt"))
@@ -109,9 +113,11 @@ class FileToolsTest {
             write("a.txt", (1..30).joinToString("\n") { "hit a$it" })
             write("b.txt", (1..30).joinToString("\n") { "hit b$it" })
 
-            val output = (GrepTool(guestPaths())
-                .execute(args("pattern" to "hit", "max_results" to "5"), context())
-                as ToolResult.Success).output
+            val output = (
+                GrepTool(guestPaths())
+                    .execute(args("pattern" to "hit", "max_results" to "5"), context())
+                    as ToolResult.Success
+                ).output
 
             assertEquals(
                 "should return exactly the cap",
@@ -130,9 +136,11 @@ class FileToolsTest {
         try {
             write("a.kt", "fun alpha() {}\n")
 
-            val output = (GrepTool(guestPaths())
-                .execute(args("pattern" to "absent"), context())
-                as ToolResult.Success).output
+            val output = (
+                GrepTool(guestPaths())
+                    .execute(args("pattern" to "absent"), context())
+                    as ToolResult.Success
+                ).output
 
             assertTrue(output.startsWith("No matches"))
         } finally {
@@ -298,5 +306,4 @@ class FileToolsTest {
  * `put` is the JsonObjectBuilder extension rather than the member, so a String
  * value matches without an explicit JsonPrimitive.
  */
-private fun args(vararg pairs: Pair<String, String>): JsonObject =
-    buildJsonObject { pairs.forEach { (key, value) -> put(key, value) } }
+private fun args(vararg pairs: Pair<String, String>): JsonObject = buildJsonObject { pairs.forEach { (key, value) -> put(key, value) } }

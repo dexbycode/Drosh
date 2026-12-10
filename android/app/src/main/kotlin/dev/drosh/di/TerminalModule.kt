@@ -2,27 +2,28 @@ package dev.drosh.di
 
 import android.app.Application
 import android.content.Context
-import dev.drosh.domain.block.BlockEngineState
-import dev.drosh.domain.block.BlockRepository
-import dev.drosh.domain.settings.SettingsRepository
-import dev.drosh.domain.settings.BackgroundImageStore
-import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.terminal.session.BlockEventBridge
-import dev.drosh.linux.BootstrapStatePort
-import dev.drosh.domain.terminal.PaneSessionBinder
-import dev.drosh.domain.terminal.SystemOverlayController
-import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.ui.overlay.ServiceSystemOverlayController
-// Termux view client removed — engine panes own their views.
-import dev.drosh.linux.UbuntuBootstrap
-import dev.drosh.domain.ssh.SshSessionFactory
-import dev.drosh.feature.ssh.SshjSessionFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.drosh.domain.block.BlockEngineState
+import dev.drosh.domain.block.BlockRepository
+import dev.drosh.domain.settings.BackgroundImageStore
+import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.domain.ssh.SshSessionFactory
+import dev.drosh.domain.terminal.PaneSessionBinder
+import dev.drosh.domain.terminal.SystemOverlayController
+import dev.drosh.feature.ssh.SshjSessionFactory
+import dev.drosh.linux.BootstrapStatePort
+import dev.drosh.linux.UbuntuBootstrap
+import dev.drosh.terminal.session.BlockEventBridge
+import dev.drosh.terminal.session.TerminalSessionCoordinator
+import dev.drosh.ui.overlay.ServiceSystemOverlayController
 import javax.inject.Singleton
+
+// Termux view client removed — engine panes own their views.
 
 /**
  * Hilt module for the terminal layer.
@@ -42,7 +43,7 @@ object TerminalModule {
     @Provides
     @Singleton
     fun provideUbuntuBootstrap(
-        @ApplicationContext context: Context
+        @ApplicationContext context: Context,
     ): UbuntuBootstrap = UbuntuBootstrap(context)
 
     @Provides
@@ -110,7 +111,6 @@ object TerminalModule {
     @Provides
     @Singleton
     fun provideBootstrapStatePort(
-        ubuntuBootstrap: UbuntuBootstrap
+        ubuntuBootstrap: UbuntuBootstrap,
     ): BootstrapStatePort = BootstrapStatePort(ubuntuBootstrap)
 }
-

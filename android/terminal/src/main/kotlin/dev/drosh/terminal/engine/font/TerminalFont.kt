@@ -107,8 +107,7 @@ object TerminalFont {
         return runCatching { Typeface.createFromFile(candidate) }.getOrNull()
     }
 
-    private fun bundled(context: Context): Typeface =
-        // `Resources.getFont` is API 26, which is this app's floor: the font is
+    private fun bundled(context: Context): Typeface = // `Resources.getFont` is API 26, which is this app's floor: the font is
         // read without a support library the terminal module does not otherwise
         // need.
         runCatching {

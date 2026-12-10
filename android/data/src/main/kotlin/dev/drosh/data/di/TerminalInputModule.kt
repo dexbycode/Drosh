@@ -1,14 +1,14 @@
 package dev.drosh.data.di
 
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
 import dev.drosh.domain.input.SendKeyIntentUseCase
 import dev.drosh.domain.input.StickyModifierState
 import dev.drosh.terminal.session.ExtraKeyState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.terminal.session.input.TerminalSendKeyIntentUseCase
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 /**

@@ -1,6 +1,5 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.feature.agent.tool.GuestPaths
 import dev.drosh.domain.agent.AgentLimits
 import dev.drosh.domain.agent.Tool
 import dev.drosh.domain.agent.ToolContext
@@ -8,10 +7,11 @@ import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.intArg
 import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
-import kotlinx.serialization.json.JsonObject
+import dev.drosh.feature.agent.tool.GuestPaths
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Reads a file from the guest filesystem into the conversation.
@@ -95,7 +95,7 @@ class ReadFileTool @Inject constructor(
         val from = (startLine - 1).coerceIn(0, lines.size)
         val to = if (endLine > 0) endLine.coerceAtMost(lines.size) else lines.size
         if (from >= to) {
-            return "Requested lines $startLine-${endLine} but the file has ${lines.size} lines."
+            return "Requested lines $startLine-$endLine but the file has ${lines.size} lines."
         }
         return lines.subList(from, to).joinToString("\n")
     }

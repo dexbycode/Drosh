@@ -4,13 +4,13 @@ import dev.drosh.data.local.DroshDatabase
 import dev.drosh.domain.ssh.AuthMethod
 import dev.drosh.domain.ssh.SshHost
 import dev.drosh.domain.ssh.SshHostRepository
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class RoomSshHostRepository @Inject constructor(
@@ -21,11 +21,9 @@ class RoomSshHostRepository @Inject constructor(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    override fun observeAll(): Flow<List<SshHost>> =
-        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+    override fun observeAll(): Flow<List<SshHost>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
-    override fun observe(id: String): Flow<SshHost?> =
-        dao.observe(id).map { it?.toDomain() }
+    override fun observe(id: String): Flow<SshHost?> = dao.observe(id).map { it?.toDomain() }
 
     override suspend fun get(id: String): SshHost? = dao.get(id)?.toDomain()
 

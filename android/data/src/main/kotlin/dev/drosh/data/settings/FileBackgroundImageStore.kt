@@ -7,19 +7,19 @@ import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.linux.UbuntuBootstrap
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
-import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 /**
  * The background file in `.drosh/`, and its blurred cache.
@@ -53,11 +53,10 @@ class FileBackgroundImageStore @Inject constructor(
 
     private fun backupDir(): File = File(context.filesDir, ".drosh")
 
-    override fun currentFileName(): String? =
-        listOf(primaryDir(), backupDir())
-            .flatMap { dir -> EXTENSIONS.mapNotNull { ext -> fileNamed(dir, ext).takeIf { it.exists() } } }
-            .firstOrNull()
-            ?.name
+    override fun currentFileName(): String? = listOf(primaryDir(), backupDir())
+        .flatMap { dir -> EXTENSIONS.mapNotNull { ext -> fileNamed(dir, ext).takeIf { it.exists() } } }
+        .firstOrNull()
+        ?.name
 
     private fun fileNamed(dir: File, ext: String): File = File(dir, "background.$ext")
 
@@ -152,8 +151,7 @@ class FileBackgroundImageStore @Inject constructor(
      * marker rides along so a change to the blur itself invalidates every
      * old cache at once.
      */
-    private fun blurredName(ext: String, radius: Int): String =
-        "background.$ext.blurred.$CURRENT_BLUR_MARKER.$radius.png"
+    private fun blurredName(ext: String, radius: Int): String = "background.$ext.blurred.$CURRENT_BLUR_MARKER.$radius.png"
 
     private fun blurToFile(source: File, cache: File, radius: Int) {
         val blurred = blurFile(source, radius)
@@ -202,7 +200,11 @@ class FileBackgroundImageStore @Inject constructor(
             val inner = if (horizontal) width else height
             for (o in 0 until outer) {
                 for (i in 0 until inner) {
-                    var r = 0; var g = 0; var b = 0; var a = 0; var count = 0
+                    var r = 0
+                    var g = 0
+                    var b = 0
+                    var a = 0
+                    var count = 0
                     val from = (i - radius).coerceAtLeast(0)
                     val to = (i + radius).coerceAtMost(inner - 1)
                     for (k in from..to) {

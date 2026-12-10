@@ -47,9 +47,12 @@ class BlockWireParserTest {
         val output = records[1] as ParsedRecord.Output
         assertEquals("1", output.id)
         assertEquals("one\n\u001b[31mtwo\u001b[0m", output.text)
-        assertEquals(listOf("one", "two"), output.lines.map { line ->
-            line.spans.joinToString("") { it.text }
-        })
+        assertEquals(
+            listOf("one", "two"),
+            output.lines.map { line ->
+                line.spans.joinToString("") { it.text }
+            },
+        )
 
         val finished = records[2] as ParsedRecord.Finished
         assertEquals("1", finished.id)

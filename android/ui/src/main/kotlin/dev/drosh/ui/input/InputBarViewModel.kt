@@ -2,6 +2,7 @@ package dev.drosh.ui.input
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.input.HardwareKeyboardPresence
 import dev.drosh.domain.input.ImePresence
 import dev.drosh.domain.input.InputIntent
@@ -9,12 +10,11 @@ import dev.drosh.domain.input.InputPreferencesRepository
 import dev.drosh.domain.input.SendKeyIntentUseCase
 import dev.drosh.domain.input.StickyModifierState
 import dev.drosh.domain.input.SubmitRawByteUseCase
-import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * UI state for the terminal input bar.

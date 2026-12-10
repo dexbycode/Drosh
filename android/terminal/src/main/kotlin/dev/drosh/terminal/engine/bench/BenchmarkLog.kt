@@ -41,8 +41,7 @@ object BenchmarkLog {
      */
     fun path(context: Context): String = File(droshDir(context), NAME).absolutePath
 
-    private fun droshDir(context: Context): File =
-        File(File(File(File(context.filesDir, "ubuntu"), "rootfs"), "home"), ".drosh")
+    private fun droshDir(context: Context): File = File(File(File(File(context.filesDir, "ubuntu"), "rootfs"), "home"), ".drosh")
 
     /**
      * Start a new run: the old file is replaced, so a report never mixes two

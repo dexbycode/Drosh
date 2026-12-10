@@ -33,8 +33,7 @@ class TerminalSessionLogSource(
     private val terminalManager: TerminalSessionCoordinator,
 ) : SessionLogSource {
 
-    override fun lines(sessionId: String): List<String> =
-        transcriptFor(sessionId)?.lines ?: emptyList()
+    override fun lines(sessionId: String): List<String> = transcriptFor(sessionId)?.lines ?: emptyList()
 
     /**
      * The transcript of [sessionId], from the terminal that owns it.

@@ -97,12 +97,10 @@ object UrlDetector {
     }
 
     /** True when [word] looks like a URL. Used by the TUI tap handler. */
-    fun matches(word: String): Boolean =
-        schemeUrlPattern.containsMatchIn(word) || bareWwwPattern.containsMatchIn(word)
+    fun matches(word: String): Boolean = schemeUrlPattern.containsMatchIn(word) || bareWwwPattern.containsMatchIn(word)
 
     /** The match covering [offset], or null when the offset is not on a link. */
-    fun matchAt(text: String, offset: Int): UrlMatch? =
-        findUrls(text).firstOrNull { offset >= it.start && offset < it.end }
+    fun matchAt(text: String, offset: Int): UrlMatch? = findUrls(text).firstOrNull { offset >= it.start && offset < it.end }
 
     fun normalizeUrlFromWord(word: String): String = normalizeUrl(trimTrailing(word))
 
@@ -155,8 +153,10 @@ object UrlDetector {
         val trimmed = raw.trim { it <= ' ' }
         val lowered = trimmed.lowercase()
         return when {
-            lowered.startsWith("http://") || lowered.startsWith("https://") ||
-                lowered.startsWith("ftp://") || lowered.startsWith("file://") -> trimmed
+            lowered.startsWith("http://") ||
+                lowered.startsWith("https://") ||
+                lowered.startsWith("ftp://") ||
+                lowered.startsWith("file://") -> trimmed
             trimmed.startsWith("www.", ignoreCase = true) -> "https://$trimmed"
             else -> "https://$trimmed"
         }

@@ -1,7 +1,7 @@
 package dev.drosh.ui.setup.components
 
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,14 +22,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.terminal.BootstrapProgress
+import dev.drosh.domain.terminal.BootstrapStep
+import dev.drosh.domain.terminal.StepState
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.terminal.BootstrapProgress
-import dev.drosh.domain.terminal.BootstrapStep
-import dev.drosh.domain.terminal.StepState
 import dev.drosh.ui.R
 import dev.drosh.ui.setup.label
 
@@ -174,7 +174,6 @@ private fun ActiveStepCard(
                     fontWeight = FontWeight.Normal,
                 ),
             )
-
         }
     }
 }

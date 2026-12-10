@@ -1,36 +1,18 @@
 package dev.drosh.terminal.session
 
-import dev.drosh.terminal.engine.native.NativeFont
-import dev.drosh.terminal.engine.native.NativeSession
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.block.ShellStateSource
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
-import dev.drosh.domain.settings.MotdDefaults
 import dev.drosh.domain.settings.BackgroundImageStore
-import dev.drosh.domain.settings.MotdMode
-import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.domain.settings.SettingsRepository
-import dev.drosh.domain.terminal.PaneSessionBinder
 import dev.drosh.domain.settings.GuestIsolation
+import dev.drosh.domain.settings.MotdDefaults
+import dev.drosh.domain.settings.MotdMode
+import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.domain.terminal.PaneSessionBinder
 import dev.drosh.domain.terminal.PaneSlot
 import dev.drosh.linux.BootstrapStatePort
 import dev.drosh.linux.ChrootNgRunner
@@ -40,13 +22,32 @@ import dev.drosh.linux.GuestLauncher
 import dev.drosh.linux.GuestSpec
 import dev.drosh.linux.UbuntuBootstrap
 import dev.drosh.linux.UbuntuSetupState
+import dev.drosh.terminal.engine.native.NativeFont
+import dev.drosh.terminal.engine.native.NativeSession
 import dev.drosh.terminal.session.input.SessionWriter
 import dev.drosh.terminal.session.input.TerminalWriter
-// TermuxTerminalWriter removed — engine is the only terminal.
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// TermuxTerminalWriter removed — engine is the only terminal.
 
 /**
  * Manages PTY session lifecycle, tab state, and id-keyed session lookup.
@@ -248,8 +249,7 @@ class TerminalSessionCoordinator(
     private val _altBufferByPane = MutableStateFlow<Map<PaneSlot, Boolean>>(emptyMap())
 
     /** True when the given pane is showing a TUI rather than shell output. */
-    fun isAltBufferActive(slot: PaneSlot): Boolean =
-        _altBufferByPane.value[slot] == true
+    fun isAltBufferActive(slot: PaneSlot): Boolean = _altBufferByPane.value[slot] == true
 
     /**
      * Sessions currently live, as a flow.
@@ -443,8 +443,7 @@ class TerminalSessionCoordinator(
      * what shows — and an opaque one hides the image behind it completely.
      * The theme's colour returns the moment the image is gone.
      */
-    private fun backgroundImageActive(): Boolean =
-        backgroundImages?.imageFile?.value != null
+    private fun backgroundImageActive(): Boolean = backgroundImages?.imageFile?.value != null
 
     /** Give every live session the cursor the settings ask for. */
     private fun applyEngineCursor() {
@@ -504,7 +503,6 @@ class TerminalSessionCoordinator(
         NativeSession.setScrollback(handle, engineScrollbackLines)
     }
 
-
     /** Re-applies every pane's background: the image, or the theme colour. */
     private fun applyTerminalBackgrounds() {
         // Termux view background removed — engine panes handle their own.
@@ -535,6 +533,7 @@ class TerminalSessionCoordinator(
     /** The pane's view, or null when the pane is not on screen. */
     // Termux view removed — engine panes own their views.
     fun viewForPane(slot: PaneSlot): Any? = null
+
     /**
      * Host file for a path inside the Linux environment.
      *
@@ -543,8 +542,7 @@ class TerminalSessionCoordinator(
      * uses, exposed here so the terminal screen can load a background image
      * without reaching into the bootstrap.
      */
-    fun resolveGuestPath(guestPath: String): File =
-        File(ubuntuBootstrap.rootfsDir, guestPath.removePrefix("/"))
+    fun resolveGuestPath(guestPath: String): File = File(ubuntuBootstrap.rootfsDir, guestPath.removePrefix("/"))
 
     /** The focused pane's view — the one keystrokes and pastes go to. */
     val focusedView: Any? get() = null
@@ -631,15 +629,14 @@ class TerminalSessionCoordinator(
      * Without the fallback the primary pane had no identity until something
      * other than the pane itself bound it, which is nothing.
      */
-    fun sessionIdForSlot(slot: PaneSlot): String? =
-        sessionSlot[slot]?.ifEmpty { null }
-            ?: enginePanes[slot]?.persistentId?.ifEmpty { null }
-            ?: if (slot == PaneSlot.PRIMARY) {
-                val index = (paneTabIndices[slot] ?: 0).coerceAtLeast(0)
-                engineSessions.getOrNull(index)?.persistentId?.ifEmpty { null }
-            } else {
-                null
-            }
+    fun sessionIdForSlot(slot: PaneSlot): String? = sessionSlot[slot]?.ifEmpty { null }
+        ?: enginePanes[slot]?.persistentId?.ifEmpty { null }
+        ?: if (slot == PaneSlot.PRIMARY) {
+            val index = (paneTabIndices[slot] ?: 0).coerceAtLeast(0)
+            engineSessions.getOrNull(index)?.persistentId?.ifEmpty { null }
+        } else {
+            null
+        }
 
     /** The display name of the session shown in [slot], or null. */
     fun sessionNameForSlot(slot: PaneSlot): String? {
@@ -1423,8 +1420,7 @@ class TerminalSessionCoordinator(
      * A pane is a view; the session behind it is what runs. The app asks
      * about the shell, and the shell belongs to the session.
      */
-    private fun TerminalEngine.shellSession(): ShellSession? =
-        (this as? GhosttyTerminal)?.session
+    private fun TerminalEngine.shellSession(): ShellSession? = (this as? GhosttyTerminal)?.session
 
     /**
      * Where the input of the focused terminal goes.
@@ -1571,7 +1567,7 @@ class TerminalSessionCoordinator(
                     name = name,
                     pid = session.processId,
                     liveSession = session,
-                )
+                ),
             )
         } else {
             listed.liveSession = session
@@ -1627,8 +1623,7 @@ class TerminalSessionCoordinator(
      * default — the cost of asking twice is lower than the cost of discarding
      * a name the user typed.
      */
-    private fun isDefaultSessionName(name: String): Boolean =
-        name.isBlank() || name == DEFAULT_SESSION_NAME
+    private fun isDefaultSessionName(name: String): Boolean = name.isBlank() || name == DEFAULT_SESSION_NAME
 
     /**
      * A live session ended on its own.
@@ -1761,7 +1756,7 @@ class TerminalSessionCoordinator(
                         enginePane = pane,
                         persistentId = pane.persistentId,
                         name = pane.sessionName,
-                    )
+                    ),
                 )
             } else {
                 existing.enginePane = pane
@@ -1915,7 +1910,7 @@ class TerminalSessionCoordinator(
                     persistentId = persistentId,
                     name = name,
                     isFallbackSession = !wasInstalled,
-                )
+                ),
             )
         } else {
             existing.name = name
@@ -1935,8 +1930,7 @@ class TerminalSessionCoordinator(
      * Look up the positional tab index for a persistent session id, or
      * `-1` if the id is unknown / the session was closed.
      */
-    fun getIndexForId(persistentId: String): Int =
-        idToIndex[persistentId] ?: -1
+    fun getIndexForId(persistentId: String): Int = idToIndex[persistentId] ?: -1
 
     /**
      * The live session behind a persistent id, or null when there is none.
@@ -1956,8 +1950,7 @@ class TerminalSessionCoordinator(
      * The session the app can ask about — its shell, its transcript — is the
      * one the manager owns, not the one a pane happens to be showing.
      */
-    fun sessionById(persistentId: String): ShellSession? =
-        liveSessions[persistentId] ?: engineSessions.find { it.persistentId == persistentId }?.session
+    fun sessionById(persistentId: String): ShellSession? = liveSessions[persistentId] ?: engineSessions.find { it.persistentId == persistentId }?.session
 
     /**
      * The last [maxLines] lines a session printed, oldest first.
@@ -2041,8 +2034,7 @@ class TerminalSessionCoordinator(
     /**
      * Reverse lookup: positional index → persistent id.
      */
-    fun getIdForIndex(index: Int): String? =
-        engineSessions.getOrNull(index)?.persistentId
+    fun getIdForIndex(index: Int): String? = engineSessions.getOrNull(index)?.persistentId
 
     /**
      * Registers an interactive SSH session. Not reconciled against Room rows —
@@ -2065,7 +2057,7 @@ class TerminalSessionCoordinator(
                     enginePane = pane,
                     persistentId = persistentId,
                     name = name,
-                )
+                ),
             )
         } else {
             existing.enginePane = pane
@@ -2176,8 +2168,6 @@ class TerminalSessionCoordinator(
         Log.d(TAG, "switchSessionById: id=$persistentId -> $slot (name=$targetName)")
     }
 
-
-
     /**
      * Currently-active session's persistent id, or null if unknown.
      *
@@ -2202,8 +2192,7 @@ class TerminalSessionCoordinator(
      * so there is no hot loop to worry about. See [SnippetsStore] for the
      * format and the failure contract (missing or malformed reads as empty).
      */
-    fun readSnippets(): List<SnippetsStore.Snippet> =
-        SnippetsStore.load(File(ubuntuBootstrap.rootfsDir, "home"))
+    fun readSnippets(): List<SnippetsStore.Snippet> = SnippetsStore.load(File(ubuntuBootstrap.rootfsDir, "home"))
 
     /**
      * Rebuilds the id→index entries from [index] onwards.
@@ -2226,8 +2215,7 @@ class TerminalSessionCoordinator(
      * ticker walks this list, and a session that is alive but not on screen is
      * exactly the one whose thumbnail the grid needs.
      */
-    fun liveSessionIds(): Set<String> =
-        (engineSessions.map { it.persistentId } + liveSessions.keys).toSet()
+    fun liveSessionIds(): Set<String> = (engineSessions.map { it.persistentId } + liveSessions.keys).toSet()
 
     /**
      * Registers an engine-backed session in the manager's session list.
@@ -2256,7 +2244,7 @@ class TerminalSessionCoordinator(
                     enginePane = pane,
                     persistentId = persistentId,
                     name = name,
-                )
+                ),
             )
         }
 
@@ -2311,8 +2299,7 @@ class TerminalSessionCoordinator(
     /**
      * Look up an engine session by its persistent id.
      */
-    fun engineSessionForId(persistentId: String): SessionEntry? =
-        engineSessions.find { it.persistentId == persistentId }
+    fun engineSessionForId(persistentId: String): SessionEntry? = engineSessions.find { it.persistentId == persistentId }
 
     fun renameTab(index: Int, name: String) {
         engineSessions.getOrNull(index)?.let { it.name = name }
@@ -2530,7 +2517,7 @@ class TerminalSessionCoordinator(
                 alias ..='cd ..'
                 alias grep='grep --color=auto'
 
-                PROMPT='%F{yellow}%n@drosh%f:%F{blue}%~%f${d} '
+                PROMPT='%F{yellow}%n@drosh%f:%F{blue}%~%f$d '
 
                 if [[ -f "${d}HOME/.drosh_motd" ]]; then
                     cat "${d}HOME/.drosh_motd"
@@ -2582,7 +2569,7 @@ class TerminalSessionCoordinator(
     suspend fun executeCommand(
         command: String,
         timeoutSec: Long = 30L,
-        onOutput: suspend (String) -> Unit = {}
+        onOutput: suspend (String) -> Unit = {},
     ): ToolResult = withContext(Dispatchers.IO) {
         if (!ubuntuBootstrap.isInstalled) {
             return@withContext ToolResult.Error("Ubuntu is not installed")
@@ -2624,7 +2611,7 @@ class TerminalSessionCoordinator(
             if (!finished) {
                 process.destroyForcibly()
                 return@withContext ToolResult.Error(
-                    "Command timed out after ${timeoutSec}s: $command"
+                    "Command timed out after ${timeoutSec}s: $command",
                 )
             }
 
@@ -2633,11 +2620,11 @@ class TerminalSessionCoordinator(
 
             return@withContext if (exitCode == 0) {
                 ToolResult.Success(
-                    if (text.isNotEmpty()) text else "(no output)"
+                    if (text.isNotEmpty()) text else "(no output)",
                 )
             } else {
                 ToolResult.Error(
-                    if (text.isNotEmpty()) text else "(no output)"
+                    if (text.isNotEmpty()) text else "(no output)",
                 )
             }
         } catch (e: Exception) {
@@ -2654,8 +2641,7 @@ class TerminalSessionCoordinator(
      * is missing, so a stale setting cannot leave a session with nowhere to
      * start.
      */
-    private fun guestWorkingDirectory(): String? =
-        workingDirectory.trim().takeIf { it.startsWith("/") }
+    private fun guestWorkingDirectory(): String? = workingDirectory.trim().takeIf { it.startsWith("/") }
 
     /**
      * The child directories of [path], as the guest's own `ls` reports them.
@@ -2769,6 +2755,7 @@ class TerminalSessionCoordinator(
  * smallest thing the user can actually look at.
  */
 private const val CHROME_COLLAPSE_ROWS = -5
+
 /** How close to the live edge the viewport has to come for the chrome to return. */
 private const val CHROME_EXPAND_ROWS = -1
 
@@ -2877,5 +2864,3 @@ fun chromeCollapsed(
     tuiActive: Boolean,
     hasScrolled: Boolean,
 ): Boolean = tuiActive || !hasScrolled || !atLiveEdge
-
-

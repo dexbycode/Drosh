@@ -103,10 +103,9 @@ internal class SelectionSnapshot(
      * selection made entirely by Select All has no endpoint on screen, and the
      * caller's fallback is used.
      */
-    fun actionAnchor(fallback: SelectionCell? = null): SelectionCell? =
-        bottomRight.takeIf { it.isVisible }
-            ?: topLeft.takeIf { it.isVisible }
-            ?: fallback
+    fun actionAnchor(fallback: SelectionCell? = null): SelectionCell? = bottomRight.takeIf { it.isVisible }
+        ?: topLeft.takeIf { it.isVisible }
+        ?: fallback
 
     /**
      * The box's rectangle in the view's own pixels.

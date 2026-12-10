@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.ui.DroshIcons
@@ -83,8 +82,7 @@ fun TerminalTypographySection(settings: DroshSettings, onUpdate: OnSettingsUpdat
                             )
                         }
                     },
-                    valueRange = TerminalSettings.MIN_LINE_HEIGHT..
-                        TerminalSettings.MAX_LINE_HEIGHT,
+                    valueRange = TerminalSettings.MIN_LINE_HEIGHT..TerminalSettings.MAX_LINE_HEIGHT,
                     steps = 14,
                 )
             }

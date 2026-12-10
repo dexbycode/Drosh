@@ -155,7 +155,10 @@ private fun WorkingDirectoryDialog(
                         listDirectories = listDirectories,
                         onPick = { picked -> text = picked },
                     )
-                    TextButton(onClick = { browseDir = text.ifBlank { "/" }; browsing = true }) {
+                    TextButton(onClick = {
+                        browseDir = text.ifBlank { "/" }
+                        browsing = true
+                    }) {
                         Text(
                             text = stringResource(R.string.settings_working_directory_browse),
                             color = DroshPrimary,
@@ -332,5 +335,4 @@ private fun parentOf(path: String): String {
     return if (index <= 0) "/" else trimmed.substring(0, index)
 }
 
-private fun joinPath(dir: String, name: String): String =
-    if (dir == "/") "/$name/" else "$dir/$name/"
+private fun joinPath(dir: String, name: String): String = if (dir == "/") "/$name/" else "$dir/$name/"

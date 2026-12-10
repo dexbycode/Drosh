@@ -103,8 +103,7 @@ object TerminalProjection {
     }
 
     /** Whether there is anything to show at all. */
-    fun isEmpty(messages: List<ChatMessage>): Boolean =
-        messages.none { it is ChatMessage.ToolCall && it.name == SHELL_TOOL }
+    fun isEmpty(messages: List<ChatMessage>): Boolean = messages.none { it is ChatMessage.ToolCall && it.name == SHELL_TOOL }
 
     /**
      * Map one line of a tool result.

@@ -24,8 +24,7 @@ class AgentSessionScopeTest {
     ) : Tool {
         override val parameters: JsonObject = JsonObject(emptyMap())
         override fun summarize(input: JsonObject): String = name
-        override suspend fun execute(input: JsonObject, context: ToolContext): ToolResult =
-            ToolResult.Error("not run in a test")
+        override suspend fun execute(input: JsonObject, context: ToolContext): ToolResult = ToolResult.Error("not run in a test")
     }
 
     private val tools = listOf(

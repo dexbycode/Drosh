@@ -16,7 +16,8 @@ package dev.drosh.domain.terminal
  */
 enum class PaneSlot {
     PRIMARY,
-    SECONDARY;
+    SECONDARY,
+    ;
 
     /** The other pane. */
     fun other(): PaneSlot = if (this == PRIMARY) SECONDARY else PRIMARY

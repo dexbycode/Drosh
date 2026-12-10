@@ -14,7 +14,6 @@
 
 package dev.drosh.linux.backup
 
-import timber.log.Timber
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
@@ -27,6 +26,7 @@ import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.EnumSet
 import java.util.zip.GZIPInputStream
+import timber.log.Timber
 
 /**
  * Extracts the `<prefix>/...` members of a backup archive into a staging
@@ -459,8 +459,7 @@ class RootfsArchiveReader {
         return stored == unsigned || stored == signed
     }
 
-    private fun headerName(header: ByteArray): String =
-        parseString(header, NAME_OFFSET, NAME_FIELD_BYTES)
+    private fun headerName(header: ByteArray): String = parseString(header, NAME_OFFSET, NAME_FIELD_BYTES)
 
     /** The bytes of a GNU long-name entry as a String, NULs trimmed. */
     private fun ByteArray.decodeName(): String {

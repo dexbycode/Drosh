@@ -3,18 +3,19 @@ package dev.drosh.ui.session
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.session.ObserveActiveSessionUseCase
 import dev.drosh.domain.session.PersistentSessionStore
 import dev.drosh.domain.session.ResourceSnapshot
-import dev.drosh.domain.session.SessionProcessInfo
-import dev.drosh.domain.session.SessionRepository
 import dev.drosh.domain.session.SessionGridLayout
 import dev.drosh.domain.session.SessionGridLayoutStore
 import dev.drosh.domain.session.SessionGroupLayout
+import dev.drosh.domain.session.SessionProcessInfo
+import dev.drosh.domain.session.SessionRepository
 import dev.drosh.domain.session.SessionSnapshot
 import dev.drosh.domain.session.SessionTelemetry
 import dev.drosh.domain.session.displayableSessionName
-import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class SessionSwitcherViewModel @Inject constructor(
@@ -34,6 +34,7 @@ class SessionSwitcherViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _thumbnails = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+
     /** Last captured frame per session, keyed by persistent id. */
     val thumbnails: StateFlow<Map<String, ImageBitmap>> = _thumbnails.asStateFlow()
 

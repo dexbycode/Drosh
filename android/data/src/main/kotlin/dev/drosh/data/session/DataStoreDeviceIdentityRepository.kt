@@ -1,15 +1,14 @@
 package dev.drosh.data.session
 
-import android.content.ContentResolver
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
+import dagger.hilt.android.qualifiers.ApplicationContext
 import de.boehrsi.devicemarketingnames.DeviceMarketingNames
 import dev.drosh.domain.session.DeviceIdentity
 import dev.drosh.domain.session.DeviceIdentityRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import android.os.Build
 
 /**
  * Resolves the device's real name, offline.
@@ -76,8 +75,7 @@ class DataStoreDeviceIdentityRepository @Inject constructor(
             .ifEmpty { "This device" }
     }
 
-    override suspend fun resolveVisual(marketingName: String): String? =
-        visualRepository.imageUrlFor(marketingName)
+    override suspend fun resolveVisual(marketingName: String): String? = visualRepository.imageUrlFor(marketingName)
 
     /** The raw system values, for the secondary line under the name. */
     fun systemLabel(): String = listOf(manufacturer, model)

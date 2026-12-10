@@ -1,131 +1,56 @@
 package dev.drosh.feature.agent.ui
 
-import dev.drosh.ui.components.MOTION_MS
-import dev.drosh.ui.components.glassRow
-import dev.drosh.ui.components.ActionButton
-import dev.drosh.ui.components.FlatButton
-import dev.drosh.ui.components.IconAction
-import dev.drosh.ui.components.CollapsibleRow
-import android.content.Intent
-
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshError
-import dev.drosh.theme.DroshOnPrimary
-import dev.drosh.theme.DroshOutline
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurfaceLow
-import dev.drosh.theme.DroshSuccess
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.theme.DroshWarning
+import dev.chrisbanes.haze.hazeSource
 import dev.drosh.domain.agent.AgentRunState
-import dev.drosh.domain.agent.AgentTodo
-import dev.drosh.domain.agent.AgentTodoStatus
-import dev.drosh.domain.agent.ApprovalDecision
-import dev.drosh.domain.agent.ApprovalRule
 import dev.drosh.domain.agent.ChatMessage
 import dev.drosh.domain.agent.TerminalProjection
-import dev.drosh.domain.agent.TokenUsage
 import dev.drosh.domain.agent.ToolCallState
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.DroshMenuItem
-import dev.drosh.ui.DroshDropdownMenu
-import dev.drosh.ui.settings.SettingsCheck
-import dev.drosh.feature.agent.ui.components.DiffBlock
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.rememberCoroutineScope
-import dev.chrisbanes.haze.hazeSource
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTilePressed
-import dev.drosh.theme.DroshTrack
-import dev.drosh.theme.DroshTileSelected
-import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.agent.LlmModel
 import dev.drosh.feature.agent.ui.components.AgentIconPill
 import dev.drosh.feature.agent.ui.components.AgentPill
-import dev.drosh.feature.agent.ui.components.AgentSelectableText
-import dev.drosh.feature.agent.ui.components.AgentToolPill
 import dev.drosh.feature.agent.ui.components.DroshStatusBarVisible
 import dev.drosh.feature.agent.ui.components.ProvideAgentGlass
+import dev.drosh.feature.agent.ui.components.rememberAgentGlass
+import dev.drosh.theme.DroshBackground
+import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.DroshDropdownMenu
+import dev.drosh.ui.DroshIcons
+import dev.drosh.ui.DroshMenuItem
+import dev.drosh.ui.R
+import dev.drosh.ui.components.rememberAgentClipboard
 import dev.drosh.ui.session.SessionLogSource
 import dev.drosh.ui.session.SessionLogTarget
-import dev.drosh.ui.components.rememberAgentClipboard
-import dev.drosh.feature.agent.ui.components.rememberAgentGlass
 import kotlinx.coroutines.launch
-import timber.log.Timber
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import dev.drosh.feature.agent.ui.components.MarkdownText
-import androidx.compose.ui.res.stringResource
-import dev.drosh.ui.R
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 
 /**
  * One agent chat.
@@ -286,292 +211,290 @@ fun AgentChatScreen(
     }
 
     ProvideAgentGlass(glass) {
-      ProvideAgentMotion(motion) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(DroshBackground),
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                ChatPillRow(
-                    modelLabel = providerState.selectedModelId.ifEmpty {
-                        providerState.models.firstOrNull()?.id ?: stringResource(R.string.agent_select_model)
-                    },
-                    onBack = onBack,
-                    onOpenModelPicker = { modelPickerOpen = true },
-                    menuItems = listOf(
-                        DroshMenuItem(
-                            label = stringResource(R.string.agent_rename),
-                            id = "rename",
-                            icon = DroshIcons.Pencil,
+        ProvideAgentMotion(motion) {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(DroshBackground),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    ChatPillRow(
+                        modelLabel = providerState.selectedModelId.ifEmpty {
+                            providerState.models.firstOrNull()?.id ?: stringResource(R.string.agent_select_model)
+                        },
+                        onBack = onBack,
+                        onOpenModelPicker = { modelPickerOpen = true },
+                        menuItems = listOf(
+                            DroshMenuItem(
+                                label = stringResource(R.string.agent_rename),
+                                id = "rename",
+                                icon = DroshIcons.Pencil,
+                            ),
+                            DroshMenuItem(
+                                label = stringResource(R.string.agent_terminal_history),
+                                id = "history",
+                                icon = DroshIcons.Terminal,
+                            ),
+                            DroshMenuItem(
+                                label = stringResource(R.string.agent_delete_session),
+                                id = "delete",
+                                icon = DroshIcons.Trash2,
+                            ),
                         ),
-                        DroshMenuItem(
-                            label = stringResource(R.string.agent_terminal_history),
-                            id = "history",
-                            icon = DroshIcons.Terminal,
-                        ),
-                        DroshMenuItem(
-                            label = stringResource(R.string.agent_delete_session),
-                            id = "delete",
-                            icon = DroshIcons.Trash2,
-                        ),
-                    ),
-                    onMenuItemClick = { item ->
-                        when (item.id) {
-                            "rename" -> renaming = true
-                            "history" -> sheetOpen = true
-                            "delete" -> deleting = true
-                        }
-                    },
-                )
-
-                providerState.error?.let { message ->
-                    ErrorBanner(
-                        message = message,
-                        onDismiss = viewModel::dismissError,
-                        onFix = onOpenSettings,
-                    )
-                }
-
-                // A retry the loop is working through, not an error. Showing it as one
-                // would tell the user something failed when the system is doing exactly
-                // what it should.
-                retrying?.let { notice -> RetryBanner(notice = notice) }
-
-                // A run that ended badly, with the one action that helps.
-                failure?.let { message ->
-                    FailureCard(
-                        message = message,
-                        onRetry = viewModel::retry,
-                        onDismiss = viewModel::dismissFailure,
-                    )
-                }
-
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .hazeSource(glass.state),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    items(groupedTranscript, key = { rowKey(it) }) { row ->
-                        when (row) {
-                            is TranscriptRow.Turn -> TurnBlock(
-                                prompt = row.prompt,
-                                steps = row.steps,
-                                onAnswer = viewModel::answer,
-                                onCopy = clipboard,
-                                onShare = { picked ->
-                                    scope.launch { shareText(context, picked) }
-                                },
-                                onRetry = viewModel::retry,
-                                onEdit = { draft ->
-                                    composerDraft = draft
-                                    composerFocusRequest += 1
-                                },
-                                onInspectTool = { tool ->
-                                    // A search row opens the results sheet rather
-                                    // than its raw output: the tool's text is
-                                    // written for a model, and the user asked a
-                                    // question rather than for a transcript of the
-                                    // request that answered it.
-                                    val search = searchOutcomeOf(tool)
-                                    if (search != null) inspectingSearch = search else inspecting = tool
-                                },
-                            )
-
-                            is TranscriptRow.Single -> MessageRow(
-                                message = row.message,
-                                onAnswer = viewModel::answer,
-                                onCopy = clipboard,
-                                onShare = { picked ->
-                                    scope.launch { shareText(context, picked) }
-                                },
-                                onRetry = viewModel::retry,
-                                onEdit = { draft ->
-                                    composerDraft = draft
-                                    composerFocusRequest += 1
-                                },
-                                onInspectTool = { tool ->
-                                    val search = searchOutcomeOf(tool)
-                                    if (search != null) inspectingSearch = search else inspecting = tool
-                                },
-                            )
-                        }
-                    }
-
-                    // The sources go at the end of the transcript rather than in
-                    // a panel pinned under it: a pinned panel would take the
-                    // bottom of the screen for the whole conversation whether or
-                    // not anything was searched, and would hold the answer itself
-                    // out of view.
-                    if (sources.isNotEmpty()) {
-                        item(key = "sources") {
-                            AgentSourcesSection(
-                                sources = sources,
-                                onOpen = { url -> linkToOpen = url },
-                                onShare = { picked ->
-                                    scope.launch { shareSource(context, picked) }
-                                },
-                            )
-                        }
-                    }
-
-                    if (messages.isEmpty()) {
-                        item(key = "hint") { ChatEmptyHint() }
-                    }
-                }
-
-                if (!usage.isEmpty) {
-                    UsageStrip(usage = usage)
-                }
-
-                AgentAttachmentChips(
-                    attachments = attachments,
-                    onRemove = { gone -> attachments = attachments - gone },
-                )
-
-                AgentInputBar(
-                    running = running,
-                    draft = composerDraft,
-                    onDraftChange = { composerDraft = it },
-                    onSend = { text ->
-                        composerDraft = ""
-                        // Rendered in here rather than held in the draft: a photo
-                        // is a few hundred kilobytes of base64, and a text field
-                        // carrying that re-lays-out on every keystroke.
-                        val body = buildString {
-                            append(text)
-                            if (attachments.isNotEmpty()) {
-                                if (text.isNotBlank()) append("\n\n")
-                                attachments.forEach { attachment ->
-                                    append(attachment.renderIntoPrompt())
-                                    append("\n\n")
-                                }
+                        onMenuItemClick = { item ->
+                            when (item.id) {
+                                "rename" -> renaming = true
+                                "history" -> sheetOpen = true
+                                "delete" -> deleting = true
                             }
-                        }.trim()
-                        attachments = emptyList()
-                        viewModel.send(body)
-                    },
-                    onStop = viewModel::stop,
-                    focusRequest = composerFocusRequest,
-                    onAttachClick = { attachSheetOpen = true },
-                    // A prompt with nothing typed in is still sendable when a
-                    // picture is attached: that is a screenshot on its own.
-                    canSendWithNothingTyped = attachments.isNotEmpty(),
-                )
-            }
+                        },
+                    )
 
-            // ── overlays ──
+                    providerState.error?.let { message ->
+                        ErrorBanner(
+                            message = message,
+                            onDismiss = viewModel::dismissError,
+                            onFix = onOpenSettings,
+                        )
+                    }
 
-            if (modelPickerOpen) {
-                ModelPickerSheet(
-                    models = providerState.models,
-                    selectedId = providerState.selectedModelId,
-                    loading = providerState.loadingModels,
-                    onSelect = { id ->
-                        viewModel.selectModel(id)
-                        modelPickerOpen = false
-                    },
-                    onOpenSettings = onOpenSettings,
-                    onDismiss = { modelPickerOpen = false },
-                )
-            }
+                    // A retry the loop is working through, not an error. Showing it as one
+                    // would tell the user something failed when the system is doing exactly
+                    // what it should.
+                    retrying?.let { notice -> RetryBanner(notice = notice) }
 
+                    // A run that ended badly, with the one action that helps.
+                    failure?.let { message ->
+                        FailureCard(
+                            message = message,
+                            onRetry = viewModel::retry,
+                            onDismiss = viewModel::dismissFailure,
+                        )
+                    }
 
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .hazeSource(glass.state),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        items(groupedTranscript, key = { rowKey(it) }) { row ->
+                            when (row) {
+                                is TranscriptRow.Turn -> TurnBlock(
+                                    prompt = row.prompt,
+                                    steps = row.steps,
+                                    onAnswer = viewModel::answer,
+                                    onCopy = clipboard,
+                                    onShare = { picked ->
+                                        scope.launch { shareText(context, picked) }
+                                    },
+                                    onRetry = viewModel::retry,
+                                    onEdit = { draft ->
+                                        composerDraft = draft
+                                        composerFocusRequest += 1
+                                    },
+                                    onInspectTool = { tool ->
+                                        // A search row opens the results sheet rather
+                                        // than its raw output: the tool's text is
+                                        // written for a model, and the user asked a
+                                        // question rather than for a transcript of the
+                                        // request that answered it.
+                                        val search = searchOutcomeOf(tool)
+                                        if (search != null) inspectingSearch = search else inspecting = tool
+                                    },
+                                )
 
-            inspecting?.let { tool ->
-                AgentToolDetailSheet(
-                    visible = true,
-                    title = tool.name,
-                    subtitle = tool.summary,
-                    body = tool.finalOutput ?: tool.output.joinToString("\n"),
-                    state = tool.state,
-                    onDismiss = { inspecting = null },
-                    onCopy = clipboard,
-                )
-            }
+                                is TranscriptRow.Single -> MessageRow(
+                                    message = row.message,
+                                    onAnswer = viewModel::answer,
+                                    onCopy = clipboard,
+                                    onShare = { picked ->
+                                        scope.launch { shareText(context, picked) }
+                                    },
+                                    onRetry = viewModel::retry,
+                                    onEdit = { draft ->
+                                        composerDraft = draft
+                                        composerFocusRequest += 1
+                                    },
+                                    onInspectTool = { tool ->
+                                        val search = searchOutcomeOf(tool)
+                                        if (search != null) inspectingSearch = search else inspecting = tool
+                                    },
+                                )
+                            }
+                        }
 
-            inspectingSearch?.let { outcome ->
-                AgentSearchSheet(
-                    outcome = outcome,
-                    onOpen = { url -> linkToOpen = url },
-                    onDismiss = { inspectingSearch = null },
-                )
-            }
+                        // The sources go at the end of the transcript rather than in
+                        // a panel pinned under it: a pinned panel would take the
+                        // bottom of the screen for the whole conversation whether or
+                        // not anything was searched, and would hold the answer itself
+                        // out of view.
+                        if (sources.isNotEmpty()) {
+                            item(key = "sources") {
+                                AgentSourcesSection(
+                                    sources = sources,
+                                    onOpen = { url -> linkToOpen = url },
+                                    onShare = { picked ->
+                                        scope.launch { shareSource(context, picked) }
+                                    },
+                                )
+                            }
+                        }
 
-            if (attachSheetOpen) {
-                AgentAttachSheet(
-                    webSearchEnabled = webSearchOn,
-                    onWebSearchChange = attachSettings::setWebSearch,
-                    // The per-model choice wins because that is the one the loop
-                    // actually sends; the file's copy is the shell-readable
-                    // mirror of it and the fallback when no model has been picked
-                    // yet.
-                    effort = providerState.selectedEffort
-                        ?: savedEffort.takeIf { it.isNotBlank() },
-                    // The catalog's own list is the source of truth: it is what
-                    // the protocol can actually send for this model, so offering
-                    // a level the endpoint rejects would be offering a lie.
-                    efforts = effortLevels,
-                    onEffortChange = { level ->
-                        viewModel.selectEffort(level)
-                        attachSettings.setEffort(level)
-                    },
-                    sessionLog = sessionLog,
-                    // The picker is the same feature the terminal used to host,
-                    // and the terminal no longer does: reading a session is the
-                    // agent's business, and its + sheet is where the user is
-                    // looking for it.
-                    logSource = sessionLogSource,
-                    logSessions = sessionLogTargets,
-                    activeSessionId = activeSessionId,
-                    onAttach = { picked -> attachments = attachments + picked },
-                    onDismiss = { attachSheetOpen = false },
-                )
-            }
+                        if (messages.isEmpty()) {
+                            item(key = "hint") { ChatEmptyHint() }
+                        }
+                    }
 
-            if (sheetOpen) {
-                TerminalHistorySheet(
-                    lines = terminalLines,
-                    sheetVisible = sheetOpen,
-                    onDismiss = { sheetOpen = false },
-                )
-            }
+                    if (!usage.isEmpty) {
+                        UsageStrip(usage = usage)
+                    }
 
-            if (renaming) {
-                RenameChatDialog(
-                    initial = chat?.name.orEmpty(),
-                    onDismiss = { renaming = false },
-                    onConfirm = { name ->
-                        renaming = false
-                        viewModel.rename(name)
-                    },
-                )
-            }
+                    AgentAttachmentChips(
+                        attachments = attachments,
+                        onRemove = { gone -> attachments = attachments - gone },
+                    )
 
-            if (deleting) {
-                DeleteChatDialog(
-                    name = chat?.name ?: stringResource(R.string.agent_chat),
-                    onDismiss = { deleting = false },
-                    onConfirm = {
-                        deleting = false
-                        viewModel.delete(onDeleted = onBack)
-                    },
-                )
-            }
+                    AgentInputBar(
+                        running = running,
+                        draft = composerDraft,
+                        onDraftChange = { composerDraft = it },
+                        onSend = { text ->
+                            composerDraft = ""
+                            // Rendered in here rather than held in the draft: a photo
+                            // is a few hundred kilobytes of base64, and a text field
+                            // carrying that re-lays-out on every keystroke.
+                            val body = buildString {
+                                append(text)
+                                if (attachments.isNotEmpty()) {
+                                    if (text.isNotBlank()) append("\n\n")
+                                    attachments.forEach { attachment ->
+                                        append(attachment.renderIntoPrompt())
+                                        append("\n\n")
+                                    }
+                                }
+                            }.trim()
+                            attachments = emptyList()
+                            viewModel.send(body)
+                        },
+                        onStop = viewModel::stop,
+                        focusRequest = composerFocusRequest,
+                        onAttachClick = { attachSheetOpen = true },
+                        // A prompt with nothing typed in is still sendable when a
+                        // picture is attached: that is a screenshot on its own.
+                        canSendWithNothingTyped = attachments.isNotEmpty(),
+                    )
+                }
 
-            // One confirmation for every link on the screen. Held here rather
-            // than inside the sources section or the search sheet, so both ask
-            // the same question in the same words: two wordings for one decision
-            // is how a user learns which of them to trust.
-            linkToOpen?.let { url ->
-                LeaveAppDialog(url = url, onDismiss = { linkToOpen = null })
+                // ── overlays ──
+
+                if (modelPickerOpen) {
+                    ModelPickerSheet(
+                        models = providerState.models,
+                        selectedId = providerState.selectedModelId,
+                        loading = providerState.loadingModels,
+                        onSelect = { id ->
+                            viewModel.selectModel(id)
+                            modelPickerOpen = false
+                        },
+                        onOpenSettings = onOpenSettings,
+                        onDismiss = { modelPickerOpen = false },
+                    )
+                }
+
+                inspecting?.let { tool ->
+                    AgentToolDetailSheet(
+                        visible = true,
+                        title = tool.name,
+                        subtitle = tool.summary,
+                        body = tool.finalOutput ?: tool.output.joinToString("\n"),
+                        state = tool.state,
+                        onDismiss = { inspecting = null },
+                        onCopy = clipboard,
+                    )
+                }
+
+                inspectingSearch?.let { outcome ->
+                    AgentSearchSheet(
+                        outcome = outcome,
+                        onOpen = { url -> linkToOpen = url },
+                        onDismiss = { inspectingSearch = null },
+                    )
+                }
+
+                if (attachSheetOpen) {
+                    AgentAttachSheet(
+                        webSearchEnabled = webSearchOn,
+                        onWebSearchChange = attachSettings::setWebSearch,
+                        // The per-model choice wins because that is the one the loop
+                        // actually sends; the file's copy is the shell-readable
+                        // mirror of it and the fallback when no model has been picked
+                        // yet.
+                        effort = providerState.selectedEffort
+                            ?: savedEffort.takeIf { it.isNotBlank() },
+                        // The catalog's own list is the source of truth: it is what
+                        // the protocol can actually send for this model, so offering
+                        // a level the endpoint rejects would be offering a lie.
+                        efforts = effortLevels,
+                        onEffortChange = { level ->
+                            viewModel.selectEffort(level)
+                            attachSettings.setEffort(level)
+                        },
+                        sessionLog = sessionLog,
+                        // The picker is the same feature the terminal used to host,
+                        // and the terminal no longer does: reading a session is the
+                        // agent's business, and its + sheet is where the user is
+                        // looking for it.
+                        logSource = sessionLogSource,
+                        logSessions = sessionLogTargets,
+                        activeSessionId = activeSessionId,
+                        onAttach = { picked -> attachments = attachments + picked },
+                        onDismiss = { attachSheetOpen = false },
+                    )
+                }
+
+                if (sheetOpen) {
+                    TerminalHistorySheet(
+                        lines = terminalLines,
+                        sheetVisible = sheetOpen,
+                        onDismiss = { sheetOpen = false },
+                    )
+                }
+
+                if (renaming) {
+                    RenameChatDialog(
+                        initial = chat?.name.orEmpty(),
+                        onDismiss = { renaming = false },
+                        onConfirm = { name ->
+                            renaming = false
+                            viewModel.rename(name)
+                        },
+                    )
+                }
+
+                if (deleting) {
+                    DeleteChatDialog(
+                        name = chat?.name ?: stringResource(R.string.agent_chat),
+                        onDismiss = { deleting = false },
+                        onConfirm = {
+                            deleting = false
+                            viewModel.delete(onDeleted = onBack)
+                        },
+                    )
+                }
+
+                // One confirmation for every link on the screen. Held here rather
+                // than inside the sources section or the search sheet, so both ask
+                // the same question in the same words: two wordings for one decision
+                // is how a user learns which of them to trust.
+                linkToOpen?.let { url ->
+                    LeaveAppDialog(url = url, onDismiss = { linkToOpen = null })
+                }
             }
         }
-      }
     }
 }
 

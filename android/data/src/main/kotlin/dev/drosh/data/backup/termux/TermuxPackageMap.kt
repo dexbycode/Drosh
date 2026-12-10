@@ -262,10 +262,9 @@ object TermuxPackageMap {
      * Internal because the heuristic is a rule of [classify], not a second
      * public way to talk about the table.
      */
-    internal fun isTermuxOwned(name: String): Boolean =
-        name.startsWith("termux-") ||
-            name.endsWith("-repo") ||
-            name in TERMUX_OWNED_PACKAGES
+    internal fun isTermuxOwned(name: String): Boolean = name.startsWith("termux-") ||
+        name.endsWith("-repo") ||
+        name in TERMUX_OWNED_PACKAGES
 
     /**
      * Why a Termux-minted name was reported as unmappable, or `null` when

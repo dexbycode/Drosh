@@ -4,18 +4,18 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import dagger.hilt.android.HiltAndroidApp
 import dev.drosh.core.AppLocale
 import dev.drosh.data.session.SessionManagerAdapter
-import dev.drosh.terminal.engine.native.NativeLibraries
 import dev.drosh.domain.settings.SettingsStore
-import dagger.hilt.android.HiltAndroidApp
+import dev.drosh.terminal.engine.native.NativeLibraries
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * Application entry — `@HiltAndroidApp` triggers Hilt's code generation for the
@@ -32,6 +32,7 @@ import javax.inject.Inject
 class DroshApplication : Application() {
 
     @Inject lateinit var sessionManagerAdapter: SessionManagerAdapter
+
     @Inject lateinit var settingsStore: SettingsStore
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.applyLocale(base, ""))
@@ -61,4 +62,3 @@ class DroshApplication : Application() {
         ContextCompat.startForegroundService(this, Intent(this, TerminalService::class.java))
     }
 }
-

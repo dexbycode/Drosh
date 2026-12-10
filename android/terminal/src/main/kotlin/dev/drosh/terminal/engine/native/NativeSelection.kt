@@ -61,7 +61,12 @@ object NativeSelection {
     ): IntArray? {
         if (handle == 0L || !NativeLibraries.ensureLoaded()) return null
         return nativeSelectionDrag(
-            handle, row, column, columns, cellWidth, screenHeight,
+            handle,
+            row,
+            column,
+            columns,
+            cellWidth,
+            screenHeight,
         )
     }
 

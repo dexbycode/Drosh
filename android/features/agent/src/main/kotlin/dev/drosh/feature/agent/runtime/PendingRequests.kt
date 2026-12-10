@@ -35,10 +35,9 @@ internal class PendingRequests {
     private val pending = mutableMapOf<String, Entry>()
 
     /** Register a request for [chatId] and return the handle to await it with. */
-    fun register(approvalId: String, chatId: String): CompletableDeferred<ApprovalDecision> =
-        CompletableDeferred<ApprovalDecision>().also { waiter ->
-            synchronized(pending) { pending[approvalId] = Entry(chatId, waiter) }
-        }
+    fun register(approvalId: String, chatId: String): CompletableDeferred<ApprovalDecision> = CompletableDeferred<ApprovalDecision>().also { waiter ->
+        synchronized(pending) { pending[approvalId] = Entry(chatId, waiter) }
+    }
 
     /**
      * Deliver an answer.

@@ -77,10 +77,14 @@ internal object ThemeToml {
                 foreground = getString("palette", "foreground", base.palette.foreground),
                 cursor = getString("palette", "cursor", base.palette.cursor),
                 selectionBackground = getString(
-                    "palette", "selection_background", base.palette.selectionBackground,
+                    "palette",
+                    "selection_background",
+                    base.palette.selectionBackground,
                 ),
                 selectionForeground = getString(
-                    "palette", "selection_foreground", base.palette.selectionForeground,
+                    "palette",
+                    "selection_foreground",
+                    base.palette.selectionForeground,
                 ),
                 accent = getString("palette", "accent", base.palette.accent),
                 black = getString("palette", "black", base.palette.black),

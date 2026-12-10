@@ -27,11 +27,9 @@ class TomlDocument {
     fun sectionNames(): List<String> = sections.keys.toList()
 
     /** Keys of [section] in order, or an empty list when the section is absent. */
-    fun keysOf(section: String): List<String> =
-        sections[section]?.keys?.toList() ?: emptyList()
+    fun keysOf(section: String): List<String> = sections[section]?.keys?.toList() ?: emptyList()
 
-    fun getString(section: String, key: String, default: String): String =
-        getStringOrNull(section, key) ?: default
+    fun getString(section: String, key: String, default: String): String = getStringOrNull(section, key) ?: default
 
     /**
      * The raw string at [section].[key], or null when the key is absent or
@@ -41,20 +39,15 @@ class TomlDocument {
      * null, and a "" would have to be distinguished from a real value that
      * happens to be empty.
      */
-    fun getStringOrNull(section: String, key: String): String? =
-        (sections[section]?.get(key) as? TomlValue.Str)?.value
+    fun getStringOrNull(section: String, key: String): String? = (sections[section]?.get(key) as? TomlValue.Str)?.value
 
-    fun getInt(section: String, key: String, default: Int): Int =
-        (sections[section]?.get(key) as? TomlValue.Int)?.value ?: default
+    fun getInt(section: String, key: String, default: Int): Int = (sections[section]?.get(key) as? TomlValue.Int)?.value ?: default
 
-    fun getFloat(section: String, key: String, default: Float): Float =
-        (sections[section]?.get(key) as? TomlValue.Float)?.value ?: default
+    fun getFloat(section: String, key: String, default: Float): Float = (sections[section]?.get(key) as? TomlValue.Float)?.value ?: default
 
-    fun getBoolean(section: String, key: String, default: Boolean): Boolean =
-        (sections[section]?.get(key) as? TomlValue.Bool)?.value ?: default
+    fun getBoolean(section: String, key: String, default: Boolean): Boolean = (sections[section]?.get(key) as? TomlValue.Bool)?.value ?: default
 
-    fun getStringList(section: String, key: String, default: List<String>): List<String> =
-        (sections[section]?.get(key) as? TomlValue.StrList)?.value ?: default
+    fun getStringList(section: String, key: String, default: List<String>): List<String> = (sections[section]?.get(key) as? TomlValue.StrList)?.value ?: default
 
     /**
      * True when [section] holds [key] at all, whatever its type.
@@ -64,8 +57,7 @@ class TomlDocument {
      * unreadable" — which matters for migration, where a half-written file
      * must not be mistaken for a fresh install.
      */
-    fun contains(section: String, key: String): Boolean =
-        sections[section]?.containsKey(key) == true
+    fun contains(section: String, key: String): Boolean = sections[section]?.containsKey(key) == true
 
     fun putString(section: String, key: String, value: String) {
         tableFor(section)[key] = TomlValue.Str(value)
@@ -87,8 +79,7 @@ class TomlDocument {
         tableFor(section)[key] = TomlValue.StrList(value.toList())
     }
 
-    private fun tableFor(section: String): LinkedHashMap<String, TomlValue> =
-        sections.getOrPut(section) { LinkedHashMap() }
+    private fun tableFor(section: String): LinkedHashMap<String, TomlValue> = sections.getOrPut(section) { LinkedHashMap() }
 
     /**
      * Renders the document.
@@ -210,7 +201,10 @@ class TomlDocument {
                 var i = 1
                 while (i < rest.length) {
                     val c = rest[i]
-                    if (c == '\\') { i += 2; continue }
+                    if (c == '\\') {
+                        i += 2
+                        continue
+                    }
                     if (c == '"') break
                     i++
                 }
@@ -284,8 +278,7 @@ class TomlDocument {
         }
 
         class StrList(val value: List<String>) : TomlValue {
-            override fun render(): String =
-                value.joinToString(", ", "[", "]") { "\"" + it.escape() + "\"" }
+            override fun render(): String = value.joinToString(", ", "[", "]") { "\"" + it.escape() + "\"" }
         }
     }
 }

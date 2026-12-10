@@ -6,6 +6,7 @@ import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.ThemeIndex
 import dev.drosh.domain.settings.ThemeIndexEntry
 import dev.drosh.domain.settings.ThemeRepository
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 /**
  * The order of the two writes that make a theme real.
@@ -202,14 +202,11 @@ class ApplyThemeTest {
         /** The themes written to disk, in order. */
         val saved = mutableListOf<DroshTheme>()
 
-        override suspend fun index(force: Boolean): Result<ThemeIndex> =
-            Result.success(ThemeIndex())
+        override suspend fun index(force: Boolean): Result<ThemeIndex> = Result.success(ThemeIndex())
 
-        override suspend fun install(entry: ThemeIndexEntry): Result<DroshTheme> =
-            Result.failure(IOException("not used"))
+        override suspend fun install(entry: ThemeIndexEntry): Result<DroshTheme> = Result.failure(IOException("not used"))
 
-        override suspend fun installFromUrl(url: String): Result<DroshTheme> =
-            Result.failure(IOException("not used"))
+        override suspend fun installFromUrl(url: String): Result<DroshTheme> = Result.failure(IOException("not used"))
 
         override suspend fun saveCustom(theme: DroshTheme): Result<DroshTheme> {
             recorder.record("save:${theme.id}")

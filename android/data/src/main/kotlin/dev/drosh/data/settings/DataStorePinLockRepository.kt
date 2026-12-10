@@ -1,14 +1,14 @@
 package dev.drosh.data.settings
 
 import android.content.SharedPreferences
+import dev.drosh.data.di.SecurityModule.PinPref
 import dev.drosh.domain.settings.PinLockRepository
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
-import dev.drosh.data.di.SecurityModule.PinPref
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * EncryptedSharedPreferences-backed impl of [PinLockRepository].
@@ -70,8 +70,7 @@ class DataStorePinLockRepository @Inject constructor(
         _enabled.value = enabled && isPinStored()
     }
 
-    private fun isPinStored(): Boolean =
-        prefs.contains(KEY_PIN_HASH) && prefs.getBoolean(KEY_PIN_ENABLED, false)
+    private fun isPinStored(): Boolean = prefs.contains(KEY_PIN_HASH) && prefs.getBoolean(KEY_PIN_ENABLED, false)
 
     private fun sha256Hex(input: String): String {
         val md = MessageDigest.getInstance("SHA-256")

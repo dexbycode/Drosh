@@ -1,8 +1,5 @@
 package dev.drosh.feature.agent.ui
 
-import dev.drosh.ui.components.glassRow
-import dev.drosh.ui.components.FlatButton
-import dev.drosh.ui.components.TOUCH_TARGET
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,18 +33,20 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.agent.AgentChat
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshSurfaceLow
 import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.agent.AgentChat
 import dev.drosh.ui.R
+import dev.drosh.ui.components.FlatButton
+import dev.drosh.ui.components.TOUCH_TARGET
+import dev.drosh.ui.components.glassRow
 
 /**
  * Rename a chat.

@@ -6,16 +6,16 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import dev.drosh.domain.agent.Tool
 import dev.drosh.feature.agent.tool.GuestPaths
 import dev.drosh.feature.agent.tool.impl.AskUserTool
 import dev.drosh.feature.agent.tool.impl.GrepTool
+import dev.drosh.feature.agent.tool.impl.MoveFileTool
 import dev.drosh.feature.agent.tool.impl.ReadFileTool
 import dev.drosh.feature.agent.tool.impl.ShellTool
-import dev.drosh.feature.agent.tool.impl.MoveFileTool
 import dev.drosh.feature.agent.tool.impl.UpdateTodoTool
 import dev.drosh.feature.agent.tool.impl.WebSearchTool
 import dev.drosh.feature.agent.tool.impl.WriteFileTool
-import dev.drosh.domain.agent.Tool
 import dev.drosh.linux.UbuntuBootstrap
 import javax.inject.Singleton
 
@@ -79,8 +79,7 @@ abstract class AgentToolsModule {
          */
         @Provides
         @Singleton
-        fun provideGuestPaths(ubuntuBootstrap: UbuntuBootstrap): GuestPaths =
-            GuestPaths(ubuntuBootstrap.rootfsDir, DEFAULT_WORKING_DIRECTORY)
+        fun provideGuestPaths(ubuntuBootstrap: UbuntuBootstrap): GuestPaths = GuestPaths(ubuntuBootstrap.rootfsDir, DEFAULT_WORKING_DIRECTORY)
 
         /** The guest home, which is where a session starts. */
         private const val DEFAULT_WORKING_DIRECTORY = "/home"

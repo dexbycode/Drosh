@@ -8,11 +8,11 @@ import dev.drosh.domain.ssh.SshCredentialVault
 import dev.drosh.domain.ssh.SshHost
 import dev.drosh.domain.ssh.SshHostRepository
 import dev.drosh.domain.ssh.SshSessionLauncher
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.util.UUID
-import javax.inject.Inject
 
 /**
  * State for the SSH home screen: saved hosts, add-host form, connection state.

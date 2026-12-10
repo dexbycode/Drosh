@@ -12,13 +12,13 @@ import dev.drosh.domain.agent.AgentWarning
 import dev.drosh.domain.agent.AttachmentKind
 import dev.drosh.domain.agent.AttachmentLimits
 import dev.drosh.domain.agent.MessageAttachment
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Turns a picked document into something a provider can be sent.
@@ -314,26 +314,24 @@ object AgentAttachmentReader {
      * Null rather than a truncated read on purpose: half a video base64ed and
      * sent is a request the provider accepts and answers nonsense about.
      */
-    private fun readCapped(context: Context, uri: Uri, limit: Int): ByteArray? =
-        openStream(context, uri).use { stream ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(READ_CHUNK)
-            var total = 0
-            while (true) {
-                val read = stream.read(buffer)
-                if (read < 0) break
-                total += read
-                if (total > limit) return null
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray().takeIf { it.isNotEmpty() }
+    private fun readCapped(context: Context, uri: Uri, limit: Int): ByteArray? = openStream(context, uri).use { stream ->
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(READ_CHUNK)
+        var total = 0
+        while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > limit) return null
+            out.write(buffer, 0, read)
         }
+        out.toByteArray().takeIf { it.isNotEmpty() }
+    }
 
     // ── shared ─────────────────────────────────────────────────────────────
 
-    private fun openStream(context: Context, uri: Uri): InputStream =
-        context.contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("The picked document could not be opened")
+    private fun openStream(context: Context, uri: Uri): InputStream = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalStateException("The picked document could not be opened")
 
     /**
      * The name a user would recognise.

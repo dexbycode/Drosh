@@ -2,47 +2,37 @@ package dev.drosh
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import dev.drosh.core.AppLocale
-import dev.drosh.core.TerminalConstants
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshSurfaceVariant
-import dev.drosh.theme.DroshPrimary
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import androidx.core.view.WindowCompat
-import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,83 +40,87 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.launch
+import androidx.navigation.navArgument
+import dagger.hilt.android.AndroidEntryPoint
+import dev.drosh.core.AppLocale
+import dev.drosh.core.TerminalConstants
 import dev.drosh.data.session.SessionManagerAdapter
 import dev.drosh.data.settings.toml.readStoredLocaleTag
-import dev.drosh.domain.settings.AutoLockTimeout
-import dev.drosh.domain.settings.PinLockRepository
-import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.domain.settings.SettingsRepository
-import dev.drosh.domain.settings.toMillis
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.session.ObserveActiveSessionUseCase
+import dev.drosh.domain.settings.AutoLockTimeout
+import dev.drosh.domain.settings.PinLockRepository
+import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.domain.settings.ThemeMode
+import dev.drosh.domain.settings.toMillis
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
-import dev.drosh.feature.editor.EditorScreen
-import dev.drosh.terminal.session.ExtraKeyState
-import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.feature.terminal.TerminalSessionLogSource
-import dev.drosh.linux.UbuntuSetupState
-import dev.drosh.ui.setup.SetupFlowScreen
-import dev.drosh.ui.setup.SetupRecoveryScreen
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshFonts
-import dev.drosh.domain.settings.ThemeMode
-import android.content.res.Configuration
-import androidx.compose.runtime.CompositionLocalProvider
-import dev.drosh.ui.LocalDroshActivity
-import dev.drosh.ui.ProvideLocale
-import java.util.Locale
-import dev.drosh.ui.splash.SplashScreen
-import dev.drosh.feature.terminal.TerminalScreen
-import dev.drosh.ui.pin.PinEntryScreen
-import dev.drosh.ui.theme.DroshAppTheme
 import dev.drosh.feature.agent.ui.AgentChatScreen
 import dev.drosh.feature.agent.ui.AgentHomeScreen
-import dev.drosh.ui.settings.AboutCategory
-import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.ui.settings.KeyboardCategory
-import dev.drosh.ui.settings.SecurityCategory
-import dev.drosh.ui.settings.SettingsCategoryRoute
-import dev.drosh.ui.updates.UpdatesCategory
-import dev.drosh.ui.settings.OnSettingsUpdate
-import dev.drosh.ui.settings.SettingsHomeScreen
+import dev.drosh.feature.editor.EditorScreen
+import dev.drosh.feature.terminal.TerminalScreen
+import dev.drosh.feature.terminal.TerminalSessionLogSource
+import dev.drosh.linux.UbuntuSetupState
+import dev.drosh.terminal.session.ExtraKeyState
+import dev.drosh.terminal.session.TerminalSessionCoordinator
+import dev.drosh.theme.DroshBackground
+import dev.drosh.theme.DroshFonts
+import dev.drosh.theme.DroshPrimary
+import dev.drosh.theme.DroshSurfaceVariant
+import dev.drosh.theme.DroshText
+import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.LocalDroshActivity
+import dev.drosh.ui.ProvideLocale
+import dev.drosh.ui.backup.BackupRestoreRoute
+import dev.drosh.ui.keyboard.KeyboardWindowModeState
+import dev.drosh.ui.pin.PinEntryScreen
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.session.SessionSwitcherViewModel
+import dev.drosh.ui.settings.AboutCategory
+import dev.drosh.ui.settings.FontStoreScreen
+import dev.drosh.ui.settings.GeneralCategory
+import dev.drosh.ui.settings.KeyboardCategory
+import dev.drosh.ui.settings.OnSettingsUpdate
+import dev.drosh.ui.settings.SecurityCategory
+import dev.drosh.ui.settings.SettingsCategoryRoute
+import dev.drosh.ui.settings.SettingsHomeScreen
 import dev.drosh.ui.settings.SettingsViewModel
 import dev.drosh.ui.settings.ShellCategory
 import dev.drosh.ui.settings.TerminalCategory
-import dev.drosh.ui.settings.FontStoreScreen
-import dev.drosh.ui.settings.GeneralCategory
 import dev.drosh.ui.settings.ThemeStoreScreen
-import dev.drosh.ui.backup.BackupRestoreRoute
-import androidx.hilt.navigation.compose.hiltViewModel
-import dagger.hilt.android.AndroidEntryPoint
+import dev.drosh.ui.setup.SetupFlowScreen
+import dev.drosh.ui.setup.SetupRecoveryScreen
+import dev.drosh.ui.splash.SplashScreen
+import dev.drosh.ui.theme.DroshAppTheme
+import dev.drosh.ui.updates.UpdatesCategory
+import java.util.Locale
 import javax.inject.Inject
-import android.content.BroadcastReceiver
-
-import android.content.IntentFilter
-import dev.drosh.ui.keyboard.KeyboardWindowModeState
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -139,10 +133,15 @@ class MainActivity : ComponentActivity() {
     }
 
     @Inject lateinit var terminalManager: TerminalSessionCoordinator
+
     @Inject lateinit var firstLaunchUseCase: ObserveFirstLaunchUseCase
+
     @Inject lateinit var triggerBootstrap: TriggerBootstrapUseCase
+
     @Inject lateinit var extraKeyState: ExtraKeyState
+
     @Inject lateinit var pinLock: PinLockRepository
+
     @Inject lateinit var settingsStore: SettingsStore
 
     /**
@@ -184,7 +183,9 @@ class MainActivity : ComponentActivity() {
 
     /** Digits the entry screens wait for, from the settings file. */
     private var pinLength = PinLockRepository.PIN_LENGTH
+
     @Inject lateinit var sessionManagerAdapter: SessionManagerAdapter
+
     @Inject lateinit var settingsRepository: SettingsRepository
 
     /** The repository path the session grid's "+" button creates sessions through. */
@@ -322,7 +323,8 @@ class MainActivity : ComponentActivity() {
             sessionManagerAdapter.activeIdFlow.first { it != null }
             if (notificationPermissionRequested) return@launch
             val granted = ContextCompat.checkSelfPermission(
-                this@MainActivity, Manifest.permission.POST_NOTIFICATIONS,
+                this@MainActivity,
+                Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
             if (granted) return@launch
             notificationPermissionRequested = true
@@ -396,7 +398,7 @@ class MainActivity : ComponentActivity() {
                     WindowCompat.getInsetsController(window, window.decorView)
                         .show(
                             WindowInsetsCompat.Type.statusBars() or
-                                WindowInsetsCompat.Type.navigationBars()
+                                WindowInsetsCompat.Type.navigationBars(),
                         )
                 }
             }
@@ -691,7 +693,6 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun DroshNavGraph(navController: NavHostController, coroutineScope: CoroutineScope) {
-
         var firstCompleted by rememberSaveable { mutableStateOf<Boolean?>(null) }
         var settingsReady by remember { mutableStateOf(false) }
         var pinEnabled by remember { mutableStateOf(false) }
@@ -838,7 +839,6 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-
             composable("agent_home") {
                 AgentHomeScreen(
                     onOpenChat = { id -> navController.navigate("agent_chat/$id") },
@@ -968,8 +968,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Blank means "follow the system", where no override applies. */
-private fun String.toLocaleOrNull() =
-    takeIf { it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it) }
+private fun String.toLocaleOrNull() = takeIf { it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it) }
 
 /**
  * Set once this process has asked to show notifications.
@@ -1078,7 +1077,7 @@ private fun hideBarsOnOtherWindows() {
                         WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     hide(
                         WindowInsetsCompat.Type.statusBars() or
-                            WindowInsetsCompat.Type.navigationBars()
+                            WindowInsetsCompat.Type.navigationBars(),
                     )
                 }
             }

@@ -74,7 +74,7 @@ private class DroshMarkdownColors(
 
 // The font families are constructor arguments rather than CompositionLocal
 // reads: the getters below are plain property getters, and a class cannot
-    // make one. `provideMarkdownTheme` reads them once and passes them in.
+// make one. `provideMarkdownTheme` reads them once and passes them in.
 private class DroshMarkdownTypography(
     private val secondary: Color,
     private val sans: FontFamily,
@@ -129,7 +129,7 @@ private class DroshMarkdownPadding : MarkdownPadding {
     // the block quote needs PaddingValues because the bar is padded away from the text,
     // which one number cannot express. blockQuoteBar is Absolute so it is not resolved
     // against a layout direction — the bar sits on the same side in both.
-override val block: Dp get() = 6.dp
+    override val block: Dp get() = 6.dp
     override val list: Dp get() = 4.dp
     override val listItemBottom: Dp get() = 2.dp
     override val indentList: Dp get() = 16.dp
@@ -158,12 +158,11 @@ val CODE_BLOCK_CORNER = 10.dp
  * cannot be resolved for an Android target without vendoring it. See `SyntaxHighlighter`.
  */
 @Composable
-fun droshMarkdownComponents(onCopy: (String) -> Unit): MarkdownComponents =
-    markdownComponents(
-        codeBlock = { model ->
-            DroshCodeBlock(
-                model = model,
-                onCopy = onCopy,
-            )
-        },
-    )
+fun droshMarkdownComponents(onCopy: (String) -> Unit): MarkdownComponents = markdownComponents(
+    codeBlock = { model ->
+        DroshCodeBlock(
+            model = model,
+            onCopy = onCopy,
+        )
+    },
+)

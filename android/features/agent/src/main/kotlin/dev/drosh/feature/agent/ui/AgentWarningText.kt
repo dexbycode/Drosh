@@ -86,7 +86,7 @@ private fun InputModality.labelRes(): Int = when (this) {
 internal fun formatBytes(bytes: Int): String {
     if (bytes < KILOBYTE) return "$bytes B"
     val kilobytes = bytes.toLong() * 100 / KILOBYTE
-    if (kilobytes < 1000) return "${kilobytes} KB"
+    if (kilobytes < 1000) return "$kilobytes KB"
     val megabytes = kilobytes * 100 / 1000
     if (megabytes < 1000) return "${megabytes / 100}.${megabytes % 100 / 10} MB"
     val gigabytes = megabytes * 100 / 1000

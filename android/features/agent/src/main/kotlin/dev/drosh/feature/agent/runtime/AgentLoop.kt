@@ -1,17 +1,13 @@
 package dev.drosh.feature.agent.runtime
 
-import dev.drosh.feature.agent.provider.MediaEncoding
-import dev.drosh.feature.agent.provider.ProviderErrorClassifier
-import dev.drosh.feature.agent.provider.ProviderRegistry
-import dev.drosh.feature.agent.tool.ToolRegistry
 import dev.drosh.domain.agent.AgentEvent
 import dev.drosh.domain.agent.AgentLimits
 import dev.drosh.domain.agent.AgentRequest
 import dev.drosh.domain.agent.AgentRunState
 import dev.drosh.domain.agent.AgentSession
-import dev.drosh.domain.agent.ConversationCompactor
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.ChatAdapter
+import dev.drosh.domain.agent.ConversationCompactor
 import dev.drosh.domain.agent.LlmCredential
 import dev.drosh.domain.agent.LlmMessage
 import dev.drosh.domain.agent.LlmProvider
@@ -23,6 +19,13 @@ import dev.drosh.domain.agent.RunOutcome
 import dev.drosh.domain.agent.ToolDefinition
 import dev.drosh.domain.agent.TranscriptStore
 import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.feature.agent.provider.MediaEncoding
+import dev.drosh.feature.agent.provider.ProviderErrorClassifier
+import dev.drosh.feature.agent.provider.ProviderRegistry
+import dev.drosh.feature.agent.tool.ToolRegistry
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -33,9 +36,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.job
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The agent loop.
@@ -422,13 +422,12 @@ class AgentLoop @Inject constructor(
      * executor's job is to run a tool, and knowing that the badge needs updating
      * is a concern of the run, not of the tool.
      */
-    private fun approvalAwareRelay(downstream: FlowCollector<AgentEvent>) =
-        object : FlowCollector<AgentEvent> {
-            override suspend fun emit(value: AgentEvent) {
-                if (value is AgentEvent.ApprovalRequired) refreshState()
-                downstream.emit(value)
-            }
+    private fun approvalAwareRelay(downstream: FlowCollector<AgentEvent>) = object : FlowCollector<AgentEvent> {
+        override suspend fun emit(value: AgentEvent) {
+            if (value is AgentEvent.ApprovalRequired) refreshState()
+            downstream.emit(value)
         }
+    }
 
     // ── aggregate state ───────────────────────────────────────────────────
 

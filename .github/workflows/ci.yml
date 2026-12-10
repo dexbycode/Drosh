@@ -1,38 +1,68 @@
-name: Build Debug
+name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
-    branches: [main]
+  push:
+    branches:
+      - main
+      - "refactor/**"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Keyed by workflow + ref. Only pull-request runs cancel in progress: a push
+# to main/refactor that is superseded mid-build still publishes its debug APK
+# to the private repo, and cancelling it would lose that build.
 concurrency:
-  group: build-debug-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  native-build:
-    # libdrosh.so and libghostty-vt.so, in the layout jniLibs wants. They are
-    # built by native.yml — the same workflow the Native gate runs — so
-    # the APK and the standalone build are one recipe and one commit. This job
-    # restores the library from a cache keyed on the Rust sources, the engine
-    # script and the NDK, so a change that only touched Kotlin takes seconds.
-    name: native libraries (arm64-v8a)
-    uses: ./.github/workflows/native.yml
-    with:
-      abi: arm64-v8a
-      artifact_name: drosh-jni
-
-  debug:
-    name: Debug APK
-    needs: [native-build]
+  static:
+    name: Static checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+
+    steps:
+      # Depth 1 is enough here: nothing in this job derives a version from
+      # history. The jobs that do (unit, apk) fetch the full history below.
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+
+      # Package paths and file names are part of the architecture, but the
+      # compiler does not care where a file lives. Catch a moved file whose
+      # package did not follow before the Gradle round trip.
+      - name: Check Kotlin layout
+        run: python3 tools/check-kotlin-layout.py
+
+      # An import that names a module the file's own module does not depend
+      # on cannot compile. The Kotlin compiler says so, in a stack trace, after
+      # a full round trip; this says it in one line, before that. It is the
+      # other half of the boundary check: the checker looks at what a module
+      # must not import, this looks at what it imports and cannot see.
+      - name: Check that every module import resolves
+        working-directory: android
+        run: python3 ../tools/check-module-imports.py
+
+      # A Kotlin `external fun` resolves by its fully qualified name, so a
+      # moved class or a renamed function is a link error on a device and
+      # nothing in the build. The engine's JNI surface was moved once without
+      # the Rust side following, and the build stayed green the whole time.
+      - name: Check that every JNI symbol lines up with its Kotlin declaration
+        working-directory: android
+        run: python3 ../tools/check-jni-symbols.py
+
+  unit:
+    name: Unit tests, lint and formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # Full history, because the build derives its versionCode from the
           # commit count (AndroidApplicationConventionPlugin). The default is
@@ -41,8 +71,62 @@ jobs:
           # over a newer one and downgrade the database out from under Room.
           fetch-depth: 0
 
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      # One Gradle invocation: `checkModuleBoundaries` is named explicitly
+      # because `test` does not pull it in (it is wired into `check`, which CI
+      # never runs wholesale) — the layer rules from docs/ARCHITECTURE.md §3
+      # are a gate only when something asks for them. Running all tasks in one
+      # build also avoids paying the configuration cost once per task.
+      - name: Run spotless, lint, boundary check and tests
+        working-directory: android
+        run: |
+          set -euo pipefail
+          ./gradlew spotlessCheck lintDebug checkModuleBoundaries test \
+            --parallel --max-workers=4 --no-daemon --stacktrace
+
+      - name: Upload test and lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unit-test-and-lint-reports
+          path: |
+            android/**/build/reports/tests/**
+            android/**/build/reports/lint-results*.txt
+            android/**/build/reports/lint-results*.html
+            android/**/build/test-results/**
+          if-no-files-found: warn
+          retention-days: 7
+
+  native:
+    name: native libraries (arm64-v8a)
+    uses: ./.github/workflows/native.yml
+    with:
+      abi: arm64-v8a
+      artifact_name: drosh-jni
+
+  apk:
+    name: Debug APK
+    needs: [native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Full history for the commit-count versionCode — see the unit job.
+          fetch-depth: 0
+
       - name: Unpack the native libraries into jniLibs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: drosh-jni
           path: android/terminal/src/main/jniLibs/arm64-v8a
@@ -69,34 +153,33 @@ jobs:
           fi
           ls -l "$dest"
 
-      # chroot-ng — the guest runtime — is not in this repository. It is built
-      # and published by its own project, and the APK carries the published
-      # asset. The tag pins the release; the hash pins the bytes, because the
-      # build is not byte-reproducible (the debug info differs between runs), so
-      # rebuilding it would not give the same file. The hash is the one in the
-      # release's notes.
+      # chroot-ng — the guest runtime — is not built in this repository. It is
+      # built and published by its own project, and the APK carries the
+      # published asset. The tag pins the release; the hash pins the bytes,
+      # because the build is not byte-reproducible (the debug info differs
+      # between runs), so rebuilding it would not give the same file. The hash
+      # is the one in the release's notes. The runtime bytes ship in the
+      # repository and do not change with our code, but the hash is still
+      # checked: a build carrying different bytes is a build nobody can
+      # account for.
       - name: Check the chroot-ng guest runtime
         env:
-          CHROOT_NG_SHA256: 29473e3609c9e7692a3b9ab3613129dbdb46f9a1fa393c52b49fc601d2c7a01e
+          CHROOT_NG_SHA256: 214ed9744d5540afd3504d343dc845519d07cf3de7b2d5f36a189420d6ad2e8e
         run: |
           set -euo pipefail
-          # The runtime ships in the repository: it is a third-party binary that
-          # does not change with our code. The hash is still checked, because
-          # the bytes are the ones a release published and a build that
-          # carries different ones is a build nobody can account for.
           runtime="android/linux/src/main/assets/libchrootng.so"
           test -f "$runtime"
           echo "${CHROOT_NG_SHA256}  ${runtime}" | sha256sum -c -
           ls -l "$runtime"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: Assemble debug
         working-directory: android
@@ -126,7 +209,7 @@ jobs:
 
       - name: Upload Room schema on mismatch
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: room-schema-mismatch
           path: android/data/schemas
@@ -149,7 +232,7 @@ jobs:
       # artifacts are downloadable by anyone with read access.
       - name: Upload debug APK (pull requests)
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: drosh-debug-arm64-v8a-apk
           path: android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk

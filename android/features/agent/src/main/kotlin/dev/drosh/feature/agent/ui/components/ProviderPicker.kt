@@ -1,17 +1,11 @@
 package dev.drosh.feature.agent.ui.components
 
-import dev.drosh.ui.components.glassRow
-import dev.drosh.ui.components.ActionButton
-import dev.drosh.ui.components.IconAction
-import dev.drosh.ui.components.SectionHeader
-import dev.drosh.ui.components.TOUCH_TARGET
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,15 +27,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.domain.agent.ConfigField
 import dev.drosh.domain.agent.LlmModel
 import dev.drosh.domain.agent.LlmProvider
+import dev.drosh.theme.DroshText
+import dev.drosh.theme.DroshTextMuted
+import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.ui.DroshIcons
+import dev.drosh.ui.components.SectionHeader
+import dev.drosh.ui.components.glassRow
 
 /**
  * Searchable pickers over the provider catalog.

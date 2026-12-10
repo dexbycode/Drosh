@@ -58,12 +58,10 @@ fun isRuntimeProcessName(name: String): Boolean {
  * cost of asking twice (and replacing a name the user typed) is higher than the
  * cost of leaving a default in place one tick longer.
  */
-fun isGeneratedSessionName(name: String): Boolean =
-    name.isBlank() || name == DEFAULT_SESSION_NAME || isRuntimeProcessName(name)
+fun isGeneratedSessionName(name: String): Boolean = name.isBlank() || name == DEFAULT_SESSION_NAME || isRuntimeProcessName(name)
 
 /**
  * The name to show for a session: [name] unless it is unusable, in which case
  * [DEFAULT_SESSION_NAME].
  */
-fun displayableSessionName(name: String): String =
-    if (isGeneratedSessionName(name)) DEFAULT_SESSION_NAME else name
+fun displayableSessionName(name: String): String = if (isGeneratedSessionName(name)) DEFAULT_SESSION_NAME else name

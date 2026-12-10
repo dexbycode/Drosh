@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.agent.TerminalLine
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshSuccess
@@ -41,7 +42,6 @@ import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.agent.TerminalLine
 import dev.drosh.ui.R
 
 /**
@@ -239,9 +239,11 @@ private fun TerminalLine.Status.label(): String {
 }
 
 /** Sub-second runs get one decimal; anything longer gets whole seconds. */
-private fun formatDuration(ms: Long): String =
-    if (ms < 1000) "${(ms / 10.0).let { String.format("%.1f", it) }}s"
-    else "${ms / 1000}s"
+private fun formatDuration(ms: Long): String = if (ms < 1000) {
+    "${(ms / 10.0).let { String.format("%.1f", it) }}s"
+} else {
+    "${ms / 1000}s"
+}
 
 /** Shown when the agent has not run anything yet. */
 @Composable

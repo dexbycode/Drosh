@@ -1,14 +1,16 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
-import dev.drosh.domain.agent.ToolCredentialRepository
-import dev.drosh.domain.agent.ToolService
 import dev.drosh.domain.agent.Tool
 import dev.drosh.domain.agent.ToolContext
+import dev.drosh.domain.agent.ToolCredentialRepository
 import dev.drosh.domain.agent.ToolResult
+import dev.drosh.domain.agent.ToolService
 import dev.drosh.domain.agent.intArg
 import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
+import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -22,8 +24,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Web search through Exa.
@@ -201,8 +201,7 @@ class WebSearchTool @Inject constructor(
         }
     }
 
-    private fun JsonObject.stringField(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.stringField(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private companion object {
         const val NAME = "web_search"

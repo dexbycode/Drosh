@@ -166,6 +166,5 @@ internal object Rootfs {
         return archive
     }
 
-    private fun megabytes(bytes: Long): String =
-        String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
+    private fun megabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
 }

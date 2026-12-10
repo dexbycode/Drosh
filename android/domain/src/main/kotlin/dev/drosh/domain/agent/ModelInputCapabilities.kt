@@ -80,8 +80,7 @@ data class ModelInputCapabilities(
      *
      * Unknown is permissive — see the class comment.
      */
-    fun supports(modality: InputModality): Boolean =
-        !isDeclared || modality in declared
+    fun supports(modality: InputModality): Boolean = !isDeclared || modality in declared
 
     /** The modality a MIME type needs, asked about this model. */
     fun supports(mediaType: String): Boolean = supports(InputModality.of(mediaType))
@@ -144,8 +143,7 @@ data class ModelInputCapabilities(
         }
 
         /** The modalities a whole batch of attachments needs. */
-        fun requiredFor(attachments: List<MessageAttachment>): Set<InputModality> =
-            attachments.mapTo(linkedSetOf()) { InputModality.of(it.mediaType) }
+        fun requiredFor(attachments: List<MessageAttachment>): Set<InputModality> = attachments.mapTo(linkedSetOf()) { InputModality.of(it.mediaType) }
 
         /**
          * What the catalog says about one model, addressed the way the UI has it.

@@ -127,67 +127,89 @@ fun provideDroshColors(dark: Boolean, content: @Composable () -> Unit) {
 // value to read outside a composition.
 
 val DroshBackground: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.background
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.background
 
 val DroshSurface: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.surface
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.surface
 
 val DroshSurfaceVariant: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.surfaceVariant
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.surfaceVariant
 
 val DroshSurfaceLow: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.surfaceLow
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.surfaceLow
 
 val DroshSurfaceHigh: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.surfaceHigh
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.surfaceHigh
 
 val DroshSurfaceContainerLowest: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.surfaceContainerLowest
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.surfaceContainerLowest
 
 val DroshOutline: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.outline
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.outline
 
 val DroshBorderSubtle: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.borderSubtle
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.borderSubtle
 
 val DroshPrimary: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.primary
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.primary
 
 val DroshOnPrimary: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.onPrimary
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.onPrimary
 
 val DroshText: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.text
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.text
 
 val DroshTextSecondary: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.textSecondary
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.textSecondary
 
 val DroshTextMuted: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.textMuted
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.textMuted
 
 val DroshTextDisabled: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.textDisabled
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.textDisabled
 
 val DroshSuccess: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.success
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.success
 
 val DroshError: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.error
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.error
 
 val DroshWarning: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.warning
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.warning
 
 val DroshBuild: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.build
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.build
 
 val DroshTile: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.tile
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.tile
 
 val DroshTileSelected: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.tileSelected
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.tileSelected
 
 val DroshTilePressed: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.tilePressed
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.tilePressed
 
 val DroshTrack: Color
-    @Composable @ReadOnlyComposable get() = LocalDroshColors.current.track
+    @Composable @ReadOnlyComposable
+    get() = LocalDroshColors.current.track

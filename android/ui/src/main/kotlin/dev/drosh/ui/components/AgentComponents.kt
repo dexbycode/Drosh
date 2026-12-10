@@ -1,7 +1,5 @@
 package dev.drosh.ui.components
 
-import dev.drosh.ui.components.glassEdge
-import dev.drosh.ui.components.glassRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -9,8 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.ui.R
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshOnPrimary
 import dev.drosh.theme.DroshOutline
@@ -46,6 +43,9 @@ import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.DroshIcons
+import dev.drosh.ui.R
+import dev.drosh.ui.components.glassEdge
+import dev.drosh.ui.components.glassRow
 
 /**
  * Shared pieces of the agent UI.
@@ -122,11 +122,13 @@ fun ActionButton(
         modifier = modifier
             .heightIn(min = BUTTON_HEIGHT)
             .clip(RoundedCornerShape(11.dp))
-            .background(if (enabled) {
-                if (destructive) DroshError else DroshPrimary
-            } else {
-                DroshSurfaceHigh
-            })
+            .background(
+                if (enabled) {
+                    if (destructive) DroshError else DroshPrimary
+                } else {
+                    DroshSurfaceHigh
+                },
+            )
             .glassEdge(RoundedCornerShape(11.dp), strength = if (enabled) 0.6f else 0.8f)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = text },

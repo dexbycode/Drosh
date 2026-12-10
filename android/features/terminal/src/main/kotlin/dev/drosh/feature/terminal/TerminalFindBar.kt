@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.feature.terminal.R
 import dev.drosh.theme.DroshBorderSubtle
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurfaceVariant
@@ -42,7 +43,6 @@ import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.ui.DroshIcons
-import dev.drosh.feature.terminal.R
 
 /**
  * The terminal's find bar: a query, where it is, and a way out.

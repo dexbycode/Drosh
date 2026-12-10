@@ -132,10 +132,13 @@ object TextDiff {
      * `"a\nb\n"` and `"a\nb"` are the same text; naive splitting would report the
      * second as differing from the first by a blank line.
      */
-    private fun splitLines(text: String): List<String> =
-        if (text.isEmpty()) emptyList() else text.split("\n").let { lines ->
+    private fun splitLines(text: String): List<String> = if (text.isEmpty()) {
+        emptyList()
+    } else {
+        text.split("\n").let { lines ->
             if (lines.isNotEmpty() && lines.last().isEmpty()) lines.dropLast(1) else lines
         }
+    }
 
     /**
      * The edit script: every line of the old file, plus every line of the new one,
@@ -143,7 +146,8 @@ object TextDiff {
      */
     private fun buildScript(oldLines: List<String>, newLines: List<String>): List<Line> {
         var prefix = 0
-        while (prefix < oldLines.size && prefix < newLines.size &&
+        while (prefix < oldLines.size &&
+            prefix < newLines.size &&
             oldLines[prefix] == newLines[prefix]
         ) {
             prefix++
@@ -304,6 +308,11 @@ object TextDiff {
     }
 
     /** `12,7` or `12` for an empty range, matching the unified-diff convention. */
-    private fun range(start: Int, count: Int): String =
-        if (count == 0) "$start,0" else if (count == 1) "$start" else "$start,$count"
+    private fun range(start: Int, count: Int): String = if (count == 0) {
+        "$start,0"
+    } else if (count == 1) {
+        "$start"
+    } else {
+        "$start,$count"
+    }
 }

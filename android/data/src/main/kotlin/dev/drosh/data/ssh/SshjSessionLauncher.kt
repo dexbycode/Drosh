@@ -1,13 +1,13 @@
 package dev.drosh.data.ssh
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.domain.ssh.SshCredentialVault
 import dev.drosh.domain.ssh.SshHostRepository
+import dev.drosh.domain.ssh.SshSessionFactory
 import dev.drosh.domain.ssh.SshSessionLauncher
 import dev.drosh.terminal.session.GhosttyTerminal
-import dev.drosh.domain.ssh.SshSessionFactory
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton

@@ -12,7 +12,8 @@ package dev.drosh.domain.settings
 enum class MotdMode {
     Disabled,
     PlainText,
-    Compose;
+    Compose,
+    ;
 
     companion object {
         fun fromString(value: String): MotdMode = entries.find {

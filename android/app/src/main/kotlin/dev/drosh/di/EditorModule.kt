@@ -1,11 +1,11 @@
 package dev.drosh.di
 
-import dev.drosh.data.file.RootfsGuestFileRepository
-import dev.drosh.domain.file.GuestFileRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.drosh.data.file.RootfsGuestFileRepository
+import dev.drosh.domain.file.GuestFileRepository
 import javax.inject.Singleton
 
 /**

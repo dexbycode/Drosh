@@ -37,14 +37,14 @@ internal object MediaEncoding {
     fun accepts(protocol: ProviderKind, kind: AttachmentKind): Boolean = when (protocol) {
         ProviderKind.OPENAI_COMPAT, ProviderKind.OPENAI_RESPONSES -> kind == AttachmentKind.IMAGE
         ProviderKind.ANTHROPIC -> kind == AttachmentKind.IMAGE
-        ProviderKind.GEMINI -> kind == AttachmentKind.IMAGE ||
-            kind == AttachmentKind.VIDEO ||
-            kind == AttachmentKind.AUDIO
+        ProviderKind.GEMINI ->
+            kind == AttachmentKind.IMAGE ||
+                kind == AttachmentKind.VIDEO ||
+                kind == AttachmentKind.AUDIO
     }
 
     /** Whether [protocol] has a wire shape for this exact attachment. */
-    fun accepts(protocol: ProviderKind, attachment: MessageAttachment): Boolean =
-        accepts(protocol, attachment.kind)
+    fun accepts(protocol: ProviderKind, attachment: MessageAttachment): Boolean = accepts(protocol, attachment.kind)
 
     /** The first attachment [protocol] cannot carry, or null when it can carry them all. */
     fun firstUnsupported(
@@ -53,6 +53,5 @@ internal object MediaEncoding {
     ): MessageAttachment? = attachments.firstOrNull { !accepts(protocol, it) }
 
     /** Whether every one of [attachments] survives a round trip through [protocol]. */
-    fun acceptsAll(protocol: ProviderKind, attachments: List<MessageAttachment>): Boolean =
-        attachments.all { accepts(protocol, it) }
+    fun acceptsAll(protocol: ProviderKind, attachments: List<MessageAttachment>): Boolean = attachments.all { accepts(protocol, it) }
 }

@@ -5,6 +5,9 @@ import dev.drosh.domain.settings.ApplyThemeUseCase
 import dev.drosh.domain.settings.DroshTheme
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.ThemeRepository
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,9 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import timber.log.Timber
-import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * [ApplyThemeUseCase] over the theme store and the settings file.

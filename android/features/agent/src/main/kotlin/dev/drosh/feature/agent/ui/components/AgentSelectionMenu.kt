@@ -27,15 +27,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.drosh.theme.DroshSurfaceHigh
 import dev.drosh.theme.DroshText
@@ -114,7 +111,7 @@ fun AgentSelectionMenu(
                     Modifier
                         .hazeEffect(glass.state, agentSelectionStyle())
                         .background(DroshSurfaceHigh.copy(alpha = 0.72f))
-                }
+                },
             )
             .padding(5.dp),
         verticalAlignment = Alignment.CenterVertically,

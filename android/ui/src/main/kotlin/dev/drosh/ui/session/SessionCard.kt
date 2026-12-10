@@ -401,13 +401,12 @@ internal fun SessionStateChip(
 }
 
 /** A naive two-colour blend, enough for a surface that brightens on activation. */
-private fun lerpColor(from: Color, to: Color, fraction: Float): Color =
-    Color(
-        red = from.red + (to.red - from.red) * fraction,
-        green = from.green + (to.green - from.green) * fraction,
-        blue = from.blue + (to.blue - from.blue) * fraction,
-        alpha = from.alpha + (to.alpha - from.alpha) * fraction,
-    )
+private fun lerpColor(from: Color, to: Color, fraction: Float): Color = Color(
+    red = from.red + (to.red - from.red) * fraction,
+    green = from.green + (to.green - from.green) * fraction,
+    blue = from.blue + (to.blue - from.blue) * fraction,
+    alpha = from.alpha + (to.alpha - from.alpha) * fraction,
+)
 
 /**
  * 336dp leaves ~260dp for the preview after the 12dp top inset, 48dp header,

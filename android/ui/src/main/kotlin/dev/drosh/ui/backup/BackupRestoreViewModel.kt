@@ -8,6 +8,8 @@ import dev.drosh.domain.backup.BackupOptions
 import dev.drosh.domain.backup.BackupProgress
 import dev.drosh.domain.backup.BackupRepository
 import dev.drosh.domain.backup.RestoreSelection
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import javax.inject.Inject
 
 /**
  * Backup and restore, as far as the screen is concerned.

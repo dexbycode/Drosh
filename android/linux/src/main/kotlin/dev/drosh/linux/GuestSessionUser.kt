@@ -42,8 +42,11 @@ data class GuestSessionUser(
                     .filter { it.isNotEmpty() && !it.startsWith("#") }
                     .mapNotNull { line ->
                         val separator = line.indexOf('=')
-                        if (separator <= 0) null
-                        else line.substring(0, separator).trim() to line.substring(separator + 1).trim()
+                        if (separator <= 0) {
+                            null
+                        } else {
+                            line.substring(0, separator).trim() to line.substring(separator + 1).trim()
+                        }
                     }
                     .toMap()
             }.getOrNull() ?: return null

@@ -1,11 +1,11 @@
 package dev.drosh.feature.agent.ui
 
 import dev.drosh.domain.agent.MessageAttachment
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The first prompt of a new chat, waiting for the chat screen that will run it.

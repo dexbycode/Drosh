@@ -1,6 +1,5 @@
 package dev.drosh.feature.agent.ui.components
 
-import dev.drosh.ui.components.CODE_BLOCK_CORNER
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box

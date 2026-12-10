@@ -152,7 +152,7 @@ class GuestPaths(
         fun readText(file: File, maxChars: Int): ToolResult = try {
             if (file.length() > maxChars) {
                 ToolResult.Error(
-                    "file is ${file.length()} bytes, over the ${maxChars} limit. " +
+                    "file is ${file.length()} bytes, over the $maxChars limit. " +
                         "Read a range instead (start_line / end_line).",
                 )
             } else {

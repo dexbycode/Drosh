@@ -1,152 +1,102 @@
 package dev.drosh.feature.terminal
 
-import android.app.ActivityManager
 import android.content.Context
-import android.os.StatFs
+import android.graphics.BitmapFactory
 import android.util.Log
-import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import dev.drosh.feature.terminal.R
-import dev.drosh.ui.keyboard.droshImePadding
-import dev.drosh.ui.keyboard.droshNavigationBarPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import dev.drosh.ui.LocalDroshActivity
-import java.io.File
-import android.os.Build
-import android.view.WindowManager
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
-import dev.drosh.core.copyToClipboard
-import dev.drosh.core.shareText
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
-import dev.drosh.terminal.engine.native.NativeSearch
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.drosh.ClipboardSink
+import dev.drosh.TerminalBell
+import dev.drosh.domain.session.DEFAULT_SESSION_NAME
+import dev.drosh.domain.session.SessionState
+import dev.drosh.domain.settings.CpuSleep
+import dev.drosh.domain.settings.ScreenSleep
+import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.terminal.PaneSlot
+import dev.drosh.feature.terminal.R
+import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
+import dev.drosh.feature.terminal.topbar.TerminalTool
+import dev.drosh.feature.terminal.topbar.TerminalTopBar
+import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop
+import dev.drosh.terminal.engine.native.NativeSearch
+import dev.drosh.terminal.session.GhosttySession
+import dev.drosh.terminal.session.GhosttyTerminal
+import dev.drosh.terminal.session.TerminalSessionCoordinator
+import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.terminal.session.GhosttySession
-import dev.drosh.terminal.session.GhosttyTerminal
-import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.domain.session.DEFAULT_SESSION_NAME
-import dev.drosh.domain.terminal.PaneSlot
-import dev.drosh.linux.UbuntuSetupState
+import dev.drosh.ui.LocalDroshActivity
 import dev.drosh.ui.block.BlockEngineViewModel
-import dev.drosh.ui.block.BlockScreen
-import dev.drosh.ui.block.BlockInputField
-import dev.drosh.ui.block.PromptBlock
-import dev.drosh.ui.block.PromptDivider
 import dev.drosh.ui.browser.WebViewSheet
 import dev.drosh.ui.input.FlatKeyBar
 import dev.drosh.ui.input.InputBarViewModel
+import dev.drosh.ui.keyboard.droshImePadding
+import dev.drosh.ui.keyboard.droshNavigationBarPadding
 import dev.drosh.ui.pane.PaneLayoutViewModel
 import dev.drosh.ui.pane.SplitPaneHost
-import dev.drosh.domain.session.SessionState
-import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.ProcessesSheet
 import dev.drosh.ui.session.ResourceMonitorSheet
-import dev.drosh.ui.session.SessionLogTarget
+import dev.drosh.ui.session.SessionScreen
 import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.domain.settings.AboutInfo
-import dev.drosh.domain.settings.CpuSleep
-import dev.drosh.domain.settings.ScreenSleep
-import dev.drosh.domain.settings.MotdMode
-import dev.drosh.terminal.session.chromeCollapsed
-import dev.drosh.ClipboardSink
-import dev.drosh.TerminalBell
-import dev.drosh.feature.terminal.topbar.TerminalTool
-import dev.drosh.feature.terminal.topbar.TerminalTopBar
-import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
-import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop
-import dev.drosh.domain.settings.SettingsRepository
-// Termux view removed — engine is the only terminal now.
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Properties
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+// Termux view removed — engine is the only terminal now.
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -165,7 +115,6 @@ internal fun ReadyScreen(
     onOpenSsh: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
 ) {
-
     // ── Split panes ─────────────────────────────────────────────────────────
     val paneLayout by paneLayoutViewModel.layout.collectAsStateWithLifecycle()
     val liveSessionIds by terminalManager.liveSessionIdsFlow.collectAsStateWithLifecycle()
@@ -426,7 +375,6 @@ internal fun ReadyScreen(
      */
     var scannedQuery by remember { mutableStateOf("") }
 
-
     val scope = rememberCoroutineScope()
 
     /**
@@ -600,7 +548,6 @@ internal fun ReadyScreen(
         buildSystemInfo(ctx, appInfo)
     }
 
-
     val sessionCount by terminalManager.sessionCountFlow.collectAsState()
 
     var keyboardFocused by remember { mutableStateOf(true) }
@@ -620,7 +567,6 @@ internal fun ReadyScreen(
     val appearanceSource = remember {
         mutableStateOf<TerminalAppearanceSource?>(null)
     }
-
 
     // ── Find in the output ──────────────────────────────────────────────────
     //
@@ -684,8 +630,7 @@ internal fun ReadyScreen(
      * for at the moment it is needed — a session resolved once would keep
      * answering for a terminal that is no longer on screen.
      */
-    fun focusedSession(): GhosttySession? =
-        (terminalManager.focusedTerminal() as? GhosttyTerminal)?.session
+    fun focusedSession(): GhosttySession? = (terminalManager.focusedTerminal() as? GhosttyTerminal)?.session
 
     /**
      * The find matches, for whichever pane they were scanned against.
@@ -1108,218 +1053,218 @@ internal fun ReadyScreen(
                 }
             },
     ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DroshSurface)
-        // The terminal's own colour, and not the app's.
-        //
-        // This is the ground of the whole terminal screen, and the chrome
-        // floats over it: the clock, the pill row, the extra-key bar. The
-        // app's background was behind all of it, which in the light theme is a
-        // near-white field — so a dark terminal had a white strip at the top,
-        // the one part of the screen that belonged to neither the terminal nor
-        // the chrome. The terminal's background is the honest colour there:
-        // it is the colour the grid is drawn on.
-        .background(Color(hexToColorInt(appearance.terminal.palette.background)))
-    ) {
-                	/*
-         * Terminal content fills all available space.
-         *
-         * The extra-key bar remains below the terminal in the normal layout,
-         * while its Liquid Glass layer samples the classic TerminalView that
-         * sits behind it.
-           */
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                // The IME inset belongs to the *screen*, not to the panes: it is
-                // the keyboard's height, and each pane already takes what the
-                // host gives it. Applying it above the host meant the lower pane
-                // was drawn short by that amount and the space below it fell
-                // through to the app background — a black band under the split,
-                // growing with the keyboard.
-                .droshImePadding()
-                // And the navigation bar's band below it: the render ends
-                // above the bar, where the output can still be read.
-                .droshNavigationBarPadding(),
+                .background(DroshSurface)
+                // The terminal's own colour, and not the app's.
+                //
+                // This is the ground of the whole terminal screen, and the chrome
+                // floats over it: the clock, the pill row, the extra-key bar. The
+                // app's background was behind all of it, which in the light theme is a
+                // near-white field — so a dark terminal had a white strip at the top,
+                // the one part of the screen that belonged to neither the terminal nor
+                // the chrome. The terminal's background is the honest colour there:
+                // it is the colour the grid is drawn on.
+                .background(Color(hexToColorInt(appearance.terminal.palette.background))),
         ) {
-        SplitPaneHost(
-            layout = paneLayout,
-            onSplitFractionChange = paneLayoutViewModel::dragSplitFraction,
-            onSplitFractionCommit = paneLayoutViewModel::commitSplitFraction,
-            onFloatingBoundsChange = paneLayoutViewModel::dragFloatingBounds,
-            onFloatingBoundsCommit = paneLayoutViewModel::commitFloatingBounds,
-            onExpandEdgeSnapped = paneLayoutViewModel::expandEdgeSnapped,
-            onDock = paneLayoutViewModel::dock,
-            onClosePane = paneLayoutViewModel::closeFloatingPane,
-            onSwapPanes = paneLayoutViewModel::swapPanes,
-            floatingTitle = secondarySessionName,
-            // The name the dock pill shows when the seam is dragged to an edge.
-            secondaryTitle = secondarySessionName,
-            // weight, not fillMaxSize: the extra-key bar is drawn by this
-            // Column, below the host, and a host that filled the available height
-            // would push it past the bottom edge.
-            modifier = Modifier.weight(1f),
-            primary = {
-                TerminalPaneBody(
-                    paneSlot = PaneSlot.PRIMARY,
-                    terminalManager = terminalManager,
-                    fontSizeSp = fontSizeSp,
-                    defaultFontSizeSp = defaultFontSizeSp,
-                    mouseReporting = mouseReporting,
-                    highlightColour = hexToColorInt(appearance.terminal.palette.yellow),
-                    highlightAllColour = DroshPrimary.toArgb(),
-                    bellColour = hexToColorInt(appearance.terminal.palette.accent),
-                    colorProps = colorProps,
-                    backgroundFile = backgroundFile,
-                    terminalBackgroundColor = hexToColorInt(appearance.terminal.palette.background),
-                    backgroundOpacity = appearance.background.imageOpacity,
-                    contentPaddingDp = appearance.background.contentPaddingDp,
-                    cornerRadiusDp = appearance.background.cornerRadiusDp,
-                    dimmed = appearance.terminal.dimInactivePanes &&
-                        focusedPaneSlot != PaneSlot.PRIMARY,
-                    screenSleep = appearance.terminal.screenSleep,
-                    terminalViewModel = terminalViewModel,
-                    blockEngineViewModel = blockEngineViewModel,
-                    inputBarViewModel = inputBarViewModel,
-                    extraKeyState = extraKeyState,
-                    useBlockEngine = effectiveUseBlockEngine,
-                    commandPrediction = commandPrediction,
-                    onBackToClassic = onBackToClassic,
-                    // The chrome floats over the grid: the pane clears
-                    // nothing, and the pill row is drawn on top of the first
-                    // lines rather than above them. That is what makes the
-                    // row read as an overlay instead of as a band the
-                    // terminal has to leave empty — and it is why the grid
-                    // does not move when the chrome comes and goes.
-                    topPadding = 0.dp,
-                    inputBarState = inputBarState,
-                    motdMode = motdMode,
-                    motdText = motdText,
-                    systemInfo = systemInfo,
-                    motdDismissed = motdDismissed,
-                    onDismissMotd = { motdDismissed = true },
-                    awaitingShellInput = awaitingShellInput,
-                    searchActive = searchActive,
-                    searchQuery = searchQuery,
-                    searchResults = findResultsFor(PaneSlot.PRIMARY),
-                    searchOverlayRef = searchOverlayRef,
-                    appearanceSource = appearanceSource,
-                    terminalConfig = terminalConfig,
-                    onBoundsChanged = { terminalBounds = it },
-                    onUrlClick = { browserUrl = it },
-                    onSearchSelection = { query ->
-                        // One find bar serves both panes and one terminal's
-                        // matches at a time; opening it from a selection is
-                        // what makes "search what I just selected" a single
-                        // gesture instead of a copy, a bar and a paste.
-                        hideKeyboard()
-                        findState = null
-                        searchQuery = query
-                        scannedQuery = query
-                        searchActive = true
+                	/*
+                	 * Terminal content fills all available space.
+                	 *
+                	 * The extra-key bar remains below the terminal in the normal layout,
+                	 * while its Liquid Glass layer samples the classic TerminalView that
+                	 * sits behind it.
+                	 */
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // The IME inset belongs to the *screen*, not to the panes: it is
+                    // the keyboard's height, and each pane already takes what the
+                    // host gives it. Applying it above the host meant the lower pane
+                    // was drawn short by that amount and the space below it fell
+                    // through to the app background — a black band under the split,
+                    // growing with the keyboard.
+                    .droshImePadding()
+                    // And the navigation bar's band below it: the render ends
+                    // above the bar, where the output can still be read.
+                    .droshNavigationBarPadding(),
+            ) {
+                SplitPaneHost(
+                    layout = paneLayout,
+                    onSplitFractionChange = paneLayoutViewModel::dragSplitFraction,
+                    onSplitFractionCommit = paneLayoutViewModel::commitSplitFraction,
+                    onFloatingBoundsChange = paneLayoutViewModel::dragFloatingBounds,
+                    onFloatingBoundsCommit = paneLayoutViewModel::commitFloatingBounds,
+                    onExpandEdgeSnapped = paneLayoutViewModel::expandEdgeSnapped,
+                    onDock = paneLayoutViewModel::dock,
+                    onClosePane = paneLayoutViewModel::closeFloatingPane,
+                    onSwapPanes = paneLayoutViewModel::swapPanes,
+                    floatingTitle = secondarySessionName,
+                    // The name the dock pill shows when the seam is dragged to an edge.
+                    secondaryTitle = secondarySessionName,
+                    // weight, not fillMaxSize: the extra-key bar is drawn by this
+                    // Column, below the host, and a host that filled the available height
+                    // would push it past the bottom edge.
+                    modifier = Modifier.weight(1f),
+                    primary = {
+                        TerminalPaneBody(
+                            paneSlot = PaneSlot.PRIMARY,
+                            terminalManager = terminalManager,
+                            fontSizeSp = fontSizeSp,
+                            defaultFontSizeSp = defaultFontSizeSp,
+                            mouseReporting = mouseReporting,
+                            highlightColour = hexToColorInt(appearance.terminal.palette.yellow),
+                            highlightAllColour = DroshPrimary.toArgb(),
+                            bellColour = hexToColorInt(appearance.terminal.palette.accent),
+                            colorProps = colorProps,
+                            backgroundFile = backgroundFile,
+                            terminalBackgroundColor = hexToColorInt(appearance.terminal.palette.background),
+                            backgroundOpacity = appearance.background.imageOpacity,
+                            contentPaddingDp = appearance.background.contentPaddingDp,
+                            cornerRadiusDp = appearance.background.cornerRadiusDp,
+                            dimmed = appearance.terminal.dimInactivePanes &&
+                                focusedPaneSlot != PaneSlot.PRIMARY,
+                            screenSleep = appearance.terminal.screenSleep,
+                            terminalViewModel = terminalViewModel,
+                            blockEngineViewModel = blockEngineViewModel,
+                            inputBarViewModel = inputBarViewModel,
+                            extraKeyState = extraKeyState,
+                            useBlockEngine = effectiveUseBlockEngine,
+                            commandPrediction = commandPrediction,
+                            onBackToClassic = onBackToClassic,
+                            // The chrome floats over the grid: the pane clears
+                            // nothing, and the pill row is drawn on top of the first
+                            // lines rather than above them. That is what makes the
+                            // row read as an overlay instead of as a band the
+                            // terminal has to leave empty — and it is why the grid
+                            // does not move when the chrome comes and goes.
+                            topPadding = 0.dp,
+                            inputBarState = inputBarState,
+                            motdMode = motdMode,
+                            motdText = motdText,
+                            systemInfo = systemInfo,
+                            motdDismissed = motdDismissed,
+                            onDismissMotd = { motdDismissed = true },
+                            awaitingShellInput = awaitingShellInput,
+                            searchActive = searchActive,
+                            searchQuery = searchQuery,
+                            searchResults = findResultsFor(PaneSlot.PRIMARY),
+                            searchOverlayRef = searchOverlayRef,
+                            appearanceSource = appearanceSource,
+                            terminalConfig = terminalConfig,
+                            onBoundsChanged = { terminalBounds = it },
+                            onUrlClick = { browserUrl = it },
+                            onSearchSelection = { query ->
+                                // One find bar serves both panes and one terminal's
+                                // matches at a time; opening it from a selection is
+                                // what makes "search what I just selected" a single
+                                // gesture instead of a copy, a bar and a paste.
+                                hideKeyboard()
+                                findState = null
+                                searchQuery = query
+                                scannedQuery = query
+                                searchActive = true
+                            },
+                            onRunInNewSession = { command -> runSelectionInNewTab(command) },
+                        )
                     },
-                    onRunInNewSession = { command -> runSelectionInNewTab(command) },
-                )
-            },
-            secondary = {
-                TerminalPaneBody(
-                    paneSlot = PaneSlot.SECONDARY,
-                    terminalManager = terminalManager,
-                    fontSizeSp = fontSizeSp,
-                    defaultFontSizeSp = defaultFontSizeSp,
-                    mouseReporting = mouseReporting,
-                    highlightColour = hexToColorInt(appearance.terminal.palette.yellow),
-                    highlightAllColour = DroshPrimary.toArgb(),
-                    bellColour = hexToColorInt(appearance.terminal.palette.accent),
-                    colorProps = colorProps,
-                    backgroundFile = backgroundFile,
-                    terminalBackgroundColor = hexToColorInt(appearance.terminal.palette.background),
-                    backgroundOpacity = appearance.background.imageOpacity,
-                    contentPaddingDp = appearance.background.contentPaddingDp,
-                    cornerRadiusDp = appearance.background.cornerRadiusDp,
-                    dimmed = appearance.terminal.dimInactivePanes &&
-                        focusedPaneSlot != PaneSlot.SECONDARY,
-                    screenSleep = appearance.terminal.screenSleep,
-                    terminalViewModel = terminalViewModel,
-                    blockEngineViewModel = blockEngineViewModel,
-                    inputBarViewModel = inputBarViewModel,
-                    extraKeyState = extraKeyState,
-                    useBlockEngine = effectiveUseBlockEngine,
-                    commandPrediction = commandPrediction,
-                    onBackToClassic = onBackToClassic,
-                    // The pane below the seam, and it clears nothing: what
-                    // sits above it is the divider line, and the pane's grid
-                    // starts directly on that line. Giving it the chrome
-                    // clearance instead — which is what it had — pushed the
-                    // lower session's whole grid down by the height of a bar
-                    // that was never over it, a band of nothing between the
-                    // seam and the first row.
-                    topPadding = 0.dp,
-                    inputBarState = inputBarState,
-                    motdMode = motdMode,
-                    motdText = motdText,
-                    systemInfo = systemInfo,
-                    // The second pane does not repeat the welcome widget: it
-                    // would appear twice on one screen, in a box half the
-                    // width, saying nothing the first one has not.
-                    motdDismissed = true,
-                    onDismissMotd = {},
-                    awaitingShellInput = awaitingShellInput,
-                    searchActive = searchActive,
-                    searchQuery = searchQuery,
-                    searchResults = findResultsFor(PaneSlot.SECONDARY),
-                    searchOverlayRef = remember { mutableStateOf<Any?>(null) },
-                    appearanceSource = appearanceSource,
-                    terminalConfig = terminalConfig,
-                    // Bounds are the top bar's backdrop sample, and the top bar
-                    // reads whichever pane has focus. Letting the unfocused pane
-                    // report would leave the bar sampling a terminal the user is
-                    // not looking at.
-                    onBoundsChanged = {},
-                    onUrlClick = { browserUrl = it },
-                    onSearchSelection = { query ->
-                        hideKeyboard()
-                        findState = null
-                        searchQuery = query
-                        scannedQuery = query
-                        searchActive = true
+                    secondary = {
+                        TerminalPaneBody(
+                            paneSlot = PaneSlot.SECONDARY,
+                            terminalManager = terminalManager,
+                            fontSizeSp = fontSizeSp,
+                            defaultFontSizeSp = defaultFontSizeSp,
+                            mouseReporting = mouseReporting,
+                            highlightColour = hexToColorInt(appearance.terminal.palette.yellow),
+                            highlightAllColour = DroshPrimary.toArgb(),
+                            bellColour = hexToColorInt(appearance.terminal.palette.accent),
+                            colorProps = colorProps,
+                            backgroundFile = backgroundFile,
+                            terminalBackgroundColor = hexToColorInt(appearance.terminal.palette.background),
+                            backgroundOpacity = appearance.background.imageOpacity,
+                            contentPaddingDp = appearance.background.contentPaddingDp,
+                            cornerRadiusDp = appearance.background.cornerRadiusDp,
+                            dimmed = appearance.terminal.dimInactivePanes &&
+                                focusedPaneSlot != PaneSlot.SECONDARY,
+                            screenSleep = appearance.terminal.screenSleep,
+                            terminalViewModel = terminalViewModel,
+                            blockEngineViewModel = blockEngineViewModel,
+                            inputBarViewModel = inputBarViewModel,
+                            extraKeyState = extraKeyState,
+                            useBlockEngine = effectiveUseBlockEngine,
+                            commandPrediction = commandPrediction,
+                            onBackToClassic = onBackToClassic,
+                            // The pane below the seam, and it clears nothing: what
+                            // sits above it is the divider line, and the pane's grid
+                            // starts directly on that line. Giving it the chrome
+                            // clearance instead — which is what it had — pushed the
+                            // lower session's whole grid down by the height of a bar
+                            // that was never over it, a band of nothing between the
+                            // seam and the first row.
+                            topPadding = 0.dp,
+                            inputBarState = inputBarState,
+                            motdMode = motdMode,
+                            motdText = motdText,
+                            systemInfo = systemInfo,
+                            // The second pane does not repeat the welcome widget: it
+                            // would appear twice on one screen, in a box half the
+                            // width, saying nothing the first one has not.
+                            motdDismissed = true,
+                            onDismissMotd = {},
+                            awaitingShellInput = awaitingShellInput,
+                            searchActive = searchActive,
+                            searchQuery = searchQuery,
+                            searchResults = findResultsFor(PaneSlot.SECONDARY),
+                            searchOverlayRef = remember { mutableStateOf<Any?>(null) },
+                            appearanceSource = appearanceSource,
+                            terminalConfig = terminalConfig,
+                            // Bounds are the top bar's backdrop sample, and the top bar
+                            // reads whichever pane has focus. Letting the unfocused pane
+                            // report would leave the bar sampling a terminal the user is
+                            // not looking at.
+                            onBoundsChanged = {},
+                            onUrlClick = { browserUrl = it },
+                            onSearchSelection = { query ->
+                                hideKeyboard()
+                                findState = null
+                                searchQuery = query
+                                scannedQuery = query
+                                searchActive = true
+                            },
+                            onRunInNewSession = { command -> runSelectionInNewTab(command) },
+                        )
                     },
-                    onRunInNewSession = { command -> runSelectionInNewTab(command) },
                 )
-            },
-        )
 
-        /**
-         * One extra-key bar for the whole screen, below the panes.
-         *
-         * It used to be drawn inside each pane, which meant a split carried two
-         * — one under each terminal, both claiming the full width, both
-         * answering for a keyboard that only ever types into one of them. A
-         * special key is not a property of a pane; it is a property of *the*
-         * keyboard. `inputBarViewModel` already routes an intent to whichever
-         * pane `TerminalSessionCoordinator.focusedPane` names, so one bar is both correct
-         * and sufficient.
-         *
-         * Drawn outside [SplitPaneHost] so it stays put when the divider moves —
-         * inside it, the bar would travel with whichever pane it belonged to.
-         */
-        if (!inputBarState.hardwareKeyboardPresent && !inputBarState.droshKeyboardActive) {
-            FlatKeyBar(
-                ctrlStuck = inputBarState.ctrlStuck,
-                altStuck = inputBarState.altStuck,
-                onIntent = inputBarViewModel::onIntent,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
+                /**
+                 * One extra-key bar for the whole screen, below the panes.
+                 *
+                 * It used to be drawn inside each pane, which meant a split carried two
+                 * — one under each terminal, both claiming the full width, both
+                 * answering for a keyboard that only ever types into one of them. A
+                 * special key is not a property of a pane; it is a property of *the*
+                 * keyboard. `inputBarViewModel` already routes an intent to whichever
+                 * pane `TerminalSessionCoordinator.focusedPane` names, so one bar is both correct
+                 * and sufficient.
+                 *
+                 * Drawn outside [SplitPaneHost] so it stays put when the divider moves —
+                 * inside it, the bar would travel with whichever pane it belonged to.
+                 */
+                if (!inputBarState.hardwareKeyboardPresent && !inputBarState.droshKeyboardActive) {
+                    FlatKeyBar(
+                        ctrlStuck = inputBarState.ctrlStuck,
+                        altStuck = inputBarState.altStuck,
+                        onIntent = inputBarViewModel::onIntent,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
 
-        // Selection menu. Anchored to the selection, whose bounds are in
-        // terminal view coordinates; the host sits in this same Box, so the only
-        // thing between the two is the status bar inset.
-        // Top bar overlay — floats on terminal, takes no layout space.
-        TerminalTopBar(
+            // Selection menu. Anchored to the selection, whose bounds are in
+            // terminal view coordinates; the host sits in this same Box, so the only
+            // thing between the two is the status bar inset.
+            // Top bar overlay — floats on terminal, takes no layout space.
+            TerminalTopBar(
                 chromeCollapsed = immersive,
                 backdrop = backdrop,
                 terminalBounds = terminalBounds,
@@ -1363,434 +1308,432 @@ internal fun ReadyScreen(
                     hideKeyboard()
                     sessionsGridOpen = true
                 },
-        )
-
-        if (sessionSheetOpen) {
-            TerminalSessionSheet(
-                sessionName = sheetSessionName.orEmpty(),
-                settings = appearance.terminal,
-                listDirectories = { path -> terminalManager.listGuestDirectories(path) },
-                onUpdate = terminalViewModel::updateSettings,
-                onDismiss = { sessionSheetOpen = false },
-                onSwitchSessions = {
-                    sessionSheetOpen = false
-                    sessionsGridOpen = true
-                },
-                onRestart = {
-                    sessionSheetOpen = false
-                    restartSession()
-                },
-                onClose = {
-                    sessionSheetOpen = false
-                    terminalManager.closeTab(terminalManager.getActiveTabIndexSnapshot())
-                },
             )
-        }
 
-        if (browserUrl != null) {
-            BackHandler {
-                browserUrl = null
-            }
-            WebViewSheet(
-                url = browserUrl!!,
-                onDismiss = { browserUrl = null },
-            )
-        }
-
-        // Find bar — docked to the bottom edge.
-        //
-        // It sat under the chrome row at the top, which put it as far as
-        // possible from the keyboard it raises and over the first lines of the
-        // output — the lines a find result is least likely to be on. Docked at
-        // the bottom it is where the thumb already is, it clears the grid it is
-        // searching, and it cannot be left adrift somewhere else on screen.
-        if (searchActive) {
-            BackHandler {
-                hideKeyboard()
-                searchActive = false
-                searchQuery = ""
-                scannedQuery = ""
-                findState = null
-                // The match is not highlighted any more.
-                terminalManager.focusedTerminal()?.clearHighlights()
-                terminalManager.focusedTerminal()?.setHighlight(0, 0, 0)
+            if (sessionSheetOpen) {
+                TerminalSessionSheet(
+                    sessionName = sheetSessionName.orEmpty(),
+                    settings = appearance.terminal,
+                    listDirectories = { path -> terminalManager.listGuestDirectories(path) },
+                    onUpdate = terminalViewModel::updateSettings,
+                    onDismiss = { sessionSheetOpen = false },
+                    onSwitchSessions = {
+                        sessionSheetOpen = false
+                        sessionsGridOpen = true
+                    },
+                    onRestart = {
+                        sessionSheetOpen = false
+                        restartSession()
+                    },
+                    onClose = {
+                        sessionSheetOpen = false
+                        terminalManager.closeTab(terminalManager.getActiveTabIndexSnapshot())
+                    },
+                )
             }
 
-            TerminalFindBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                matchCount = matchCount,
-                currentMatch = currentMatch,
-                onNext = { stepMatch(forward = true) },
-                onPrevious = { stepMatch(forward = false) },
-                onClose = {
+            if (browserUrl != null) {
+                BackHandler {
+                    browserUrl = null
+                }
+                WebViewSheet(
+                    url = browserUrl!!,
+                    onDismiss = { browserUrl = null },
+                )
+            }
+
+            // Find bar — docked to the bottom edge.
+            //
+            // It sat under the chrome row at the top, which put it as far as
+            // possible from the keyboard it raises and over the first lines of the
+            // output — the lines a find result is least likely to be on. Docked at
+            // the bottom it is where the thumb already is, it clears the grid it is
+            // searching, and it cannot be left adrift somewhere else on screen.
+            if (searchActive) {
+                BackHandler {
                     hideKeyboard()
                     searchActive = false
                     searchQuery = ""
                     scannedQuery = ""
-                    val handle = focusedSession()?.terminalHandle ?: 0L
-                    NativeSearch.free(handle)
                     findState = null
                     // The match is not highlighted any more.
                     terminalManager.focusedTerminal()?.clearHighlights()
                     terminalManager.focusedTerminal()?.setHighlight(0, 0, 0)
+                }
+
+                TerminalFindBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    matchCount = matchCount,
+                    currentMatch = currentMatch,
+                    onNext = { stepMatch(forward = true) },
+                    onPrevious = { stepMatch(forward = false) },
+                    onClose = {
+                        hideKeyboard()
+                        searchActive = false
+                        searchQuery = ""
+                        scannedQuery = ""
+                        val handle = focusedSession()?.terminalHandle ?: 0L
+                        NativeSearch.free(handle)
+                        findState = null
+                        // The match is not highlighted any more.
+                        terminalManager.focusedTerminal()?.clearHighlights()
+                        terminalManager.focusedTerminal()?.setHighlight(0, 0, 0)
+                    },
+                    // Which terminal the matches came from, and the text of the
+                    // one the user is on. The engine's matches now sit on grid
+                    // rows, so the arrows scroll the viewport to them; the quote
+                    // is still shown because seeing the matched text is useful
+                    // even when the screen has moved to it.
+                    kind = findState?.kind,
+                    matchText = findState?.activeText,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+
+            // The selection's menu and its handles are drawn by the pane's own
+            // host (`GhosttyTerminalHost`), next to the view that owns the gesture.
+            // They used to be drawn here, an ancestor of the host: the rectangle is
+            // in the pane's pixels, and a menu placed from outside the pane had to
+            // be told where the pane sat before it could sit on the selection —
+            // which is why the grips never appeared.
+
+            // The session grid, over everything.
+            //
+            // Drawn last in the Box, so it covers the terminal and its chrome. It
+            // is a sibling of the terminal rather than a sheet because it wants
+            // the whole screen for its cards.
+            // The grid comes up over the terminal and goes back down into it, so
+            // the two read as one screen changing rather than one replacing
+            // another. The exit has to keep the grid in the composition until the
+            // animation is over, which is why this is an AnimatedVisibility and
+            // not an `if`.
+            AnimatedVisibility(
+                visible = sessionsGridOpen,
+                enter = fadeIn(tween(GRID_TRANSITION_MILLIS)) +
+                    slideInVertically(tween(GRID_TRANSITION_MILLIS)) { it / 8 },
+                exit = fadeOut(tween(GRID_TRANSITION_MILLIS)) +
+                    slideOutVertically(tween(GRID_TRANSITION_MILLIS)) { it / 8 },
+            ) {
+                BackHandler { sessionsGridOpen = false }
+
+                SessionScreen(
+                    backgroundIds = backgroundSessionIds,
+                    titles = sessionTitles,
+                    icons = sessionIcons,
+                    programs = sessionPrograms,
+                    sessions = sessions,
+                    activeId = activeId,
+                    onOpen = { id ->
+                        sessionSwitcherViewModel.activate(id)
+                        sessionsGridOpen = false
+                    },
+                    onClose = { id -> sessionSwitcherViewModel.delete(id) },
+                    onNewSession = {
+                        sessionSwitcherViewModel.createNew("shell")
+                        sessionsGridOpen = false
+                    },
+                    onDismiss = {
+                        // Leaving the grid with no sessions would put a black pane
+                        // behind it, so the way out starts one. With sessions live,
+                        // the way out is just the way out.
+                        if (sessions.none { it.state != SessionState.Closed }) {
+                            sessionSwitcherViewModel.createNew("shell")
+                        }
+                        sessionsGridOpen = false
+                    },
+                    onCloseAll = {
+                        // Every live session closed at once. The exit dialog owns
+                        // what happens when the last one goes, so this only has to
+                        // ask for the closes.
+                        sessions
+                            .filter { it.state != SessionState.Closed }
+                            .forEach { sessionSwitcherViewModel.delete(it.id) }
+                    },
+                    onGroupSessions = { anchor, partner ->
+                        // The same call the grid's split preview makes: a split is
+                        // a pair, and the terminal owns which pane each session
+                        // lands in.
+                        //
+                        // The anchor goes to the primary pane, and the primary
+                        // pane shows the *active* session — so the anchor has to
+                        // become the active one. Without this the pair was made
+                        // and the primary pane kept showing whatever was active
+                        // before it.
+                        sessionSwitcherViewModel.activate(anchor)
+                        paneLayoutViewModel.openSplit(partner, anchor)
+                        sessionsGridOpen = false
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(DroshSurface)
+                        .zIndex(3f),
+                )
+            }
+
+            // Session previews.
+            //
+            // Every card shows its session's last screenful. A session in the
+            // background has no Surface to copy from, so the picture is rendered
+            // from the engine's own frame instead — the same cells the on-screen
+            // renderer draws, at a card's size. The poll runs only while the grid
+            // is open, one session at a time, off the main thread.
+            //
+            // The PNG is compared before it is decoded: a still screen encodes to
+            // the same bytes, and decoding it again would hand the grid a new
+            // bitmap every second for a picture that did not change.
+            val previewPngs = remember { mutableMapOf<String, ByteArray>() }
+            LaunchedEffect(sessionsGridOpen, sessions) {
+                if (!sessionsGridOpen) return@LaunchedEffect
+                while (isActive) {
+                    // What each session is running, from the kernel's own answer.
+                    // A card's mark comes from this, so a grid of six shells shows
+                    // the six different programs they are actually running.
+                    sessionPrograms = withContext(Dispatchers.Default) {
+                        sessions
+                            .filter { it.state != SessionState.Closed }
+                            .mapNotNull { session ->
+                                terminalManager.sessionProgram(session.id)?.let { session.id to it }
+                            }
+                            .toMap()
+                    }
+                    for (session in sessions) {
+                        if (session.state == SessionState.Closed) continue
+                        val png = withContext(Dispatchers.Default) {
+                            terminalManager.sessionPreview(session.id)
+                        } ?: continue
+                        if (previewPngs[session.id]?.contentEquals(png) == true) continue
+                        previewPngs[session.id] = png
+                        val bitmap = withContext(Dispatchers.Default) {
+                            BitmapFactory.decodeByteArray(png, 0, png.size)?.asImageBitmap()
+                        } ?: continue
+                        sessionSwitcherViewModel.setThumbnail(session.id, bitmap)
+                    }
+                    delay(PREVIEW_POLL_MILLIS)
+                }
+            }
+
+            // The single exit confirmation lives here. MainActivity does not show a
+            // second one when the last session goes — its two dialogs are the PIN
+            // gate and the external-settings-change notice — so there is nothing to
+            // consolidate. The stale `shouldExit` read this screen used to collect
+            // was never shown, and has been dropped so this remains the one dialog.
+            // Only shown when the last session is gone, whether by typing `exit`, by
+            // closing from the toolbar, or by deleting from the sidebar. A session
+            // exiting while siblings remain is routine and says nothing here; the
+            // user simply switches to another one. Nothing is replaced behind their
+            // back — the dialog is the only way forward.
+            // The last session is gone. Either the user deletes it and the app goes
+            // with it, or they start over from a single new session. There is no
+            // third option: the dialog is not dismissible, because with nothing left
+            // to return to, swiping it away left a terminal that was not there and
+            // no way forward.
+            val sessionEndEvent = processExitEvent
+
+            // A build that cannot start a guest used to say so as a line of text on
+            // the terminal — and only when the last session happened to end. The
+            // reason is a fact about the install, so it is a dialog, it is shown
+            // whatever the session count, and it can be dismissed once read.
+            // Captured once: `reason` is a property of a type from another module,
+            // so the compiler will not smart-cast it inside the dialog's lambdas.
+            val runtimeReason: String? = sessionEndEvent?.reason
+            if (runtimeReason != null) {
+                val dismiss = { terminalManager.clearProcessExitEvent() }
+                AlertDialog(
+                    onDismissRequest = dismiss,
+                    confirmButton = {
+                        TextButton(onClick = dismiss) {
+                            Text(
+                                text = stringResource(R.string.terminal_guest_runtime_missing_dismiss),
+                                color = DroshPrimary,
+                                fontFamily = LocalFontSet.current.sans,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.terminal_guest_runtime_missing_title),
+                            color = DroshText,
+                            fontFamily = LocalFontSet.current.sans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(
+                                R.string.terminal_guest_runtime_missing,
+                                runtimeReason,
+                            ),
+                            color = DroshTextSecondary,
+                            fontFamily = LocalFontSet.current.sans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                        )
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = DroshSurface,
+                )
+            }
+
+            // While the grid is open its own empty state owns the deleted-last-card
+            // moment: a second dialog asking to delete it again was the bug.
+            if (noSessionsLeft && !sessionsGridOpen) {
+                val quit: () -> Unit = {
+                    // Every shell is killed before the activity finishes, so none is
+                    // left running behind a closed app.
+                    terminalManager.closeAll()
+                    terminalManager.clearProcessExitEvent()
+                    terminalManager.clearNoSessionsLeft()
+                    onExit()
+                }
+                val startNew: () -> Unit = {
+                    terminalManager.closeAll()
+                    terminalManager.clearProcessExitEvent()
+                    terminalManager.clearNoSessionsLeft()
+                    // Through the repository, not addTab(). addTab opens a shell with
+                    // no persistent id: no Room row, absent from liveSessionIds, never
+                    // reconciled, and therefore invisible in the sidebar — a session
+                    // the system cannot manage. This way the row is written and the
+                    // normal reconcile spawns it a tick later.
+                    sessionSwitcherViewModel.createNew(DEFAULT_SESSION_NAME)
+                }
+                AlertDialog(
+                    onDismissRequest = {},
+                    confirmButton = {
+                        TextButton(onClick = quit) {
+                            Text(
+                                text = "Delete",
+                                color = DroshError,
+                                fontFamily = LocalFontSet.current.sans,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = startNew) {
+                            Text(
+                                text = "New session",
+                                color = DroshPrimary,
+                                fontFamily = LocalFontSet.current.sans,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = stringResource(
+                                if (sessionEndEvent?.reason != null) {
+                                    R.string.terminal_guest_runtime_missing_title
+                                } else {
+                                    R.string.terminal_delete_last_session_title
+                                },
+                            ),
+                            color = DroshText,
+                            fontFamily = LocalFontSet.current.sans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                        )
+                    },
+                    text = {
+                        val exitCode = sessionEndEvent?.exitCode
+                        // A reason the app knows beats an exit code alone: a guest
+                        // runtime that is not in the build is a packaging fact, and
+                        // "exit 127" says nothing about it.
+                        val reason = sessionEndEvent?.reason
+                        Text(
+                            text = when {
+                                reason != null -> stringResource(
+                                    R.string.terminal_guest_runtime_missing,
+                                    reason,
+                                )
+
+                                exitCode != null ->
+                                    stringResource(R.string.terminal_delete_last_session_ended_body, exitCode)
+
+                                else -> stringResource(R.string.terminal_delete_last_session_body)
+                            },
+                            color = DroshTextSecondary,
+                            fontFamily = LocalFontSet.current.sans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                        )
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = DroshSurface,
+                )
+            }
+        }
+
+        // The terminal's tools, over the output. Processes and the resource
+        // monitor are sheets; the keyboard is a toggle rather than a surface, so
+        // asking for it once and forgetting it is the whole interaction.
+        when (toolsSheet) {
+            TerminalTool.Processes -> ProcessesSheet(onDismiss = { toolsSheet = null })
+
+            TerminalTool.Resources -> ResourceMonitorSheet(
+                onDismiss = { toolsSheet = null },
+                onOpenDiagnostics = {
+                    toolsSheet = null
+                    resourceDiagnosticsText =
+                        dev.drosh.terminal.engine.diagnostics.EngineDiagnostics.report()
+                    resourceDiagnosticsOpen = true
                 },
-                // Which terminal the matches came from, and the text of the
-                // one the user is on. The engine's matches now sit on grid
-                // rows, so the arrows scroll the viewport to them; the quote
-                // is still shown because seeing the matched text is useful
-                // even when the screen has moved to it.
-                kind = findState?.kind,
-                matchText = findState?.activeText,
-                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            else -> Unit
+        }
+
+        LaunchedEffect(toolsSheet) {
+            if (toolsSheet == TerminalTool.Keyboard) {
+                toolsSheet = null
+                toggleKeyboard()
+            }
+        }
+
+        if (resourceDiagnosticsOpen) {
+            AlertDialog(
+                onDismissRequest = { resourceDiagnosticsOpen = false },
+                title = { Text("Engine diagnostics") },
+                text = {
+                    Text(
+                        resourceDiagnosticsText,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { resourceDiagnosticsOpen = false }) { Text("Close") }
+                },
             )
         }
 
-        // The selection's menu and its handles are drawn by the pane's own
-        // host (`GhosttyTerminalHost`), next to the view that owns the gesture.
-        // They used to be drawn here, an ancestor of the host: the rectangle is
-        // in the pane's pixels, and a menu placed from outside the pane had to
-        // be told where the pane sat before it could sit on the selection —
-        // which is why the grips never appeared.
-
-        // The session grid, over everything.
-        //
-        // Drawn last in the Box, so it covers the terminal and its chrome. It
-        // is a sibling of the terminal rather than a sheet because it wants
-        // the whole screen for its cards.
-        // The grid comes up over the terminal and goes back down into it, so
-        // the two read as one screen changing rather than one replacing
-        // another. The exit has to keep the grid in the composition until the
-        // animation is over, which is why this is an AnimatedVisibility and
-        // not an `if`.
-        AnimatedVisibility(
-            visible = sessionsGridOpen,
-            enter = fadeIn(tween(GRID_TRANSITION_MILLIS)) +
-                slideInVertically(tween(GRID_TRANSITION_MILLIS)) { it / 8 },
-            exit = fadeOut(tween(GRID_TRANSITION_MILLIS)) +
-                slideOutVertically(tween(GRID_TRANSITION_MILLIS)) { it / 8 },
-        ) {
-            BackHandler { sessionsGridOpen = false }
-
-            SessionScreen(
-                backgroundIds = backgroundSessionIds,
-                titles = sessionTitles,
-                icons = sessionIcons,
-                programs = sessionPrograms,
-                sessions = sessions,
-                activeId = activeId,
-                onOpen = { id ->
-                    sessionSwitcherViewModel.activate(id)
-                    sessionsGridOpen = false
-                },
-                onClose = { id -> sessionSwitcherViewModel.delete(id) },
-                onNewSession = {
-                    sessionSwitcherViewModel.createNew("shell")
-                    sessionsGridOpen = false
-                },
-                onDismiss = {
-                    // Leaving the grid with no sessions would put a black pane
-                    // behind it, so the way out starts one. With sessions live,
-                    // the way out is just the way out.
-                    if (sessions.none { it.state != SessionState.Closed }) {
-                        sessionSwitcherViewModel.createNew("shell")
-                    }
-                    sessionsGridOpen = false
-                },
-                onCloseAll = {
-                    // Every live session closed at once. The exit dialog owns
-                    // what happens when the last one goes, so this only has to
-                    // ask for the closes.
-                    sessions
-                        .filter { it.state != SessionState.Closed }
-                        .forEach { sessionSwitcherViewModel.delete(it.id) }
-                },
-                onGroupSessions = { anchor, partner ->
-                    // The same call the grid's split preview makes: a split is
-                    // a pair, and the terminal owns which pane each session
-                    // lands in.
-                    //
-                    // The anchor goes to the primary pane, and the primary
-                    // pane shows the *active* session — so the anchor has to
-                    // become the active one. Without this the pair was made
-                    // and the primary pane kept showing whatever was active
-                    // before it.
-                    sessionSwitcherViewModel.activate(anchor)
-                    paneLayoutViewModel.openSplit(partner, anchor)
-                    sessionsGridOpen = false
-                },
+        // The veil, over everything: the guest is still running behind it, which
+        // is the whole point of covering the grid rather than letting the system
+        // turn the display off.
+        if (veiled) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(DroshSurface)
-                    .zIndex(3f),
-            )
-        }
-
-        // Session previews.
-        //
-        // Every card shows its session's last screenful. A session in the
-        // background has no Surface to copy from, so the picture is rendered
-        // from the engine's own frame instead — the same cells the on-screen
-        // renderer draws, at a card's size. The poll runs only while the grid
-        // is open, one session at a time, off the main thread.
-        //
-        // The PNG is compared before it is decoded: a still screen encodes to
-        // the same bytes, and decoding it again would hand the grid a new
-        // bitmap every second for a picture that did not change.
-        val previewPngs = remember { mutableMapOf<String, ByteArray>() }
-        LaunchedEffect(sessionsGridOpen, sessions) {
-            if (!sessionsGridOpen) return@LaunchedEffect
-            while (isActive) {
-                // What each session is running, from the kernel's own answer.
-                // A card's mark comes from this, so a grid of six shells shows
-                // the six different programs they are actually running.
-                sessionPrograms = withContext(Dispatchers.Default) {
-                    sessions
-                        .filter { it.state != SessionState.Closed }
-                        .mapNotNull { session ->
-                            terminalManager.sessionProgram(session.id)?.let { session.id to it }
-                        }
-                        .toMap()
-                }
-                for (session in sessions) {
-                    if (session.state == SessionState.Closed) continue
-                    val png = withContext(Dispatchers.Default) {
-                        terminalManager.sessionPreview(session.id)
-                    } ?: continue
-                    if (previewPngs[session.id]?.contentEquals(png) == true) continue
-                    previewPngs[session.id] = png
-                    val bitmap = withContext(Dispatchers.Default) {
-                        BitmapFactory.decodeByteArray(png, 0, png.size)?.asImageBitmap()
-                    } ?: continue
-                    sessionSwitcherViewModel.setThumbnail(session.id, bitmap)
-                }
-                delay(PREVIEW_POLL_MILLIS)
-            }
-        }
-
-        // The single exit confirmation lives here. MainActivity does not show a
-        // second one when the last session goes — its two dialogs are the PIN
-        // gate and the external-settings-change notice — so there is nothing to
-        // consolidate. The stale `shouldExit` read this screen used to collect
-        // was never shown, and has been dropped so this remains the one dialog.
-        // Only shown when the last session is gone, whether by typing `exit`, by
-        // closing from the toolbar, or by deleting from the sidebar. A session
-        // exiting while siblings remain is routine and says nothing here; the
-        // user simply switches to another one. Nothing is replaced behind their
-        // back — the dialog is the only way forward.
-        // The last session is gone. Either the user deletes it and the app goes
-        // with it, or they start over from a single new session. There is no
-        // third option: the dialog is not dismissible, because with nothing left
-        // to return to, swiping it away left a terminal that was not there and
-        // no way forward.
-        val sessionEndEvent = processExitEvent
-
-        // A build that cannot start a guest used to say so as a line of text on
-        // the terminal — and only when the last session happened to end. The
-        // reason is a fact about the install, so it is a dialog, it is shown
-        // whatever the session count, and it can be dismissed once read.
-        // Captured once: `reason` is a property of a type from another module,
-        // so the compiler will not smart-cast it inside the dialog's lambdas.
-        val runtimeReason: String? = sessionEndEvent?.reason
-        if (runtimeReason != null) {
-            val dismiss = { terminalManager.clearProcessExitEvent() }
-            AlertDialog(
-                onDismissRequest = dismiss,
-                confirmButton = {
-                    TextButton(onClick = dismiss) {
-                        Text(
-                            text = stringResource(R.string.terminal_guest_runtime_missing_dismiss),
-                            color = DroshPrimary,
-                            fontFamily = LocalFontSet.current.sans,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = stringResource(R.string.terminal_guest_runtime_missing_title),
-                        color = DroshText,
-                        fontFamily = LocalFontSet.current.sans,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                    )
-                },
-                text = {
-                    Text(
-                        text = stringResource(
-                            R.string.terminal_guest_runtime_missing,
-                            runtimeReason,
-                        ),
-                        color = DroshTextSecondary,
-                        fontFamily = LocalFontSet.current.sans,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                    )
-                },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = DroshSurface,
-            )
-        }
-
-        // While the grid is open its own empty state owns the deleted-last-card
-        // moment: a second dialog asking to delete it again was the bug.
-        if (noSessionsLeft && !sessionsGridOpen) {
-            val quit: () -> Unit = {
-                // Every shell is killed before the activity finishes, so none is
-                // left running behind a closed app.
-                terminalManager.closeAll()
-                terminalManager.clearProcessExitEvent()
-                terminalManager.clearNoSessionsLeft()
-                onExit()
-            }
-            val startNew: () -> Unit = {
-                terminalManager.closeAll()
-                terminalManager.clearProcessExitEvent()
-                terminalManager.clearNoSessionsLeft()
-                // Through the repository, not addTab(). addTab opens a shell with
-                // no persistent id: no Room row, absent from liveSessionIds, never
-                // reconciled, and therefore invisible in the sidebar — a session
-                // the system cannot manage. This way the row is written and the
-                // normal reconcile spawns it a tick later.
-                sessionSwitcherViewModel.createNew(DEFAULT_SESSION_NAME)
-            }
-            AlertDialog(
-                onDismissRequest = {},
-                confirmButton = {
-                    TextButton(onClick = quit) {
-                        Text(
-                            text = "Delete",
-                            color = DroshError,
-                            fontFamily = LocalFontSet.current.sans,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = startNew) {
-                        Text(
-                            text = "New session",
-                            color = DroshPrimary,
-                            fontFamily = LocalFontSet.current.sans,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = stringResource(
-                            if (sessionEndEvent?.reason != null) {
-                                R.string.terminal_guest_runtime_missing_title
-                            } else {
-                                R.string.terminal_delete_last_session_title
-                            },
-                        ),
-                        color = DroshText,
-                        fontFamily = LocalFontSet.current.sans,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                    )
-                },
-                text = {
-                    val exitCode = sessionEndEvent?.exitCode
-                    // A reason the app knows beats an exit code alone: a guest
-                    // runtime that is not in the build is a packaging fact, and
-                    // "exit 127" says nothing about it.
-                    val reason = sessionEndEvent?.reason
-                    Text(
-                        text = when {
-                            reason != null -> stringResource(
-                                R.string.terminal_guest_runtime_missing,
-                                reason,
-                            )
-
-                            exitCode != null ->
-                                stringResource(R.string.terminal_delete_last_session_ended_body, exitCode)
-
-                            else -> stringResource(R.string.terminal_delete_last_session_body)
-                        },
-                        color = DroshTextSecondary,
-                        fontFamily = LocalFontSet.current.sans,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                    )
-                },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = DroshSurface,
-            )
-        }
-    }
-
-    // The terminal's tools, over the output. Processes and the resource
-    // monitor are sheets; the keyboard is a toggle rather than a surface, so
-    // asking for it once and forgetting it is the whole interaction.
-    when (toolsSheet) {
-        TerminalTool.Processes -> ProcessesSheet(onDismiss = { toolsSheet = null })
-
-        TerminalTool.Resources -> ResourceMonitorSheet(
-            onDismiss = { toolsSheet = null },
-            onOpenDiagnostics = {
-                toolsSheet = null
-                resourceDiagnosticsText =
-                    dev.drosh.terminal.engine.diagnostics.EngineDiagnostics.report()
-                resourceDiagnosticsOpen = true
-            },
-        )
-
-        else -> Unit
-    }
-
-    LaunchedEffect(toolsSheet) {
-        if (toolsSheet == TerminalTool.Keyboard) {
-            toolsSheet = null
-            toggleKeyboard()
-        }
-    }
-
-    if (resourceDiagnosticsOpen) {
-        AlertDialog(
-            onDismissRequest = { resourceDiagnosticsOpen = false },
-            title = { Text("Engine diagnostics") },
-            text = {
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    resourceDiagnosticsText,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    text = stringResource(dev.drosh.ui.R.string.terminal_veil_hint),
+                    color = Color(0xFF6E7078),
+                    fontFamily = LocalFontSet.current.sans,
+                    fontSize = 13.sp,
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = { resourceDiagnosticsOpen = false }) { Text("Close") }
-            },
-        )
-    }
-
-    // The veil, over everything: the guest is still running behind it, which
-    // is the whole point of covering the grid rather than letting the system
-    // turn the display off.
-    if (veiled) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(dev.drosh.ui.R.string.terminal_veil_hint),
-                color = Color(0xFF6E7078),
-                fontFamily = LocalFontSet.current.sans,
-                fontSize = 13.sp,
-            )
+            }
         }
-    }
-
     }
 }
 
 /** How long the screen stays lit before the veil covers it. */
 private const val VEIL_AFTER_MILLIS = 30_000L
-
 
 /**
  * One pane's contents: the status-bar band, either the block list or the

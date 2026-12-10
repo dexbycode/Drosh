@@ -39,28 +39,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTilePressed
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTrack
 import dev.drosh.domain.agent.CatalogState
 import dev.drosh.domain.agent.LlmProviderRepository
 import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.theme.DroshPrimary
+import dev.drosh.theme.DroshText
+import dev.drosh.theme.DroshTextMuted
+import dev.drosh.theme.DroshTile
+import dev.drosh.theme.DroshTilePressed
+import dev.drosh.theme.DroshTrack
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 import dev.drosh.ui.settings.SettingsCheck
 import dev.drosh.ui.settings.SettingsChevron
 import dev.drosh.ui.settings.SettingsTile
 import dev.drosh.ui.settings.TileCap
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * The row that points the jobs nobody asked for at a cheaper model.
@@ -98,6 +98,7 @@ class AgentSideJobModelViewModel @Inject constructor(
     /** The stored id, and whether the catalog still has it. */
     private val _selectedId = MutableStateFlow("")
     private val _selectedKnown = MutableStateFlow(true)
+
     /** The last catalog, kept so the row can say "not any more" rather than lie. */
     private var catalog: CatalogState = CatalogState.Loading
 
@@ -134,17 +135,18 @@ class AgentSideJobModelViewModel @Inject constructor(
                     // would ask the user to choose between identical options.
                     // `SideJobModel.resolve` picks the first provider that declares
                     // one, so the first row is the one that would be used.
-                    is CatalogState.Ready -> incoming.providers
-                        .flatMap { provider ->
-                            provider.models.values.map { model ->
-                                SideJobModelOption(
-                                    id = model.id,
-                                    label = model.label,
-                                    providerLabel = provider.label,
-                                )
+                    is CatalogState.Ready ->
+                        incoming.providers
+                            .flatMap { provider ->
+                                provider.models.values.map { model ->
+                                    SideJobModelOption(
+                                        id = model.id,
+                                        label = model.label,
+                                        providerLabel = provider.label,
+                                    )
+                                }
                             }
-                        }
-                        .distinctBy { it.id }
+                            .distinctBy { it.id }
 
                     is CatalogState.Loading -> emptyList()
 

@@ -1,17 +1,18 @@
 package dev.drosh.feature.agent.ui
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
-import android.net.Uri
 import dev.drosh.domain.agent.AgentChat
 import dev.drosh.domain.agent.AgentChatRepository
 import dev.drosh.domain.agent.AgentEvent
 import dev.drosh.domain.agent.AgentRequest
 import dev.drosh.domain.agent.AgentRunState
 import dev.drosh.domain.agent.AgentSession
+import dev.drosh.domain.agent.AgentSessionScope
 import dev.drosh.domain.agent.AgentWarning
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.AttachmentLimits
@@ -27,16 +28,16 @@ import dev.drosh.domain.agent.LlmProvider
 import dev.drosh.domain.agent.LlmProviderRepository
 import dev.drosh.domain.agent.MessageAttachment
 import dev.drosh.domain.agent.ModelInputCapabilities
-import dev.drosh.domain.agent.AgentSessionScope
+import dev.drosh.domain.agent.RunOutcome
 import dev.drosh.domain.agent.TokenUsage
 import dev.drosh.domain.agent.Tool
 import dev.drosh.domain.agent.ToolPermission
 import dev.drosh.domain.agent.ToolPermissions
-import dev.drosh.domain.agent.TranscriptStore
-import dev.drosh.domain.agent.RunOutcome
 import dev.drosh.domain.agent.TranscriptBuilder
+import dev.drosh.domain.agent.TranscriptStore
 import dev.drosh.domain.agent.attachmentWarning
 import dev.drosh.domain.settings.SettingsStore
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,7 +50,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
 
 /**
  * One agent chat: its transcript, and the run driving it.
@@ -182,7 +182,6 @@ class AgentChatViewModel @Inject constructor(
         /** Non-null while the key is being written or the models fetched. */
         val error: String? = null,
     )
-
 
     /** (approvalId, chatId) pairs the user has not answered yet. */
     private val _pendingApproval = MutableStateFlow<List<Pair<String, String>>>(emptyList())
@@ -808,8 +807,9 @@ class AgentChatViewModel @Inject constructor(
                 }
 
                 when (event) {
-                    is AgentEvent.ApprovalRequired -> _pendingApproval.value =
-                        _pendingApproval.value + (event.approval.id to event.approval.chatId)
+                    is AgentEvent.ApprovalRequired ->
+                        _pendingApproval.value =
+                            _pendingApproval.value + (event.approval.id to event.approval.chatId)
 
                     is AgentEvent.UsageUpdated -> _usage.value = _usage.value.plus(event.usage)
 

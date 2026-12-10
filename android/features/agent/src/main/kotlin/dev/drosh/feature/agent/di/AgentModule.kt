@@ -7,15 +7,15 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
+import dev.drosh.domain.agent.ChatAdapter
+import dev.drosh.domain.agent.ChatTitleSuggester
 import dev.drosh.feature.agent.provider.AnthropicAdapter
 import dev.drosh.feature.agent.provider.GeminiAdapter
 import dev.drosh.feature.agent.provider.OpenAiCompatAdapter
 import dev.drosh.feature.agent.provider.OpenAiResponsesAdapter
 import dev.drosh.feature.agent.runtime.AgentChatTitleSuggester
-import dev.drosh.domain.agent.ChatAdapter
-import dev.drosh.domain.agent.ChatTitleSuggester
-import kotlinx.serialization.json.Json
 import javax.inject.Singleton
+import kotlinx.serialization.json.Json
 
 /**
  * Wiring for the agent module.

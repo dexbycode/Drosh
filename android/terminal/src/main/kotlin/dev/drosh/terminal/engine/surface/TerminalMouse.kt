@@ -197,8 +197,11 @@ internal class TerminalMouse(private val host: Host) {
             if (steps == 0) return
             wheelRemainder -= steps
             val button =
-                if (steps > 0) NativeInput.MOUSE_BUTTON_WHEEL_DOWN
-                else NativeInput.MOUSE_BUTTON_WHEEL_UP
+                if (steps > 0) {
+                    NativeInput.MOUSE_BUTTON_WHEEL_DOWN
+                } else {
+                    NativeInput.MOUSE_BUTTON_WHEEL_UP
+                }
             emitWheel(button, kotlin.math.abs(steps), x, y)
         } else {
             wheelRemainder += distanceX / host.cellWidth.coerceAtLeast(1f)
@@ -206,8 +209,11 @@ internal class TerminalMouse(private val host: Host) {
             if (steps == 0) return
             wheelRemainder -= steps
             val button =
-                if (steps > 0) NativeInput.MOUSE_BUTTON_WHEEL_RIGHT
-                else NativeInput.MOUSE_BUTTON_WHEEL_LEFT
+                if (steps > 0) {
+                    NativeInput.MOUSE_BUTTON_WHEEL_RIGHT
+                } else {
+                    NativeInput.MOUSE_BUTTON_WHEEL_LEFT
+                }
             emitWheel(button, kotlin.math.abs(steps), x, y)
         }
     }

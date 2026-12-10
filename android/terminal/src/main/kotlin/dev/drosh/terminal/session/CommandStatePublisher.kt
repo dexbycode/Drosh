@@ -15,11 +15,11 @@
 package dev.drosh.terminal.session
 
 import android.os.SystemClock
+import dev.drosh.domain.block.ShellPhase
+import dev.drosh.domain.block.ShellState
 import dev.drosh.domain.terminal.CommandSnapshot
 import dev.drosh.domain.terminal.CommandStatus
 import dev.drosh.domain.terminal.ShellIntegrationLevel
-import dev.drosh.domain.block.ShellPhase
-import dev.drosh.domain.block.ShellState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -103,7 +103,8 @@ class CommandStatePublisher(
             is CommandStatus.Success,
             is CommandStatus.Failure,
             is CommandStatus.Indeterminate,
-            is CommandStatus.Idle -> activity.onSettled()
+            is CommandStatus.Idle,
+            -> activity.onSettled()
         }
         _state.value = next
         _activityLevel.value = activity.level.value

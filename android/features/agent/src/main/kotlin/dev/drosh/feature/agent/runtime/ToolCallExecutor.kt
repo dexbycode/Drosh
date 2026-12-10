@@ -1,26 +1,26 @@
 package dev.drosh.feature.agent.runtime
 
-import dev.drosh.feature.agent.tool.ToolRegistry
 import dev.drosh.domain.agent.AgentApproval
 import dev.drosh.domain.agent.AgentEvent
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.ApprovalRequest
 import dev.drosh.domain.agent.LlmToolCall
-import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.Tool
+import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.ToolOutputTrimmer
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.ToolUpdate
+import dev.drosh.feature.agent.tool.ToolRegistry
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.job
 import kotlinx.coroutines.selects.select
-import kotlin.coroutines.ContinuationInterceptor
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.withContext
 
 /**
  * Runs one tool call and reports it to the UI.
@@ -233,8 +233,7 @@ private fun ToolUpdate.eventFor(callId: String): AgentEvent = when (this) {
  * re-parenting every emit under it would detach the emission from the run's
  * cancellation.
  */
-private suspend fun confined(collector: FlowCollector<AgentEvent>): ConfinedCollector =
-    ConfinedCollector(collector, currentCoroutineContext()[ContinuationInterceptor])
+private suspend fun confined(collector: FlowCollector<AgentEvent>): ConfinedCollector = ConfinedCollector(collector, currentCoroutineContext()[ContinuationInterceptor])
 
 private class ConfinedCollector(
     private val delegate: FlowCollector<AgentEvent>,

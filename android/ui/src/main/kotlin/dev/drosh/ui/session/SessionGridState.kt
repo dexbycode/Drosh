@@ -25,11 +25,10 @@ internal fun reconcileSessionOrder(order: List<String>, liveIds: List<String>): 
  * [MIN_GROUP_MEMBERS] disappears here, which returns its members to the singles
  * view — grouping can never strand a session without an ungroup path.
  */
-internal fun liveSessionGroups(groups: List<SessionGroup>, liveIds: Set<String>): List<SessionGroup> =
-    groups.mapNotNull { group ->
-        val members = group.memberIds.filter { it in liveIds }
-        if (members.size >= MIN_GROUP_MEMBERS) group.copy(memberIds = members) else null
-    }
+internal fun liveSessionGroups(groups: List<SessionGroup>, liveIds: Set<String>): List<SessionGroup> = groups.mapNotNull { group ->
+    val members = group.memberIds.filter { it in liveIds }
+    if (members.size >= MIN_GROUP_MEMBERS) group.copy(memberIds = members) else null
+}
 
 /**
  * Adds [incoming] to [target] and removes every group that contributed a member.
@@ -116,8 +115,7 @@ internal fun moveGroupMember(group: SessionGroup, memberId: String, offset: Int)
  * Group copies are rebuilt on every composition, so identity is compared by
  * membership rather than by object reference.
  */
-internal fun SessionGroup.sameMembersAs(other: SessionGroup): Boolean =
-    memberIds.toSet() == other.memberIds.toSet()
+internal fun SessionGroup.sameMembersAs(other: SessionGroup): Boolean = memberIds.toSet() == other.memberIds.toSet()
 
 /**
  * Moves the [heldSlotId] slot in front of [targetSlotId]. Unknown or identical

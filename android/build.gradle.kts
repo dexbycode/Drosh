@@ -38,8 +38,18 @@ configure<com.diffplug.gradle.spotless.SpotlessExtension> {
                 mapOf(
                     "ktlint_standard_no-wildcard-imports" to "disabled",
                     "ktlint_standard_filename" to "enabled",
-                    "ktlint_standard_function-naming" to "enabled",
-                    "ij_kotlin_imports_layout" to "ascii",
+                    // Compose screens are PascalCase by convention, and ktlint's
+                    // function-naming rule cannot tell a composable from an
+                    // ordinary function. The rule stays off; the filename rule
+                    // above still catches a file that disagrees with its class.
+                    "ktlint_standard_function-naming" to "disabled",
+                    // These are the "backing property / property naming" rules
+                    // the Compose and ViewModel code already follows; they flag
+                    // `_state` + `state` and Dp/Screen constants, which are the
+                    // project's style, not violations.
+                    "ktlint_standard_backing-property-naming" to "disabled",
+                    "ktlint_standard_property-naming" to "disabled",
+                    "ij_kotlin_imports_layout" to "*",
                 ),
             )
         trimTrailingWhitespace()
@@ -78,38 +88,39 @@ tasks.register<Delete>("cleanAll") {
 // ratchet, not a licence: it records debt that a phase is going to remove, and
 // the phase that removes the imports must lower the number.
 
-val boundaryRules = listOf(
-    // :domain is pure Kotlin — no Android, no Drosh module.
-    "domain|android|0",
-    "domain|androidx|0",
-    "domain|dev.drosh.data|0",
-    "domain|dev.drosh.terminal|0",
-    "domain|dev.drosh.terminal.engine|0",
-    "domain|dev.drosh.linux|0",
-    "domain|dev.drosh.ui|0",
-    "domain|dev.drosh.feature.ssh|0",
-    "domain|dev.drosh.feature.agent|0",
-    // :linux is the Linux userland — no UI, no session, no engine.
-    "linux|dev.drosh.terminal|0",
-    "linux|dev.drosh.terminal.engine|0",
-    "linux|dev.drosh.data|0",
-    "linux|dev.drosh.ui|0",
-    "linux|androidx.compose|0",
-    // :terminal owns sessions; it never draws.
-    "terminal|dev.drosh.ui|0",
-    "terminal|dev.drosh.app|0",
-    "terminal|androidx.compose|0",
-    // :ui is presentation over domain only.
-    "ui|dev.drosh.terminal|0",
-    "ui|dev.drosh.terminal.engine|0",
-    "ui|dev.drosh.feature.terminal|0",
-    "terminal|dev.drosh.feature.terminal|0",
-    // Known debt — must reach 0. `data -> terminal` clears in P3, `ssh` in P5.
-    // It was 22 before the guest moved to its own module: the nine imports of
-    // the rootfs, the bootstrap and the archive were part of it.
-    "features/ssh|dev.drosh.terminal|1",
-    "data|dev.drosh.terminal|16",
-)
+val boundaryRules =
+    listOf(
+        // :domain is pure Kotlin — no Android, no Drosh module.
+        "domain|android|0",
+        "domain|androidx|0",
+        "domain|dev.drosh.data|0",
+        "domain|dev.drosh.terminal|0",
+        "domain|dev.drosh.terminal.engine|0",
+        "domain|dev.drosh.linux|0",
+        "domain|dev.drosh.ui|0",
+        "domain|dev.drosh.feature.ssh|0",
+        "domain|dev.drosh.feature.agent|0",
+        // :linux is the Linux userland — no UI, no session, no engine.
+        "linux|dev.drosh.terminal|0",
+        "linux|dev.drosh.terminal.engine|0",
+        "linux|dev.drosh.data|0",
+        "linux|dev.drosh.ui|0",
+        "linux|androidx.compose|0",
+        // :terminal owns sessions; it never draws.
+        "terminal|dev.drosh.ui|0",
+        "terminal|dev.drosh.app|0",
+        "terminal|androidx.compose|0",
+        // :ui is presentation over domain only.
+        "ui|dev.drosh.terminal|0",
+        "ui|dev.drosh.terminal.engine|0",
+        "ui|dev.drosh.feature.terminal|0",
+        "terminal|dev.drosh.feature.terminal|0",
+        // Known debt — must reach 0. `data -> terminal` clears in P3, `ssh` in P5.
+        // It was 22 before the guest moved to its own module: the nine imports of
+        // the rootfs, the bootstrap and the archive were part of it.
+        "features/ssh|dev.drosh.terminal|1",
+        "data|dev.drosh.terminal|16",
+    )
 
 // Rules inside one module: the files of a source package must not import a
 // forbidden package.
@@ -121,14 +132,15 @@ val boundaryRules = listOf(
 // package of each file and its imports.
 //
 // The format is `source package|forbidden package`.
-val internalRules = listOf(
-    "dev.drosh.terminal.engine|dev.drosh.terminal.session",
-    "dev.drosh.terminal.engine|dev.drosh.linux",
-    "dev.drosh.terminal.engine|dev.drosh.data",
-    "dev.drosh.terminal.engine|dev.drosh.feature.agent",
-    "dev.drosh.terminal.engine|dev.drosh.feature.ssh",
-    "dev.drosh.terminal.engine|dev.drosh.ui",
-)
+val internalRules =
+    listOf(
+        "dev.drosh.terminal.engine|dev.drosh.terminal.session",
+        "dev.drosh.terminal.engine|dev.drosh.linux",
+        "dev.drosh.terminal.engine|dev.drosh.data",
+        "dev.drosh.terminal.engine|dev.drosh.feature.agent",
+        "dev.drosh.terminal.engine|dev.drosh.feature.ssh",
+        "dev.drosh.terminal.engine|dev.drosh.ui",
+    )
 
 // Modules the plan expects but that are not in the tree yet. A rule may name
 // one of these: the checker then asserts that the module is *still* absent, so
@@ -179,11 +191,12 @@ tasks.register("checkModuleBoundaries") {
                     val trimmed = line.trim()
                     if (!trimmed.startsWith("import ")) continue
 
-                    val fqn = trimmed
-                        .removePrefix("import ")
-                        .removeSuffix(";")
-                        .substringBefore(" as ")
-                        .trim()
+                    val fqn =
+                        trimmed
+                            .removePrefix("import ")
+                            .removeSuffix(";")
+                            .substringBefore(" as ")
+                            .trim()
                     if (fqn != forbidden && !fqn.startsWith("$forbidden.")) continue
 
                     val path = file.relativeTo(projectRoot).invariantSeparatorsPath
@@ -194,11 +207,12 @@ tasks.register("checkModuleBoundaries") {
             knownDebt += allowed
             when {
                 hits.size > allowed -> {
-                    failures += buildString {
-                        appendLine("$module imports $forbidden ${hits.size} time(s); the boundary allows $allowed.")
-                        hits.take(20).forEach { appendLine(it) }
-                        if (hits.size > 20) appendLine("  … ${hits.size - 20} more")
-                    }
+                    failures +=
+                        buildString {
+                            appendLine("$module imports $forbidden ${hits.size} time(s); the boundary allows $allowed.")
+                            hits.take(20).forEach { appendLine(it) }
+                            if (hits.size > 20) appendLine("  … ${hits.size - 20} more")
+                        }
                 }
 
                 hits.size < allowed -> {
@@ -221,8 +235,11 @@ tasks.register("checkModuleBoundaries") {
                 if (!file.isFile) continue
                 if (file.extension != "kt" && file.extension != "java") continue
                 val text = file.readText()
-                val packageName = Regex("^package\\s+([\\w.]+)", RegexOption.MULTILINE)
-                    .find(text)?.groupValues?.get(1)
+                val packageName =
+                    Regex("^package\\s+([\\w.]+)", RegexOption.MULTILINE)
+                        .find(text)
+                        ?.groupValues
+                        ?.get(1)
                 if (packageName != sourcePackage) continue
 
                 var lineNumber = 0
@@ -230,11 +247,12 @@ tasks.register("checkModuleBoundaries") {
                     lineNumber++
                     val trimmed = line.trim()
                     if (!trimmed.startsWith("import ")) continue
-                    val fqn = trimmed
-                        .removePrefix("import ")
-                        .removeSuffix(";")
-                        .substringBefore(" as ")
-                        .trim()
+                    val fqn =
+                        trimmed
+                            .removePrefix("import ")
+                            .removeSuffix(";")
+                            .substringBefore(" as ")
+                            .trim()
                     if (fqn != forbidden && !fqn.startsWith("$forbidden.")) continue
                     val path = file.relativeTo(projectRoot).invariantSeparatorsPath
                     failures += "$sourcePackage imports $forbidden — $path:$lineNumber  $fqn"
@@ -252,8 +270,9 @@ tasks.register("checkModuleBoundaries") {
             )
         }
 
-        val summary = "module boundaries: ${rules.size} rules enforced, $knownDebt known debt import(s)" +
-            if (plannedFound.isEmpty()) "" else ", ${plannedFound.size} planned module(s) not built yet: ${plannedFound.joinToString()}"
+        val summary =
+            "module boundaries: ${rules.size} rules enforced, $knownDebt known debt import(s)" +
+                if (plannedFound.isEmpty()) "" else ", ${plannedFound.size} planned module(s) not built yet: ${plannedFound.joinToString()}"
         logger.lifecycle(summary)
     }
 }

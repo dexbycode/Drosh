@@ -25,11 +25,10 @@ internal fun sessionDisplayName(
     titles: Map<String, String>,
     fallbackName: String,
     storedName: String? = null,
-): String =
-    titles[sessionId]?.takeIf { it.isNotBlank() }
-        ?: localNames[sessionId]?.takeIf { it.isNotBlank() }
-        ?: storedName?.takeUnless(::isGeneratedSessionName)
-        ?: fallbackName
+): String = titles[sessionId]?.takeIf { it.isNotBlank() }
+    ?: localNames[sessionId]?.takeIf { it.isNotBlank() }
+    ?: storedName?.takeUnless(::isGeneratedSessionName)
+    ?: fallbackName
 
 /**
  * The user rename shown on a card's second line when the OSC title took the

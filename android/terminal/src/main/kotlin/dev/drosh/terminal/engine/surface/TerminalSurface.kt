@@ -5,9 +5,6 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.SurfaceHolder
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import android.view.SurfaceView
 import dev.drosh.domain.terminal.TerminalZoom
 import dev.drosh.terminal.engine.input.PinchMachine
@@ -21,6 +18,9 @@ import dev.drosh.terminal.engine.native.NativePty
 import dev.drosh.terminal.engine.native.NativeSelection
 import dev.drosh.terminal.engine.native.NativeSession
 import dev.drosh.terminal.engine.render.RenderThread
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The terminal on screen.
@@ -51,7 +51,9 @@ import dev.drosh.terminal.engine.render.RenderThread
  * reflows. The engine answers the first, the font the second, and
  * [dev.drosh.terminal.engine.layout.LayoutMachine] the third.
  */
-class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
+class TerminalSurface(context: Context) :
+    SurfaceView(context),
+    SurfaceHolder.Callback {
 
     private var ptyHandle: Long = 0
 
@@ -839,8 +841,10 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         // comes, the engine still thinks a finger is down and the selection is
         // still growing.
         if (longPressSelecting &&
-            (event.actionMasked == MotionEvent.ACTION_UP ||
-                event.actionMasked == MotionEvent.ACTION_CANCEL)
+            (
+                event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL
+                )
         ) {
             val session = sessionHandle
             val cell = cellAt(event.x, event.y)
@@ -934,8 +938,10 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         // picture settles when the coast ends. Settling now would snap the
         // picture back half a row before it starts moving again.
         if (!flingStarted &&
-            (event.actionMasked == MotionEvent.ACTION_UP ||
-                event.actionMasked == MotionEvent.ACTION_CANCEL)
+            (
+                event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL
+                )
         ) {
             // The finger is gone, so the sub-row remainder is no longer anyone's
             // promise: it is settled onto the row the picture is nearest, which
@@ -1197,10 +1203,14 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         // path. The scroller's position therefore has to shrink, which is a
         // negative velocity.
         scroller.fling(
-            0, 0,
-            0, -(velocityY * gear).toInt(),
-            0, 0,
-            Int.MIN_VALUE, Int.MAX_VALUE,
+            0,
+            0,
+            0,
+            -(velocityY * gear).toInt(),
+            0,
+            0,
+            Int.MIN_VALUE,
+            Int.MAX_VALUE,
         )
         var lastY = 0
         val step = object : Runnable {
@@ -1218,7 +1228,7 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 dragByPixels((y - lastY).toFloat())
                 lastY = y
                 // The coast ends at the edge: the engine refuses the move and
-                // the picture cannot be pulled further. 
+                // the picture cannot be pulled further.
                 if (lastScrollPinned) {
                     settleScroll()
                     return
@@ -1354,7 +1364,9 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             unicode = event.unicodeChar,
         )
         dev.drosh.terminal.engine.input.InputStats.key(
-            event.keyCode, written, System.nanoTime() - started,
+            event.keyCode,
+            written,
+            System.nanoTime() - started,
         )
     }
 
@@ -1487,23 +1499,19 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** The top grip's viewport cell, or null when that endpoint is off screen. */
-    fun selectionTopLeftCell(): Pair<Int, Int>? =
-        selectionSnapshot?.topLeftHandle?.let { it.row to it.column }
+    fun selectionTopLeftCell(): Pair<Int, Int>? = selectionSnapshot?.topLeftHandle?.let { it.row to it.column }
 
     /** The bottom grip's viewport cell, or null when that endpoint is off screen. */
-    fun selectionBottomRightCell(): Pair<Int, Int>? =
-        selectionSnapshot?.bottomRightHandle?.let { it.row to it.column }
+    fun selectionBottomRightCell(): Pair<Int, Int>? = selectionSnapshot?.bottomRightHandle?.let { it.row to it.column }
 
     /** The sub-row shift the picture is drawn at, in pixels. */
     fun selectionScrollOffsetPx(): Float = renderThread.scrollOffsetPx
 
     /** Select the word under a cell; returns true when something was selected. */
-    fun selectWord(row: Int, column: Int, chrome: Boolean = false): Boolean =
-        applySelection(row, column, word = true, chrome = chrome)
+    fun selectWord(row: Int, column: Int, chrome: Boolean = false): Boolean = applySelection(row, column, word = true, chrome = chrome)
 
     /** Select the line under a cell. */
-    fun selectLine(row: Int, column: Int, chrome: Boolean = false): Boolean =
-        applySelection(row, column, word = false, chrome = chrome)
+    fun selectLine(row: Int, column: Int, chrome: Boolean = false): Boolean = applySelection(row, column, word = false, chrome = chrome)
 
     /** Select everything the engine holds. */
     fun selectAll(): Boolean {
@@ -1633,8 +1641,7 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** The number of columns the gesture geometry describes. */
-    private fun selectionColumns(): Int =
-        (width / cellWidth.coerceAtLeast(1f)).toInt().coerceAtLeast(1)
+    private fun selectionColumns(): Int = (width / cellWidth.coerceAtLeast(1f)).toInt().coerceAtLeast(1)
 
     /**
      * Track whether the finger is close enough to an edge to scroll.
@@ -1840,6 +1847,5 @@ class TerminalSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
         /** Time between auto-scroll rows: about 16 rows a second. */
         const val SELECTION_AUTOSCROLL_INTERVAL_MS = 60L
-
     }
 }

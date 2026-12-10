@@ -27,7 +27,6 @@ enum class GuestIsolation {
          * "no choice" rather than as an error, so the file still loads and the
          * app falls back to the engine it has.
          */
-        fun fromName(name: String?): GuestIsolation? =
-            entries.firstOrNull { it.name.equals(name?.trim(), ignoreCase = true) }
+        fun fromName(name: String?): GuestIsolation? = entries.firstOrNull { it.name.equals(name?.trim(), ignoreCase = true) }
     }
 }

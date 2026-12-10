@@ -62,6 +62,7 @@ internal class FrameRenderer {
 
     /** The factor the atlas's masks are rasterised at. */
     private var foregroundAtlasScale = 0
+
     /** How much of its colour a blinking glyph keeps this frame. */
     private var foregroundBlinkAlpha = 0
 
@@ -209,14 +210,13 @@ internal class FrameRenderer {
      * The four programs are built in order, so the last one that failed is the
      * failure worth showing — the older ones are usually the same cause.
      */
-    private fun shaderFailure(): String? =
-        listOf(
-            backgroundProgram.error,
-            foregroundProgram.error,
-            cursorProgram.error,
-            imageProgram.error,
-            screenBackground.failure,
-        ).lastOrNull { it != null }
+    private fun shaderFailure(): String? = listOf(
+        backgroundProgram.error,
+        foregroundProgram.error,
+        cursorProgram.error,
+        imageProgram.error,
+        screenBackground.failure,
+    ).lastOrNull { it != null }
 
     /** Release every GL object. */
     fun release() {
@@ -773,7 +773,13 @@ internal class FrameRenderer {
         val x = frame.cursorColumn.toFloat()
         val y = frame.cursorRow.toFloat() +
             if (isUnderline) 1f - UNDERLINE_HEIGHT else 0f
-        val w = if (isUnderline) 1f else if (hollow) 1f else BAR_WIDTH
+        val w = if (isUnderline) {
+            1f
+        } else if (hollow) {
+            1f
+        } else {
+            BAR_WIDTH
+        }
         val h = if (isUnderline) UNDERLINE_HEIGHT else 1f
 
         val projection = FloatArray(4)
@@ -959,8 +965,7 @@ internal class FrameRenderer {
      * the text is over it. The order the engine hands them out is not the order
      * they are drawn in.
      */
-    private fun sortedImages(): List<ImageDraw> =
-        images.sortedWith(compareBy({ it.layer }, { it.z }))
+    private fun sortedImages(): List<ImageDraw> = images.sortedWith(compareBy({ it.layer }, { it.z }))
 
     /** One picture: where it is, and the texture it is drawn from. */
     private class ImageDraw(
@@ -1254,11 +1259,9 @@ internal class FrameRenderer {
     /** A shaped run: its text and how many cells it replaces. */
     private data class LigatureRun(val cells: Int, val text: String)
 
-    private fun backgroundOf(frame: Frame, index: Int): Int =
-        if (index == invertedCell) frame.foreground(index) else frame.background(index)
+    private fun backgroundOf(frame: Frame, index: Int): Int = if (index == invertedCell) frame.foreground(index) else frame.background(index)
 
-    private fun foregroundOf(frame: Frame, index: Int): Int =
-        if (index == invertedCell) frame.background(index) else frame.foreground(index)
+    private fun foregroundOf(frame: Frame, index: Int): Int = if (index == invertedCell) frame.background(index) else frame.foreground(index)
 
     /**
      * Build the sprites of the rows that changed.
@@ -1352,8 +1355,7 @@ internal class FrameRenderer {
         return LigatureRun(count, String(shaped, 0, count))
     }
 
-    private fun isShapable(codepoint: Int): Boolean =
-        codepoint > 0 && codepoint != ' '.code && !Emoji.isEmoji(codepoint)
+    private fun isShapable(codepoint: Int): Boolean = codepoint > 0 && codepoint != ' '.code && !Emoji.isEmoji(codepoint)
 
     /** Write one sprite record; the layout is the shader's vertex layout. */
     private fun putSprite(

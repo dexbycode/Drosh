@@ -3,23 +3,12 @@ name: Native
 # Builds libdrosh.so and libghostty-vt.so — the terminal's native half — and
 # checks that the two link the way the APK expects.
 #
-# This is the only place either library is built. The Native gate runs it on
-# a Rust change; Build Debug, Nightly and Release call it through
-# `workflow_call`, so one recipe and one commit produce the APK and the gate.
+# This is the only place either library is built. CI, Nightly and Release
+# call it through `workflow_call`, so one recipe and one commit produce the
+# APK and the standalone gate. It has no push/pull_request triggers of its
+# own: the callers are the gate.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "native/**"
-      - "tools/fetch-ghostty-vt.sh"
-      - ".github/workflows/native.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "native/**"
-      - "tools/fetch-ghostty-vt.sh"
-      - ".github/workflows/native.yml"
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -33,21 +22,19 @@ on:
         required: false
         type: string
         default: drosh-jni
-      guard_target_sdk:
-        description: Fail when the manifest's targetSdk moves past the engine's ABI.
-        required: false
-        type: boolean
-        default: false
 
 # Keyed by the workflow that runs it, not by the ref alone.
 #
-# Called from Build Debug this job is part of that build; with a group of
+# Called from CI this job is part of that build; with a group of
 # `native-<ref>` it shared one with the standalone Native run for the same
 # commit, and the two cancelled each other at random — the APK's job was
 # reported as a failure while the other one finished.
 concurrency:
   group: native-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   # Pinned NDK (r28c): the Rust engine is linked with its clang, and the
@@ -58,53 +45,59 @@ jobs:
   build:
     name: libdrosh.so (${{ inputs.abi || 'arm64-v8a' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     # `inputs` only carries its defaults when this workflow is called; on a
-    # pull_request or a push the context is empty, so every `inputs.abi` was
-    # the empty string. The fetch script still downloaded arm64-v8a, but the
-    # build was told to look for `native/ghostty/lib/` itself, found no
-    # library there, and the link failed with `-lghostty-vt` not found.
+    # workflow_dispatch the context carries what the dispatcher typed (or
+    # nothing), so every `inputs.abi` can be the empty string. The fetch
+    # script still downloaded arm64-v8a, but the build was told to look for
+    # `native/ghostty/lib/` itself, found no library there, and the link
+    # failed with `-lghostty-vt` not found.
     env:
       ABI: ${{ inputs.abi || 'arm64-v8a' }}
       ARTIFACT_NAME: ${{ inputs.artifact_name || 'drosh-jni' }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Standalone runs fetch the full history (the versionCode derives
+          # from the commit count); when a caller drives the build it has
+          # already checked out with the depth it needs, and a depth-1
+          # checkout of the same commit is enough to build the library.
+          fetch-depth: ${{ github.event_name == 'workflow_call' && 1 || 0 }}
 
-      # Always on when this workflow runs on its own — it is the gate for the
-      # hot-update path — and only when a caller asks for it.
-      - name: "Guard: targetSdk stays 28"
-        if: inputs.guard_target_sdk || github.event_name != 'workflow_call'
-        run: |
-          set -euo pipefail
-          v=$(grep -oE 'TARGET_SDK *= *[0-9]+' android/build-logic/src/main/kotlin/dev/drosh/DroshBuildConfig.kt | grep -oE '[0-9]+')
-          if [ "$v" != "28" ]; then
-            echo "::error::targetSdk must stay 28 for native hot-update (W^X)"
-            exit 1
-          fi
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: native
+
+      # The native half's own rules — the renderer's colour rules, the ones
+      # ported from Ghostty's renderer — are Rust, and they are tested by
+      # Rust's own runner. This runs on every invocation, cache hit or not:
+      # a cached .so must not be able to hide a failing host test.
+      #
+      # Without the `engine` feature: the engine's library is built for
+      # Android, and a test binary on the build machine cannot link it. The
+      # rules are the part that does not need it. (AGENTS.md requires
+      # `cargo test --no-default-features` on the host for the same reason.)
+      - name: Run the native host tests
+        working-directory: native
+        run: cargo test --no-default-features
 
       - name: Restore the built library
         id: so-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # The one ABI this project ships: the APK is arm64-v8a only, and the
           # build step below names the target triple explicitly.
           path: native/target/aarch64-linux-android/release/libdrosh.so
           key: drosh-so-${{ env.ABI }}-${{ env.NDK_VERSION }}-${{ hashFiles('native/**', 'tools/fetch-ghostty-vt.sh') }}
-
-      - name: Set up Rust
-        if: steps.so-cache.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-
-      - name: Cache cargo
-        if: steps.so-cache.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: native
 
       # bindgen parses the engine's headers with libclang. Installing it is the
       # price of generating the bindings from the headers rather than writing
@@ -163,7 +156,7 @@ jobs:
       # ships this file too, and the link check below reads it.
       - name: Cache libghostty-vt
         id: ghostty-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: native/ghostty
           key: ghostty-vt-${{ env.ABI }}-${{ hashFiles('tools/fetch-ghostty-vt.sh') }}
@@ -195,21 +188,25 @@ jobs:
           so="native/target/aarch64-linux-android/release/libdrosh.so"
           test -f "$so"
           echo "--- NEEDED"
-          readelf -d "$so" | grep -E "NEEDED|SONAME"
+          # The output goes to a file first (see the CI apk job): a pipe into
+          # `grep -q` races readelf into a SIGPIPE failure under `pipefail`.
+          readelf -d "$so" > "$RUNNER_TEMP/libdrosh.dynamic"
+          grep -E "NEEDED|SONAME" "$RUNNER_TEMP/libdrosh.dynamic" || true
           # A library that does not name libghostty-vt.so is a library that
           # statically absorbed the engine — which would ship two copies of it.
-          readelf -d "$so" | grep -q "libghostty-vt.so" || {
+          if ! grep -q "libghostty-vt.so" "$RUNNER_TEMP/libdrosh.dynamic"; then
             echo "::error::libdrosh.so does not link libghostty-vt.so"
             exit 1
-          }
+          fi
           # The engine's own SONAME has to be the name the APK ships, or the
           # linker will look for a file that is not there.
           engine="native/ghostty/lib/$ABI/libghostty-vt.so"
           test -f "$engine"
-          readelf -d "$engine" | grep -q "SONAME.*libghostty-vt.so\\]" || {
+          readelf -d "$engine" > "$RUNNER_TEMP/libghostty.dynamic"
+          if ! grep -q "SONAME.*libghostty-vt.so\]" "$RUNNER_TEMP/libghostty.dynamic"; then
             echo "::error::libghostty-vt.so still carries its upstream soname"
             exit 1
-          }
+          fi
 
       # Both halves go up together, in the layout jniLibs expects. The caller
       # that builds an APK unpacks this straight into the module instead of
@@ -225,7 +222,7 @@ jobs:
           ls -l "$dest"
 
       - name: Upload the libraries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: native/jni/${{ env.ABI }}

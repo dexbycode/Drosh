@@ -2,13 +2,13 @@ package dev.drosh.data.input
 
 import android.content.Context
 import android.provider.Settings
-import dev.drosh.domain.input.ImePresence
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.drosh.domain.input.ImePresence
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Reads `Settings.Secure.DEFAULT_INPUT_METHOD`, whose value has the form

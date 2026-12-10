@@ -201,8 +201,7 @@ class ToolSchemaBuilder {
 }
 
 /** Build a tool's `parameters` schema. */
-fun toolSchema(build: ToolSchemaBuilder.() -> Unit): JsonObject =
-    ToolSchemaBuilder().apply(build).build()
+fun toolSchema(build: ToolSchemaBuilder.() -> Unit): JsonObject = ToolSchemaBuilder().apply(build).build()
 
 private fun List<String>.toJsonArray(): JsonArray = buildJsonArray {
     this@toJsonArray.forEach { add(JsonPrimitive(it)) }
@@ -212,18 +211,14 @@ private fun List<String>.toJsonArray(): JsonArray = buildJsonArray {
 val NO_ARGUMENTS: JsonObject = toolSchema { }
 
 /** Read a string argument, falling back when absent or of the wrong type. */
-fun JsonObject.stringArg(key: String, fallback: String = ""): String =
-    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: fallback
+fun JsonObject.stringArg(key: String, fallback: String = ""): String = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: fallback
 
 /** Read a string argument, or null when absent. */
-fun JsonObject.stringArgOrNull(key: String): String? =
-    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+fun JsonObject.stringArgOrNull(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-fun JsonObject.intArg(key: String, fallback: Int): Int =
-    ((this[key] as? JsonPrimitive)?.content)?.toIntOrNull() ?: fallback
+fun JsonObject.intArg(key: String, fallback: Int): Int = ((this[key] as? JsonPrimitive)?.content)?.toIntOrNull() ?: fallback
 
-fun JsonObject.boolArg(key: String, fallback: Boolean): Boolean =
-    ((this[key] as? JsonPrimitive)?.content)?.toBooleanStrictOrNull() ?: fallback
+fun JsonObject.boolArg(key: String, fallback: Boolean): Boolean = ((this[key] as? JsonPrimitive)?.content)?.toBooleanStrictOrNull() ?: fallback
 
 /** True when the argument object is empty — the model sent no arguments. */
 fun JsonObject.hasNoArgs(): Boolean = isEmpty()

@@ -10,16 +10,16 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import dev.drosh.core.TerminalConstants
 import dev.drosh.domain.terminal.BackgroundSetup
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.linux.BootstrapStatePort
 import dev.drosh.linux.UbuntuSetupState
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import dev.drosh.core.TerminalConstants
 
 /**
  * Owns the Ubuntu setup while the Activity is gone.
@@ -163,15 +163,15 @@ class SetupForegroundService : LifecycleService() {
         )
     }
 
-    private fun indeterminateNotification(textRes: Int): android.app.Notification =
-        baseBuilder()
-            .setContentText(getString(textRes))
-            .setProgress(0, 0, true)
-            .build()
+    private fun indeterminateNotification(textRes: Int): android.app.Notification = baseBuilder()
+        .setContentText(getString(textRes))
+        .setProgress(0, 0, true)
+        .build()
 
     private fun baseBuilder(): NotificationCompat.Builder {
         val openApp = PendingIntent.getActivity(
-            this, 0,
+            this,
+            0,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             },

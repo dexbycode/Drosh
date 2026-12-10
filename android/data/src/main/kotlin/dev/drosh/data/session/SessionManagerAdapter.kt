@@ -18,6 +18,9 @@ import dev.drosh.terminal.engine.diagnostics.EngineDiagnostics
 import dev.drosh.terminal.session.GhosttySession
 import dev.drosh.terminal.session.SessionLifecycleCallbacks
 import dev.drosh.terminal.session.TerminalSessionCoordinator
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,9 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Bridges the persistent session graph (Room) and the runtime PTY session
@@ -56,7 +56,8 @@ class SessionManagerAdapter @Inject constructor(
     private val sessionRepository: RoomSessionRepository,
     private val terminalManager: TerminalSessionCoordinator,
     @dev.drosh.data.di.ApplicationScope private val appScope: CoroutineScope,
-) : SessionLifecycleCallbacks, SessionTelemetry {
+) : SessionLifecycleCallbacks,
+    SessionTelemetry {
 
     private var reconcileJob: Job? = null
     private var activeJob: Job? = null
@@ -476,7 +477,6 @@ class SessionManagerAdapter @Inject constructor(
                 terminalManager.removeSession(id)
                 sessionRepository.updateState(id, SessionState.Closed)
             }
-
         }
 
         lastNames = currentNames

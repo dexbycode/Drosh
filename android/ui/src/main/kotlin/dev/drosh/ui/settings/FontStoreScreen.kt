@@ -246,5 +246,4 @@ private fun FontShelfRow(
 }
 
 /** "2.2 MB" — the download size, rounded the way a file manager rounds it. */
-private fun megabytes(bytes: Long): String =
-    String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
+private fun megabytes(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)

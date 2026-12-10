@@ -1,8 +1,7 @@
 package dev.drosh.domain.settings
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The background image, by convention rather than by path.

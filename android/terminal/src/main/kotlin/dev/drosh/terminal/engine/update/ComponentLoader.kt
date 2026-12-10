@@ -3,7 +3,6 @@ package dev.drosh.terminal.engine.update
 import android.content.Context
 import android.util.Log
 import dev.drosh.linux.UbuntuBootstrap
-import java.io.File
 
 /**
  * Choosing which copy of each component to load, once, before anything else

@@ -1,9 +1,5 @@
 package dev.drosh.feature.agent.provider
 
-import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
-import dev.drosh.feature.agent.stream.SseFrameReader
-import dev.drosh.feature.agent.stream.intFieldOrNull
-import dev.drosh.feature.agent.stream.stringField
 import dev.drosh.domain.agent.ChatAdapter
 import dev.drosh.domain.agent.FinishReason
 import dev.drosh.domain.agent.LlmCredential
@@ -15,6 +11,12 @@ import dev.drosh.domain.agent.LlmToolCall
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.TokenUsage
 import dev.drosh.domain.agent.ToolDefinition
+import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
+import dev.drosh.feature.agent.stream.SseFrameReader
+import dev.drosh.feature.agent.stream.intFieldOrNull
+import dev.drosh.feature.agent.stream.stringField
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,8 +37,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Google's `generateContent` API, streamed.
@@ -321,23 +321,31 @@ class GeminiAdapter @Inject constructor(
 
         request.systemPrompt?.takeIf { it.isNotBlank() }?.let { system ->
             // `systemInstruction`, not a `system` role in `contents`.
-            put("systemInstruction", buildJsonObject {
-                put("parts", buildJsonArray {
-                    add(buildJsonObject { put("text", system) })
-                })
-            })
+            put(
+                "systemInstruction",
+                buildJsonObject {
+                    put(
+                        "parts",
+                        buildJsonArray {
+                            add(buildJsonObject { put("text", system) })
+                        },
+                    )
+                },
+            )
         }
 
         if (request.tools.isNotEmpty()) {
             put(
                 "tools",
                 buildJsonArray {
-                    add(buildJsonObject {
-                        put(
-                            "functionDeclarations",
-                            buildJsonArray { request.tools.forEach { add(encodeTool(it)) } },
-                        )
-                    })
+                    add(
+                        buildJsonObject {
+                            put(
+                                "functionDeclarations",
+                                buildJsonArray { request.tools.forEach { add(encodeTool(it)) } },
+                            )
+                        },
+                    )
                 },
             )
         }
@@ -364,43 +372,50 @@ class GeminiAdapter @Inject constructor(
             when (message) {
                 is LlmMessage.User -> encoded += buildJsonObject {
                     put("role", "user")
-                    put("parts", buildJsonArray {
-                        // Text part only when there is text — a turn carrying
-                        // only a picture has nothing to say in words.
-                        message.text.takeIf { it.isNotBlank() }?.let { add(textPart(it)) }
-                        // `inlineData` is the one part shape that takes bytes
-                        // directly, and it is the only documented way to hand
-                        // this API an image (or, on the models that declare it,
-                        // a video) without uploading to the Files API first.
-                        message.attachments.forEach { attachment ->
-                            add(buildJsonObject {
-                                put(
-                                    "inlineData",
+                    put(
+                        "parts",
+                        buildJsonArray {
+                            // Text part only when there is text — a turn carrying
+                            // only a picture has nothing to say in words.
+                            message.text.takeIf { it.isNotBlank() }?.let { add(textPart(it)) }
+                            // `inlineData` is the one part shape that takes bytes
+                            // directly, and it is the only documented way to hand
+                            // this API an image (or, on the models that declare it,
+                            // a video) without uploading to the Files API first.
+                            message.attachments.forEach { attachment ->
+                                add(
                                     buildJsonObject {
-                                        put("mimeType", attachment.mediaType)
-                                        put("data", attachment.base64Payload)
+                                        put(
+                                            "inlineData",
+                                            buildJsonObject {
+                                                put("mimeType", attachment.mediaType)
+                                                put("data", attachment.base64Payload)
+                                            },
+                                        )
                                     },
                                 )
-                            })
-                        }
-                    })
+                            }
+                        },
+                    )
                 }
 
                 is LlmMessage.Assistant -> {
                     val parts = buildJsonArray {
                         message.text.takeIf { it.isNotEmpty() }?.let { add(textPart(it)) }
                         message.toolCalls.forEach { toolCall ->
-                            add(buildJsonObject {
-                                put(
-                                    "functionCall",
-                                    buildJsonObject {
-                                        put("name", toolCall.name)
-                                        put("args", toolCall.arguments)
-                                    },
-                                )
-                                // Required back on Gemini 3, and ignored elsewhere.
-                                toolCall.thoughtSignature?.let { put("thoughtSignature", it) }
-                            })
+                            add(
+                                buildJsonObject {
+                                    put(
+                                        "functionCall",
+                                        buildJsonObject {
+                                            put("name", toolCall.name)
+                                            put("args", toolCall.arguments)
+                                        },
+                                    )
+                                    // Required back on Gemini 3, and ignored elsewhere.
+                                    toolCall.thoughtSignature?.let { put("thoughtSignature", it) }
+                                },
+                            )
                         }
                     }
                     if (parts.isNotEmpty()) {
@@ -434,10 +449,13 @@ class GeminiAdapter @Inject constructor(
                     if (previous != null && previous.stringField("role") == "user" && previousParts != null) {
                         encoded[encoded.lastIndex] = buildJsonObject {
                             put("role", "user")
-                            put("parts", buildJsonArray {
-                                previousParts.forEach { add(it) }
-                                add(part)
-                            })
+                            put(
+                                "parts",
+                                buildJsonArray {
+                                    previousParts.forEach { add(it) }
+                                    add(part)
+                                },
+                            )
                         }
                     } else {
                         encoded += buildJsonObject {
@@ -502,11 +520,9 @@ class GeminiAdapter @Inject constructor(
         return message?.takeIf { it.isNotBlank() } ?: "Provider returned HTTP $code"
     }
 
-    private fun isRetryable(code: Int): Boolean =
-        ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
+    private fun isRetryable(code: Int): Boolean = ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
 
-    private fun Throwable.isRetryable(): Boolean =
-        ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
+    private fun Throwable.isRetryable(): Boolean = ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
 
     private companion object {
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()

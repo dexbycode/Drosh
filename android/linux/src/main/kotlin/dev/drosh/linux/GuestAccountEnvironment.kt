@@ -22,7 +22,6 @@ internal fun SetupPreferences.guestAccountEnvironment(): Map<String, String> = m
  * in the same shell as setup.sh, so no export and no argv entry is needed.
  * Single-quote escaping keeps `$`, backticks, quotes and spaces inert.
  */
-internal fun SetupPreferences.guestPasswordAssignment(): String =
-    "DROSH_PASSWORD=${password.shellLiteral()}\n"
+internal fun SetupPreferences.guestPasswordAssignment(): String = "DROSH_PASSWORD=${password.shellLiteral()}\n"
 
 private fun String.shellLiteral(): String = "'${replace("'", "'\\''")}'"

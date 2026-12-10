@@ -14,9 +14,9 @@ import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import kotlinx.serialization.json.JsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Runs a shell command in the guest and streams its output back live.

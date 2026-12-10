@@ -333,8 +333,7 @@ data class DroshTheme(
         }
 
         /** The one theme named by [id] among [candidates], or null. */
-        fun find(id: String, candidates: List<DroshTheme>): DroshTheme? =
-            candidates.firstOrNull { it.id == id }
+        fun find(id: String, candidates: List<DroshTheme>): DroshTheme? = candidates.firstOrNull { it.id == id }
 
         /** Who the bundled palettes are credited to in a picker. */
         private const val AUTHOR = "Drosh"

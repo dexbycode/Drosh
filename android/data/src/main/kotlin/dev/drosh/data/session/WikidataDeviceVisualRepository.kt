@@ -5,7 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.data.local.irisShellDataStore
+import java.io.IOException
+import java.net.URLEncoder
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -16,11 +21,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
-import java.net.URLEncoder
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * A product image for the device, from Wikidata and Wikimedia Commons.
@@ -65,15 +65,13 @@ class WikidataDeviceVisualRepository @Inject constructor(
         return url
     }
 
-    private suspend fun readCache(key: Preferences.Key<String>): String? =
-        store.data.first()[key]
+    private suspend fun readCache(key: Preferences.Key<String>): String? = store.data.first()[key]
 
     private suspend fun writeCache(key: Preferences.Key<String>, value: String) {
         store.edit { it[key] = value }
     }
 
-    private fun cacheKey(name: String) =
-        stringPreferencesKey("device_visual_${name.hashCode().toUInt().toString(16)}")
+    private fun cacheKey(name: String) = stringPreferencesKey("device_visual_${name.hashCode().toUInt().toString(16)}")
 
     private fun lookup(name: String): String? {
         val qid = findEntity(name) ?: return null

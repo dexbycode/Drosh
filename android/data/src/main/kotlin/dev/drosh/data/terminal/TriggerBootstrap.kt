@@ -8,11 +8,11 @@ import dev.drosh.domain.terminal.BackgroundSetup
 import dev.drosh.domain.terminal.SetupPreferences
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
 import dev.drosh.linux.BootstrapStatePort
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Hands setup to the app's foreground service instead of running it in an

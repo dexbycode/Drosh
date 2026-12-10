@@ -1,20 +1,20 @@
 package dev.drosh.data.agent
 
 import dev.drosh.domain.agent.AgentApproval
+import dev.drosh.domain.agent.AgentTodoCodec
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.ApprovalRule
-import dev.drosh.domain.agent.AgentTodoCodec
 import dev.drosh.domain.agent.ChatMessage
 import dev.drosh.domain.agent.LlmMessage
-import dev.drosh.domain.agent.TranscriptStore
 import dev.drosh.domain.agent.ToolCallState
+import dev.drosh.domain.agent.TranscriptStore
 import dev.drosh.domain.agent.assembleModelHistory
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Room-backed transcript storage.
@@ -64,52 +64,50 @@ class RoomTranscriptStore @Inject constructor(
      * without the sweep a transcript accumulates a stale copy of each of those
      * and restore shows the conversation twice.
      */
-    override suspend fun saveModelView(chatId: String, messages: List<LlmMessage>) =
-        withContext(Dispatchers.IO) {
-            if (messages.isEmpty()) {
-                // Nothing to write is the same as nothing stored: leaving the
-                // previous rows would restore a conversation that no longer
-                // exists in the loop's view.
-                dao.deleteForChat(chatId)
-                return@withContext
-            }
-            val existing = dao.load(chatId).associateBy { it.messageId }
-            var seq = dao.maxSeq(chatId)
-            val now = System.currentTimeMillis()
-
-            val written = mutableSetOf<String>()
-            val rows = messages.mapIndexed { index, message ->
-                val id = when (message) {
-                    is LlmMessage.User -> "model_u${index}_${message.text.hashCode()}"
-                    is LlmMessage.Assistant -> "model_a${index}_${message.text.hashCode()}"
-                    is LlmMessage.ToolResultMessage -> "model_t${index}_${message.callId}"
-                }
-                written += id
-                val prior = existing[id]
-                message.toEntity(
-                    chatId = chatId,
-                    messageId = id,
-                    seq = prior?.seq ?: ++seq,
-                    createdAtMs = prior?.createdAtMs ?: now,
-                )
-            }
-
-            // Only model-view rows: the user's view is written by `save`, which
-            // replaces the lot, and deleting those would race a UI write.
-            val stale = existing.keys.filter { it.startsWith(MODEL_VIEW_PREFIX) && it !in written }
-            dao.saveModelView(rows, stale)
+    override suspend fun saveModelView(chatId: String, messages: List<LlmMessage>) = withContext(Dispatchers.IO) {
+        if (messages.isEmpty()) {
+            // Nothing to write is the same as nothing stored: leaving the
+            // previous rows would restore a conversation that no longer
+            // exists in the loop's view.
+            dao.deleteForChat(chatId)
+            return@withContext
         }
+        val existing = dao.load(chatId).associateBy { it.messageId }
+        var seq = dao.maxSeq(chatId)
+        val now = System.currentTimeMillis()
 
-    override suspend fun replaceAll(chatId: String, messages: List<ChatMessage>) =
-        withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            dao.replaceAll(
-                chatId,
-                messages.mapIndexed { index, message ->
-                    message.toEntity(chatId, index, now)
-                },
+        val written = mutableSetOf<String>()
+        val rows = messages.mapIndexed { index, message ->
+            val id = when (message) {
+                is LlmMessage.User -> "model_u${index}_${message.text.hashCode()}"
+                is LlmMessage.Assistant -> "model_a${index}_${message.text.hashCode()}"
+                is LlmMessage.ToolResultMessage -> "model_t${index}_${message.callId}"
+            }
+            written += id
+            val prior = existing[id]
+            message.toEntity(
+                chatId = chatId,
+                messageId = id,
+                seq = prior?.seq ?: ++seq,
+                createdAtMs = prior?.createdAtMs ?: now,
             )
         }
+
+        // Only model-view rows: the user's view is written by `save`, which
+        // replaces the lot, and deleting those would race a UI write.
+        val stale = existing.keys.filter { it.startsWith(MODEL_VIEW_PREFIX) && it !in written }
+        dao.saveModelView(rows, stale)
+    }
+
+    override suspend fun replaceAll(chatId: String, messages: List<ChatMessage>) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        dao.replaceAll(
+            chatId,
+            messages.mapIndexed { index, message ->
+                message.toEntity(chatId, index, now)
+            },
+        )
+    }
 
     override suspend fun clear(chatId: String) = withContext(Dispatchers.IO) {
         dao.deleteForChat(chatId)
@@ -118,10 +116,9 @@ class RoomTranscriptStore @Inject constructor(
     override fun assembleHistory(messages: List<ChatMessage>) = assembleModelHistory(messages)
 
     /** Rows eligible for compaction, still filtered in SQL. */
-    suspend fun summarizable(chatId: String, keepSeq: Int): List<ChatMessage> =
-        withContext(Dispatchers.IO) {
-            dao.loadSummarizable(chatId, keepSeq).mapNotNull { it.toMessage() }
-        }
+    suspend fun summarizable(chatId: String, keepSeq: Int): List<ChatMessage> = withContext(Dispatchers.IO) {
+        dao.loadSummarizable(chatId, keepSeq).mapNotNull { it.toMessage() }
+    }
 
     // ── row ↔ message ─────────────────────────────────────────────────────
 
@@ -176,8 +173,7 @@ class RoomTranscriptStore @Inject constructor(
      * distinguishable from one whose call genuinely took none — the restore path
      * can tell "unknown" from "empty", and only the second is safe to replay.
      */
-    private fun JsonObject?.asStorageText(): String? =
-        this?.takeIf { it.isNotEmpty() }?.toString()
+    private fun JsonObject?.asStorageText(): String? = this?.takeIf { it.isNotEmpty() }?.toString()
 
     private fun LlmMessage.toEntity(
         chatId: String,

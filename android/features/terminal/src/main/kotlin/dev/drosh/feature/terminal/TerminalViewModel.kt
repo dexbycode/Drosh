@@ -2,19 +2,21 @@ package dev.drosh.feature.terminal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.BackgroundSettings
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.MotdMode
-import dev.drosh.domain.settings.TerminalConfig
-import dev.drosh.domain.settings.ThemePalette
-import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.domain.settings.SettingsRepository
+import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.domain.settings.TerminalConfig
+import dev.drosh.domain.settings.TerminalSettings
+import dev.drosh.domain.settings.ThemePalette
 import dev.drosh.domain.terminal.TerminalZoom
-import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import java.util.Properties
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,8 +26,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
-import javax.inject.Inject
 
 /**
  * Holds the terminal font size for [TerminalScreen].
@@ -299,7 +299,6 @@ private fun paletteToProps(palette: ThemePalette): Properties = Properties().app
     setProperty("color15", palette.brightWhite)
 }
 
-
 /**
  * What the terminal screen needs from the appearance side of the file.
  *
@@ -314,4 +313,3 @@ data class TerminalAppearance(
         val DEFAULT = TerminalAppearance()
     }
 }
-

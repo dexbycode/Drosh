@@ -1,10 +1,10 @@
 package dev.drosh.data.ssh
 
 import android.content.SharedPreferences
+import dev.drosh.data.di.SecurityModule.SshPref
 import dev.drosh.domain.ssh.SshCredentialVault
 import javax.inject.Inject
 import javax.inject.Singleton
-import dev.drosh.data.di.SecurityModule.SshPref
 
 /**
  * EncryptedSharedPreferences-backed credential vault.
@@ -22,8 +22,7 @@ class EncryptedSshCredentialVault @Inject constructor(
         prefs.edit().putString("password_$hostId", password).apply()
     }
 
-    override suspend fun getHostPassword(hostId: String): String? =
-        prefs.getString("password_$hostId", null)
+    override suspend fun getHostPassword(hostId: String): String? = prefs.getString("password_$hostId", null)
 
     override suspend fun clearHostPassword(hostId: String) {
         prefs.edit().remove("password_$hostId").apply()
@@ -36,11 +35,9 @@ class EncryptedSshCredentialVault @Inject constructor(
             .apply()
     }
 
-    override suspend fun getPrivateKeyPem(keyId: String): String? =
-        prefs.getString("pem_$keyId", null)
+    override suspend fun getPrivateKeyPem(keyId: String): String? = prefs.getString("pem_$keyId", null)
 
-    override suspend fun getPrivateKeyPassphrase(keyId: String): String? =
-        prefs.getString("passphrase_$keyId", null)
+    override suspend fun getPrivateKeyPassphrase(keyId: String): String? = prefs.getString("passphrase_$keyId", null)
 
     override suspend fun clearPrivateKey(keyId: String) {
         prefs.edit().remove("pem_$keyId").remove("passphrase_$keyId").apply()
@@ -50,6 +47,5 @@ class EncryptedSshCredentialVault @Inject constructor(
         prefs.edit().putString("fingerprint_$hostId", fingerprintHex).apply()
     }
 
-    override suspend fun getHostFingerprint(hostId: String): String? =
-        prefs.getString("fingerprint_$hostId", null)
+    override suspend fun getHostFingerprint(hostId: String): String? = prefs.getString("fingerprint_$hostId", null)
 }

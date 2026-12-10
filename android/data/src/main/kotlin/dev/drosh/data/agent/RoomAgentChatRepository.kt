@@ -3,11 +3,11 @@ package dev.drosh.data.agent
 import dev.drosh.domain.agent.AgentChat
 import dev.drosh.domain.agent.AgentChatRepository
 import dev.drosh.domain.agent.ChatStatus
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * Agent chat storage.
@@ -22,11 +22,9 @@ class RoomAgentChatRepository @Inject constructor(
     private val dao: AgentChatDao,
 ) : AgentChatRepository {
 
-    override fun observeAll(): Flow<List<AgentChat>> =
-        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+    override fun observeAll(): Flow<List<AgentChat>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
-    override fun observe(id: String): Flow<AgentChat?> =
-        dao.observe(id).map { it?.toDomain() }
+    override fun observe(id: String): Flow<AgentChat?> = dao.observe(id).map { it?.toDomain() }
 
     override suspend fun create(name: String, workingDirectory: String): AgentChat {
         val now = System.currentTimeMillis()
