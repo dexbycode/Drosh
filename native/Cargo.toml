@@ -28,7 +28,7 @@ log = "0.4"
 # PNG frames sent through the kitty graphics protocol (f=100). The exact
 # version was checked against docs.rs before use; do not float it here, a
 # decoder API change is a frame that silently stops being drawn.
-png = "=0.17.16"
+png = "=0.18.1"
 # Glyph rasterization: the coverage mask a shaped glyph is drawn from. Pinned
 # for the same reason as the shaper — the outline API is what the renderer's
 # mask arithmetic is written against.
