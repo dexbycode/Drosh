@@ -120,16 +120,17 @@ pub extern "system" fn Java_dev_drosh_linux_native_NativeRootfsBindings_nativeIn
     // AttachCurrentThread dance would be for. The Kotlin installer already
     // runs this on its own IO thread and passes a plain Kotlin lambda, so the
     // sink is invoked through the JNIEnv the call arrived on, on this thread.
-    let sink = progress;
-
     let result = catch_unwind(AssertUnwindSafe(|| {
         let Some(manifest) = distro::find(&wanted) else {
             return answer(&mut env, &format!("unknown distro `{wanted}`"));
         };
         let path = std::path::Path::new(&target);
 
-        let mut env_ref = &mut env;
-        let mut sink_ref = sink.clone();
+        // One sink for the whole install, reused across events. `JObject` is a
+        // thin wrapper over the JNI reference; cloning it is a pointer copy,
+        // not a global reference.
+        let mut sink_ref = progress;
+
         let mut report = |event: RootfsEvent| -> bool {
             match event {
                 // Downloading is the only phase the UI draws a bar for; the
@@ -139,7 +140,7 @@ pub extern "system" fn Java_dev_drosh_linux_native_NativeRootfsBindings_nativeIn
                     total,
                     bytes_per_second,
                 } => report_progress(
-                    env_ref,
+                    &mut env,
                     &mut sink_ref,
                     rootfs::PHASE_DOWNLOADING,
                     downloaded,
@@ -147,10 +148,10 @@ pub extern "system" fn Java_dev_drosh_linux_native_NativeRootfsBindings_nativeIn
                     bytes_per_second,
                 ),
                 RootfsEvent::Verifying => {
-                    report_progress(env_ref, &mut sink_ref, rootfs::PHASE_VERIFYING, 0, 0, 0)
+                    report_progress(&mut env, &mut sink_ref, rootfs::PHASE_VERIFYING, 0, 0, 0)
                 }
                 RootfsEvent::Extracting => {
-                    report_progress(env_ref, &mut sink_ref, rootfs::PHASE_EXTRACTING, 0, 0, 0)
+                    report_progress(&mut env, &mut sink_ref, rootfs::PHASE_EXTRACTING, 0, 0, 0)
                 }
             }
         };
