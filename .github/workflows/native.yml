@@ -92,7 +92,7 @@ jobs:
 
       - name: Restore the built library
         id: so-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # The one ABI this project ships: the APK is arm64-v8a only, and the
           # build step below names the target triple explicitly.
@@ -156,7 +156,7 @@ jobs:
       # ships this file too, and the link check below reads it.
       - name: Cache libghostty-vt
         id: ghostty-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: native/ghostty
           key: ghostty-vt-${{ env.ABI }}-${{ hashFiles('tools/fetch-ghostty-vt.sh') }}
