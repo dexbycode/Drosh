@@ -52,6 +52,9 @@ class GuestSessionUserTest {
             record.writeText("user=dev\nuid=0\ngid=1000\nhome=/home/dev\n")
             assertNull("uid 0 would turn the session back into root", GuestSessionUser.read(rootfs))
 
+            record.writeText("user=dev\nuid=1000\ngid=0\nhome=/home/dev\n")
+            assertNull("gid 0 is not the provisioned account's group", GuestSessionUser.read(rootfs))
+
             record.writeText("user=dev\nuid=1000\ngid=1000\nhome=../../outside\n")
             assertNull(GuestSessionUser.read(rootfs))
         } finally {

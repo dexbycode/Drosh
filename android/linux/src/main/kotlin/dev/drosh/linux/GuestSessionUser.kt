@@ -50,10 +50,13 @@ data class GuestSessionUser(
 
             val name = values["user"]?.takeIf { NAME_PATTERN.matches(it) } ?: return null
             val uid = values["uid"]?.toIntOrNull()?.takeIf { it in 1..MAX_ID } ?: return null
-            val gid = values["gid"]?.toIntOrNull()?.takeIf { it in 0..MAX_ID } ?: return null
-            val home = values["home"]
-                ?.takeIf { ABSOLUTE_PATH.matches(it) && ".." !in it.split('/') }
-                ?: "/home/$name"
+            val gid = values["gid"]?.toIntOrNull()?.takeIf { it in 1..MAX_ID } ?: return null
+            val recordedHome = values["home"]
+            val home = when {
+                recordedHome == null -> "/home/$name"
+                ABSOLUTE_PATH.matches(recordedHome) && ".." !in recordedHome.split('/') -> recordedHome
+                else -> return null
+            }
 
             return GuestSessionUser(name = name, uid = uid, gid = gid, home = home)
         }
