@@ -104,13 +104,21 @@ fun SetupFlowScreen(
                     onUserNameChange = viewModel::setUserName,
                     onPasswordChange = viewModel::setPassword,
                     onGetStarted = {
-                        // The account is the only choice. Do not leave the
-                        // form if a restored state somehow makes it invalid.
-                        if (account.isValid) {
-                            viewModel.startBootstrap()
-                            currentPage = 1
+                        when {
+                            // An installed guest needs no new account. Move to
+                            // the install page so its Ready effect hands off
+                            // to the terminal, even if a completion flag was
+                            // lost just after the last successful install.
+                            progress.isReady -> currentPage = 1
+                            // A fresh install cannot leave the form until its
+                            // account is valid.
+                            account.isValid -> {
+                                viewModel.startBootstrap()
+                                currentPage = 1
+                            }
                         }
                     },
+                    isGuestReady = progress.isReady,
                 )
                 1 -> SetupScreen(viewModel = viewModel)
             }

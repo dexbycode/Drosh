@@ -69,6 +69,8 @@ fun WelcomeScreen(
     onPasswordChange: (String) -> Unit,
     onGetStarted: () -> Unit,
     modifier: Modifier = Modifier,
+    /** An installed guest can continue even though no password is in memory. */
+    isGuestReady: Boolean = false,
 ) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
@@ -150,7 +152,7 @@ fun WelcomeScreen(
             PillButtonFull(
                 text = stringResource(R.string.welcome_get_started),
                 onClick = onGetStarted,
-                enabled = account.isValid,
+                enabled = account.isValid || isGuestReady,
                 modifier = Modifier.fillMaxWidth(),
             )
 
