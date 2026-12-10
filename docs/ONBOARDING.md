@@ -40,7 +40,9 @@ for the isolated guest, not a claim that the Android host is privileged.
 
 `ChrootNgRunner` reads the session record and starts the login shell with
 `--fake-id <uid>:<gid> --setuid-root --setgid-root`. Setuid binaries such as
-`sudo` can then elevate on exec. The shell is started directly rather than via
+`sudo` can then elevate on exec. Because the app's tar extractor does not
+preserve special mode bits, `setup.sh` restores them on `sudo`, `su`, and
+`passwd` after provisioning. The shell is started directly rather than via
 `/bin/su -`: with a non-root fake real uid, shadow `su` and PAM `pam_rootok`
 still see a non-root caller and would ask for a password even though the
 setuid effective id is 0. Directly starting the shell gives the same account

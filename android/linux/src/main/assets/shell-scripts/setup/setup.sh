@@ -139,6 +139,15 @@ if ! command -v sudo >/dev/null 2>&1; then
     apt-get update -qq
     apt-get install -y -qq sudo
 fi
+# The app's small tar extractor preserves executable files but not special
+# mode bits. chroot-ng's --setuid-root can only elevate a binary that still
+# has its setuid bit, so restore the account tools the non-root session needs.
+for privileged_tool in sudo su passwd; do
+    tool_path="$(command -v "$privileged_tool" || true)"
+    if [[ -n "$tool_path" && -f "$tool_path" ]]; then
+        chmod 4755 "$tool_path"
+    fi
+done
 
 # Pragmatic Phase 1 sudo policy: the guest is a single-user, app-owned
 # environment, so the account may elevate without a second prompt. The account
