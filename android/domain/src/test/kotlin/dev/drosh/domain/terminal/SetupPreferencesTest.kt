@@ -89,4 +89,16 @@ class SetupPreferencesTest {
             SetupPreferences.passwordProblem("eight\u0000characters"),
         )
     }
+
+    @Test
+    fun `a run without a chosen distro installs the default`() {
+        assertEquals("ubuntu", SetupPreferences.distroId(null))
+        assertEquals("ubuntu", SetupPreferences.distroId(SetupPreferences.defaults()))
+        assertEquals("ubuntu", SetupPreferences.distroId(SetupPreferences(distroId = "  ")))
+    }
+
+    @Test
+    fun `a chosen distro is the one installed`() {
+        assertEquals("debian", SetupPreferences.distroId(SetupPreferences(distroId = "debian")))
+    }
 }

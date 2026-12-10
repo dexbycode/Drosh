@@ -57,6 +57,17 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
     @Volatile
     private var pendingPreferences: SetupPreferences? = null
 
+    /**
+     * The distro a run installs.
+     *
+     * The distro is not a secret and is not lost with the process, so it is
+     * kept here even after [pendingPreferences] is cleared: the foreground
+     * service re-reads the requested distro when it starts, and the default
+     * (`ubuntu`) is what every earlier install used.
+     */
+    @Volatile
+    private var requestedDistroId: String = SetupPreferences.distroId(null)
+
     /** True when this process still holds the account someone entered. */
     val hasPendingPreferences: Boolean
         get() = pendingPreferences != null
@@ -66,11 +77,21 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
      * its completion marker, not the first-launch flag. Lets the navigation
      * gate send a device with a stale flag but an incomplete guest back to
      * setup instead of into an empty terminal.
+     *
+     * [distroId] is the distro to ask about; the default is the one every
+     * install before the picker used.
      */
-    fun isInstalled(): Boolean = bootstrap.isInstalled
+    fun isInstalled(distroId: String = SetupPreferences.distroId(null)): Boolean =
+        bootstrap.isInstalled(distroId)
 
-    /** Hands the account to the next [runBootstrap] call, in this process only. */
+    /**
+     * Hands the account to the next [runBootstrap] call, in this process only.
+     *
+     * The distro goes with it, and outlives it: a retry after the account has
+     * been collected again installs the same distro.
+     */
     fun prepare(preferences: SetupPreferences) {
+        requestedDistroId = SetupPreferences.distroId(preferences)
         pendingPreferences = preferences
     }
 
@@ -80,7 +101,8 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
      * more than once: an installed guest short-circuits to `Ready`.
      */
     suspend fun runBootstrap(): UbuntuSetupState {
-        if (bootstrap.isInstalled) {
+        val distroId = requestedDistroId
+        if (bootstrap.isInstalled(distroId)) {
             _state.value = UbuntuSetupState.Ready
             pendingPreferences = null
             return UbuntuSetupState.Ready
@@ -99,7 +121,7 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
         }
         _state.value = UbuntuSetupState.Idle
         bootstrap.install(
-            preferences = preferences,
+            preferences = preferences.copy(distroId = distroId),
             onState = { _state.value = it },
             onLog = { _logs.tryEmit(it) },
             onDownloadProgress = { _rootfsDownload.tryEmit(it) },
