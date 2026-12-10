@@ -13,6 +13,7 @@ use jni::JNIEnv;
 pub mod font;
 pub mod input;
 pub mod pty;
+pub mod rootfs;
 pub mod search;
 pub mod selection;
 pub mod session;

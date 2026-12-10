@@ -73,6 +73,31 @@ distro-agnostic, sudo-correct installer:
   `check-jni-symbols.py`).
 - Replace Ubuntu-only shell provisioning with the manifest path.
 
+**Status: implemented (2026-12-10), on-device gate not yet run.**
+
+- `native/src/rootfs/` — download with throttled byte progress, SHA-256, safe
+  tar extraction into a staging tree, swap into place only when the tree has
+  the manifest's shell. `native/src/distro.rs` — the manifest model, compiled
+  from `native/distros/{ubuntu,debian,arch}.json`.
+- JNI: `NativeRootfsBindings` (`nativeDistroIds`, `nativePackageManager`,
+  `nativeInstall`), every entry point inside `catch_unwind`. Message contract:
+  `cancelled` / `not-installable: …` / the error text.
+- Kotlin: `:domain` gains `DistroManifest` and `SetupPreferences.distroId`;
+  `:linux` gains `RootfsInstaller` (a seam, so the pipeline is JVM-testable),
+  `NativeRootfs`, and `ProvisioningFlavour`. `UbuntuBootstrap` no longer
+  downloads, checksums or extracts; it calls the installer and prepends the
+  package-manager fragment to `setup.sh`. OkHttp and the XZ decoder left
+  `:linux` with the code that used them.
+- Manifests: Ubuntu has a recorded digest; **Debian and Arch carry
+  `PLACEHOLDER:` checksums and are refused before a download until a dated
+  release is pinned.** No checksum was invented.
+- Tests: Rust (`cargo test --no-default-features`) covers checksum mismatch,
+  traversal / absolute / symlink-escape rejection, the missing-shell refusal,
+  archive extraction, and manifest parsing; Kotlin covers the message contract,
+  the fragment contract, the installer seam and the distro default.
+- Not done: the gate below (Ubuntu → Debian → Manjaro on a device), and the
+  distro picker UI that would let a user choose anything but the default.
+
 ### Phase 3 — Install-time distro picker (optional UX)
 - Welcome/Install lets the user pick a distro (default Ubuntu); documented
   disk/time cost per distro before download.

@@ -35,6 +35,10 @@ pub mod block;
 pub mod bell;
 #[cfg(feature = "engine")]
 pub mod clipboard;
+// The rootfs installer is engine-independent: its manifests, download,
+// checksum and archive rules are the parts `cargo test --no-default-features`
+// can run on the build machine.
+pub mod distro;
 pub mod font;
 #[cfg(feature = "engine")]
 pub mod ghostty;
@@ -43,6 +47,7 @@ pub mod png;
 #[cfg(feature = "engine")]
 pub mod pty;
 pub mod renderer;
+pub mod rootfs;
 #[cfg(feature = "engine")]
 pub mod session;
 #[cfg(feature = "engine")]
