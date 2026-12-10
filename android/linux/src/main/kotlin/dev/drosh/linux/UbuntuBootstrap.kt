@@ -207,17 +207,18 @@ class UbuntuBootstrap(private val context: Context) {
                     onLog("✓ Rootfs extracted.")
                 }
 
-                onLog("→ Configuring guest (network, bash, completion marker)…")
+                onLog("→ Configuring guest (account, sudo, network, bash, completion marker)…")
                 onState(UbuntuSetupState.Configuring)
                 lastFailedStep = "Configure"
                 val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+                // Non-secret values use chroot-ng's -E environment entries.
+                // The password is prepended to the script on stdin instead:
+                // -E is host argv, and a secret must not be visible there.
                 val setupExit = runScriptInGuest(
                     SCRIPT_SETUP,
                     onLog = onLog,
-                    envExtras = mapOf(
-                        "IRIS_USERNAME" to preferences.userName,
-                        "ABI" to abi,
-                    ),
+                    envExtras = preferences.guestAccountEnvironment() + ("ABI" to abi),
+                    stdinPrefix = preferences.guestPasswordAssignment(),
                 )
                 // UNTESTED — verify before use: chroot-ng's exit code for a
                 // script that failed inside the guest. Ready used to be emitted
@@ -285,6 +286,7 @@ class UbuntuBootstrap(private val context: Context) {
         scriptBody: String,
         onLog: (String) -> Unit,
         envExtras: Map<String, String> = emptyMap(),
+        stdinPrefix: String = "",
     ): Int {
         val rootfs = rootfsDir.absolutePath
         val runtime = chrootNgFile.absolutePath
@@ -321,8 +323,10 @@ class UbuntuBootstrap(private val context: Context) {
 
         val process = pb.start()
 
-        // Feed script body via stdin (bash -s reads the script from stdin).
+        // Feed the optional secret assignment and script body via stdin
+        // (bash -s reads the script from stdin). Neither is a host argv value.
         process.outputStream.bufferedWriter().use { writer ->
+            writer.write(stdinPrefix)
             writer.write(scriptBody)
             writer.flush()
         }
@@ -339,9 +343,10 @@ class UbuntuBootstrap(private val context: Context) {
         scriptName: String,
         onLog: (String) -> Unit,
         envExtras: Map<String, String> = emptyMap(),
+        stdinPrefix: String = "",
     ): Int {
         val body = loadAssetScript(scriptName)
-        return pipeScriptInGuest(body, onLog, envExtras)
+        return pipeScriptInGuest(body, onLog, envExtras, stdinPrefix)
     }
 
 

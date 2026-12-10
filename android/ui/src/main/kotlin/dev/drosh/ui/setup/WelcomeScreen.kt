@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,14 +14,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,39 +30,43 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
+import dev.drosh.domain.terminal.SetupPreferences
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
+import dev.drosh.ui.setup.components.AccountSetupCard
 import dev.drosh.ui.setup.components.PillButtonFull
+import dev.drosh.ui.setup.components.WelcomeBrandMark
+import dev.drosh.ui.setup.components.WelcomeFeatureGrid
+import dev.drosh.ui.setup.components.WelcomeHero
 
 /**
- * The first of two onboarding screens: what Drosh is, and the one action that
- * installs it.
+ * The first of two onboarding screens: what Drosh is, and the account that
+ * will own the Ubuntu session. The feature list stays complete; the account
+ * card is the one focused input step before the install begins.
  *
  * No palette is picked here. The app draws in its own tokens, and setup starts
  * with the defaults — the theme is a Settings concern, not a prerequisite for
  * getting a shell. Every claim on this screen names something that ships: the
- * Ghostty VT core and our OpenGL renderer, the eight agent tools and four
- * provider protocols, SSH, the editor, split panes, backup, the Ubuntu bash
- * rootfs and the ten bundled locales.
+ * Ghostty VT core and our OpenGL renderer, the agent tools and provider
+ * protocols, SSH, the editor, split panes, backup, the Ubuntu bash rootfs and
+ * the bundled locales.
  */
 @Composable
 fun WelcomeScreen(
+    account: SetupPreferences,
+    onUserNameChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
     onGetStarted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -114,51 +113,11 @@ fun WelcomeScreen(
                 .padding(top = 52.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BrandMark()
+            WelcomeBrandMark()
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            Text(
-                text = stringResource(R.string.welcome_headline),
-                style = TextStyle(
-                    fontFamily = LocalFontSet.current.sans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 29.sp,
-                    lineHeight = 35.sp,
-                    letterSpacing = 0.4.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                color = DroshText,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = stringResource(R.string.welcome_headline_accent),
-                style = TextStyle(
-                    fontFamily = LocalFontSet.current.sans,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 22.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                color = DroshPrimary,
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = stringResource(R.string.welcome_subtitle),
-                style = TextStyle(
-                    fontFamily = LocalFontSet.current.sans,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                color = DroshTextSecondary,
-                textAlign = TextAlign.Center,
-            )
+            WelcomeHero()
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -176,13 +135,22 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            FeatureGrid()
+            WelcomeFeatureGrid()
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            AccountSetupCard(
+                account = account,
+                onUserNameChange = onUserNameChange,
+                onPasswordChange = onPasswordChange,
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
 
             PillButtonFull(
                 text = stringResource(R.string.welcome_get_started),
                 onClick = onGetStarted,
+                enabled = account.isValid,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -203,156 +171,13 @@ fun WelcomeScreen(
     }
 }
 
-@Composable
-private fun BrandMark(modifier: Modifier = Modifier) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(DroshPrimary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = DroshIcons.Terminal,
-                contentDescription = null,
-                tint = DroshPrimary,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = stringResource(R.string.welcome_brand),
-            style = TextStyle(
-                fontFamily = LocalFontSet.current.sans,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
-                letterSpacing = 3.sp,
-            ),
-            color = DroshText,
-        )
-    }
-}
-
-@Composable
-private fun FeatureGrid(modifier: Modifier = Modifier) {
-    val features = listOf(
-        WelcomeFeature(
-            icon = DroshIcons.Terminal,
-            title = stringResource(R.string.welcome_feature_terminal_title),
-            detail = stringResource(R.string.welcome_feature_terminal_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Brain,
-            title = stringResource(R.string.welcome_feature_agent_title),
-            detail = stringResource(R.string.welcome_feature_agent_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Globe,
-            title = stringResource(R.string.welcome_feature_ssh_title),
-            detail = stringResource(R.string.welcome_feature_ssh_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Pencil,
-            title = stringResource(R.string.welcome_feature_editor_title),
-            detail = stringResource(R.string.welcome_feature_editor_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.PanelLeft,
-            title = stringResource(R.string.welcome_feature_panes_title),
-            detail = stringResource(R.string.welcome_feature_panes_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Archive,
-            title = stringResource(R.string.welcome_feature_backup_title),
-            detail = stringResource(R.string.welcome_feature_backup_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.ShieldCheck,
-            title = stringResource(R.string.welcome_feature_shell_title),
-            detail = stringResource(R.string.welcome_feature_shell_detail),
-        ),
-        WelcomeFeature(
-            icon = DroshIcons.Languages,
-            title = stringResource(R.string.welcome_feature_locales_title),
-            detail = stringResource(R.string.welcome_feature_locales_detail),
-        ),
-    )
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        features.chunked(2).forEachIndexed { rowIndex, row ->
-            if (rowIndex > 0) Spacer(modifier = Modifier.height(8.dp))
-            Row {
-                row.forEachIndexed { columnIndex, feature ->
-                    if (columnIndex > 0) Spacer(modifier = Modifier.width(8.dp))
-                    FeatureCard(
-                        feature = feature,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private data class WelcomeFeature(
-    val icon: ImageVector,
-    val title: String,
-    val detail: String,
-)
-
-@Composable
-private fun FeatureCard(
-    feature: WelcomeFeature,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(DroshSurface)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(DroshPrimary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = feature.icon,
-                contentDescription = null,
-                tint = DroshPrimary,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = feature.title,
-            style = TextStyle(
-                fontFamily = LocalFontSet.current.sans,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = DroshText,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = feature.detail,
-            style = TextStyle(
-                fontFamily = LocalFontSet.current.sans,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-            ),
-            color = DroshTextMuted,
-            minLines = 2,
-            maxLines = 2,
-        )
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun WelcomeScreenPreview() {
-    WelcomeScreen(onGetStarted = {})
+    WelcomeScreen(
+        account = SetupPreferences(userName = "user", password = "preview-password"),
+        onUserNameChange = {},
+        onPasswordChange = {},
+        onGetStarted = {},
+    )
 }
