@@ -47,7 +47,7 @@ harfrust = "=0.16.0"
 # rootfs archives are not content-encoded, so gzip decoding is deliberately
 # off.
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
-sha2 = "=0.10.9"
+sha2 = "=0.11.3"
 # xz and gzip are decoded as streams so the archive never has to fit in RAM.
 # `lzma-rust2` is the maintained pure-Rust XZ decoder; only its `std` and `xz`
 # features are needed, and disabling `encoder`/`optimization` keeps the
