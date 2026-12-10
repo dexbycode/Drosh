@@ -37,7 +37,7 @@ ab_glyph = "=0.2.32"
 # 2026-07-26; HarfRust is its maintained fork and tracks HarfBuzz (v15.1.0 at
 # this version). Pinned: the glyph/position APIs are not stable across minor
 # versions and the renderer depends on their exact shapes.
-harfrust = "=0.16.0"
+harfrust = "=0.16.2"
 
 # The rootfs installer: manifests, HTTPS download, SHA-256, and tar.
 #
