@@ -36,7 +36,9 @@ The current implementation:
 
 - Uses a modified upstream runtime.
 - Does not rely on `ptrace`-based syscall tracing.
-- Starts the Ubuntu environment with the `root` user by default.
+- Starts the Ubuntu environment as the account onboarding provisioned (a
+  non-root user with sudo), falling back to a faked root identity only for
+  rootfs installations that predate the account step.
 - Maintains its filesystem state across restarts.
 - Provides network access from the Ubuntu environment.
 
@@ -87,15 +89,19 @@ Current limitations:
 
 These limitations are known and are planned areas for improvement.
 
-## Currently Disabled Components
+## Active Components In The Security Scope
 
-The following functionality is temporarily disabled and is not part of the active security surface described above:
+The following are shipped and active, and are part of the security surface —
+an earlier version of this document described them as disabled, which was
+wrong:
 
-- SSH
-- AI Agent
-- API key management
-
-These components may return in future releases and will require their security behavior to be reviewed before being included in the active security scope.
+- **SSH** — the client transport and credential store (encrypted host keys and
+  credentials).
+- **AI agent** — model provider calls with API keys held in encrypted storage,
+  and the agent's shell/file tools, which run commands inside the guest
+  environment under the approval policy in `domain/agent`.
+- **API key management** — provider keys are stored encrypted on device and
+  are not included in backups.
 
 ## Network Communication
 
