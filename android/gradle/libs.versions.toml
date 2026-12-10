@@ -24,7 +24,7 @@ markdownRenderer = "0.27.0-rc02"
 haze = "1.6.10"
 # Build tools
 agp = "8.13.0"
-kotlin = "2.2.0"
+kotlin = "2.5.0"
 ksp = "2.2.0-2.0.2"
 
 # AndroidX core
