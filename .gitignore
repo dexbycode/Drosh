@@ -72,9 +72,11 @@ fastlane/readme.md
 # Drosh: commit the debug.keystore so every installer (CI + local) signs
 # with the same key. Otherwise CI-built APKs cannot be installed over locally-
 # built APKs without uninstalling first. Release keystores are NEVER tracked.
+# keystore.properties (local signing config) is NOT tracked; each machine keeps
+# its own copy pointing at the committed debug keystore.
 !android/app/keystore/debug.keystore
 !android/keystore/debug.keystore
-!android/keystore.properties
+android/keystore.properties
 
 
 # Misc
