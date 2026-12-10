@@ -1,8 +1,5 @@
 package dev.drosh.feature.agent.ui.components
 
-import dev.drosh.ui.components.rememberAgentClipboard
-
-import dev.drosh.ui.components.droshMarkdownComponents
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -10,6 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.m3.Markdown
+import dev.drosh.ui.components.droshMarkdownComponents
+import dev.drosh.ui.components.rememberAgentClipboard
 
 /**
  * Markdown for one assistant message.

@@ -1,10 +1,5 @@
 package dev.drosh.feature.agent.provider
 
-import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
-import dev.drosh.feature.agent.stream.SseFrameReader
-import dev.drosh.feature.agent.stream.ToolCallBuffer
-import dev.drosh.feature.agent.stream.intFieldOrNull
-import dev.drosh.feature.agent.stream.stringField
 import dev.drosh.domain.agent.ChatAdapter
 import dev.drosh.domain.agent.FinishReason
 import dev.drosh.domain.agent.LlmCredential
@@ -15,6 +10,13 @@ import dev.drosh.domain.agent.LlmStreamEvent
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.TokenUsage
 import dev.drosh.domain.agent.ToolDefinition
+import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
+import dev.drosh.feature.agent.stream.SseFrameReader
+import dev.drosh.feature.agent.stream.ToolCallBuffer
+import dev.drosh.feature.agent.stream.intFieldOrNull
+import dev.drosh.feature.agent.stream.stringField
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,8 +35,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Anthropic's Messages API.
@@ -373,18 +373,17 @@ class AnthropicAdapter @Inject constructor(
     )
 
     /** Later events refine earlier ones; the later value wins per field. */
-    private fun mergeUsage(existing: TokenUsage?, incoming: TokenUsage): TokenUsage =
-        if (existing == null) {
-            incoming
-        } else {
-            TokenUsage(
-                input = incoming.input ?: existing.input,
-                output = incoming.output ?: existing.output,
-                cacheRead = incoming.cacheRead ?: existing.cacheRead,
-                cacheWrite = incoming.cacheWrite ?: existing.cacheWrite,
-                reasoning = incoming.reasoning ?: existing.reasoning,
-            )
-        }
+    private fun mergeUsage(existing: TokenUsage?, incoming: TokenUsage): TokenUsage = if (existing == null) {
+        incoming
+    } else {
+        TokenUsage(
+            input = incoming.input ?: existing.input,
+            output = incoming.output ?: existing.output,
+            cacheRead = incoming.cacheRead ?: existing.cacheRead,
+            cacheWrite = incoming.cacheWrite ?: existing.cacheWrite,
+            reasoning = incoming.reasoning ?: existing.reasoning,
+        )
+    }
 
     // ── request building ──────────────────────────────────────────────────
 
@@ -407,12 +406,17 @@ class AnthropicAdapter @Inject constructor(
 
         // A system prompt is blocks, not a message.
         request.systemPrompt?.takeIf { it.isNotBlank() }?.let { system ->
-            put("system", buildJsonArray {
-                add(buildJsonObject {
-                    put("type", "text")
-                    put("text", system)
-                })
-            })
+            put(
+                "system",
+                buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put("type", "text")
+                            put("text", system)
+                        },
+                    )
+                },
+            )
         }
 
         put("messages", encodeMessages(request.messages))
@@ -449,34 +453,41 @@ class AnthropicAdapter @Inject constructor(
             when (message) {
                 is LlmMessage.User -> encoded += buildJsonObject {
                     put("role", "user")
-                    put("content", buildJsonArray {
-                        // No text block for a picture-only turn, for the same
-                        // reason the other adapters omit theirs: an empty text
-                        // block is noise, and this API is the strictest of the
-                        // four about what a content block must contain.
-                        message.text.takeIf { it.isNotBlank() }?.let { text ->
-                            add(buildJsonObject {
-                                put("type", "text")
-                                put("text", text)
-                            })
-                        }
-                        message.attachments.forEach { attachment ->
-                            add(buildJsonObject {
-                                put("type", "image")
-                                // Three fields rather than one data URL: the
-                                // media type and the payload are separate here,
-                                // and the `data` value is the payload alone.
-                                put(
-                                    "source",
+                    put(
+                        "content",
+                        buildJsonArray {
+                            // No text block for a picture-only turn, for the same
+                            // reason the other adapters omit theirs: an empty text
+                            // block is noise, and this API is the strictest of the
+                            // four about what a content block must contain.
+                            message.text.takeIf { it.isNotBlank() }?.let { text ->
+                                add(
                                     buildJsonObject {
-                                        put("type", "base64")
-                                        put("media_type", attachment.mediaType)
-                                        put("data", attachment.base64Payload)
+                                        put("type", "text")
+                                        put("text", text)
                                     },
                                 )
-                            })
-                        }
-                    })
+                            }
+                            message.attachments.forEach { attachment ->
+                                add(
+                                    buildJsonObject {
+                                        put("type", "image")
+                                        // Three fields rather than one data URL: the
+                                        // media type and the payload are separate here,
+                                        // and the `data` value is the payload alone.
+                                        put(
+                                            "source",
+                                            buildJsonObject {
+                                                put("type", "base64")
+                                                put("media_type", attachment.mediaType)
+                                                put("data", attachment.base64Payload)
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    )
                 }
 
                 is LlmMessage.Assistant -> {
@@ -484,20 +495,24 @@ class AnthropicAdapter @Inject constructor(
                         // An assistant turn that only called tools must not
                         // carry an empty text block.
                         message.text.takeIf { it.isNotEmpty() }?.let { text ->
-                            add(buildJsonObject {
-                                put("type", "text")
-                                put("text", text)
-                            })
+                            add(
+                                buildJsonObject {
+                                    put("type", "text")
+                                    put("text", text)
+                                },
+                            )
                         }
                         message.toolCalls.forEach { toolCall ->
-                            add(buildJsonObject {
-                                put("type", "tool_use")
-                                put("id", toolCall.id)
-                                put("name", toolCall.name)
-                                // Nested, not a JSON string: Anthropic takes the
-                                // object where Chat Completions takes text.
-                                put("input", toolCall.arguments)
-                            })
+                            add(
+                                buildJsonObject {
+                                    put("type", "tool_use")
+                                    put("id", toolCall.id)
+                                    put("name", toolCall.name)
+                                    // Nested, not a JSON string: Anthropic takes the
+                                    // object where Chat Completions takes text.
+                                    put("input", toolCall.arguments)
+                                },
+                            )
                         }
                     }
                     if (blocks.isNotEmpty()) {
@@ -519,10 +534,13 @@ class AnthropicAdapter @Inject constructor(
                     if (previous != null && previous.stringField("role") == "user" && previousBlocks != null) {
                         encoded[encoded.lastIndex] = buildJsonObject {
                             put("role", "user")
-                            put("content", buildJsonArray {
-                                previousBlocks.forEach { add(it) }
-                                add(block)
-                            })
+                            put(
+                                "content",
+                                buildJsonArray {
+                                    previousBlocks.forEach { add(it) }
+                                    add(block)
+                                },
+                            )
                         }
                     } else {
                         encoded += buildJsonObject {
@@ -571,11 +589,9 @@ class AnthropicAdapter @Inject constructor(
         return message?.takeIf { it.isNotBlank() } ?: "Provider returned HTTP $code"
     }
 
-    private fun isRetryable(code: Int): Boolean =
-        ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
+    private fun isRetryable(code: Int): Boolean = ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
 
-    private fun Throwable.isRetryable(): Boolean =
-        ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
+    private fun Throwable.isRetryable(): Boolean = ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
 
     private companion object {
         const val MESSAGES_PATH = "/messages"

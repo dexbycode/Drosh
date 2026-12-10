@@ -52,6 +52,5 @@ class TrafficStatsCollector @Inject constructor() : NetworkMetricsCollector {
     }
 
     /** Cumulative bytes since session start (uid-scoped). */
-    override fun snapshotTotals(): Pair<Long, Long> =
-        TrafficStats.getUidRxBytes(uid) to TrafficStats.getUidTxBytes(uid)
+    override fun snapshotTotals(): Pair<Long, Long> = TrafficStats.getUidRxBytes(uid) to TrafficStats.getUidTxBytes(uid)
 }

@@ -45,7 +45,8 @@ class GhosttySession(
     val persistentId: String,
     /** The name the sidebar and the grid show. */
     var name: String,
-) : RenderedSession, ShellSession {
+) : RenderedSession,
+    ShellSession {
 
     /** The engine's grid. Zero until [start]. */
     override var terminalHandle: Long = 0
@@ -298,8 +299,7 @@ class GhosttySession(
      * the on-demand form for the process sheet's periodic sample — it reports the
      * exec that happened later without keeping a second copy of the name.
      */
-    fun currentProcessName(): String? =
-        if (processId > 0) readProcessName(processId) else null
+    fun currentProcessName(): String? = if (processId > 0) readProcessName(processId) else null
 
     /**
      * The name of the process group the terminal has in the foreground, or null.
@@ -322,9 +322,8 @@ class GhosttySession(
      * The display name for [pid]: the guest shell under the runtime, else the OSC
      * title, else null. Never a runtime binary's own name.
      */
-    private fun readProcessName(pid: Int): String? =
-        resolveGuestProcessName(pid)
-            ?: title?.takeIf { it.isNotBlank() && !isRuntimeName(it) }
+    private fun readProcessName(pid: Int): String? = resolveGuestProcessName(pid)
+        ?: title?.takeIf { it.isNotBlank() && !isRuntimeName(it) }
 
     /**
      * Walk down from the runtime pid through its direct children to the first
@@ -348,19 +347,17 @@ class GhosttySession(
     }
 
     /** The kernel's name for [pid], or null when `/proc` cannot be read. */
-    private fun commOf(pid: Int): String? =
-        runCatching {
-            File("/proc/$pid/comm").readText().trim()
-        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    private fun commOf(pid: Int): String? = runCatching {
+        File("/proc/$pid/comm").readText().trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     /** The first direct child of [pid], or null when the children file is absent. */
-    private fun firstChildOf(pid: Int): Int? =
-        runCatching {
-            File("/proc/$pid/task/$pid/children").readText()
-                .split(Regex("\\s+"))
-                .firstOrNull { it.isNotEmpty() }
-                ?.toIntOrNull()
-        }.getOrNull()?.takeIf { it > 0 }
+    private fun firstChildOf(pid: Int): Int? = runCatching {
+        File("/proc/$pid/task/$pid/children").readText()
+            .split(Regex("\\s+"))
+            .firstOrNull { it.isNotEmpty() }
+            ?.toIntOrNull()
+    }.getOrNull()?.takeIf { it > 0 }
 
     /** Whether [name] is a launcher binary or a wrapper, never a display name. */
     /**
@@ -842,8 +839,7 @@ class GhosttySession(
  * becomes the domain's, and it is a pure function so that it can be checked
  * without an engine and without a device.
  */
-internal fun dev.drosh.terminal.engine.shell.Phase.toShellPhase():
-    dev.drosh.domain.block.ShellPhase = when (this) {
+internal fun dev.drosh.terminal.engine.shell.Phase.toShellPhase(): dev.drosh.domain.block.ShellPhase = when (this) {
     dev.drosh.terminal.engine.shell.Phase.PROMPT -> dev.drosh.domain.block.ShellPhase.PROMPT
     dev.drosh.terminal.engine.shell.Phase.TYPING -> dev.drosh.domain.block.ShellPhase.TYPING
     dev.drosh.terminal.engine.shell.Phase.RUNNING -> dev.drosh.domain.block.ShellPhase.RUNNING

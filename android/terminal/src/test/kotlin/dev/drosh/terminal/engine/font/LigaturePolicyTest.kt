@@ -7,8 +7,7 @@ import org.junit.Test
 
 class LigaturePolicyTest {
 
-    private fun shape(text: String): Boolean =
-        LigaturePolicy.canShape(text.codePoints().toArray())
+    private fun shape(text: String): Boolean = LigaturePolicy.canShape(text.codePoints().toArray())
 
     @Test
     fun `operator pairs shape`() {

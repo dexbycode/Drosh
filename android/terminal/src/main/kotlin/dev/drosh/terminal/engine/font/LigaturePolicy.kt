@@ -72,6 +72,5 @@ internal object LigaturePolicy {
     }
 
     /** Whether one codepoint is part of the operator alphabet. */
-    fun isTrigger(codepoint: Int): Boolean =
-        codepoint in 0x21..0x7e && TRIGGERS.indexOf(codepoint.toChar()) >= 0
+    fun isTrigger(codepoint: Int): Boolean = codepoint in 0x21..0x7e && TRIGGERS.indexOf(codepoint.toChar()) >= 0
 }

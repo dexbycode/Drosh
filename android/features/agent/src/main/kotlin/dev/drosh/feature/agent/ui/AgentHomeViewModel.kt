@@ -10,6 +10,7 @@ import dev.drosh.domain.agent.AgentSession
 import dev.drosh.domain.agent.ChatStatus
 import dev.drosh.domain.agent.LlmProviderRepository
 import dev.drosh.domain.agent.TranscriptStore
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * The Agent Home list.

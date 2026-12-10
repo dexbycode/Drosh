@@ -2,16 +2,16 @@ package dev.drosh.feature.editor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.file.FileFailure
 import dev.drosh.domain.file.FileWriteResult
 import dev.drosh.domain.file.GuestFileException
 import dev.drosh.domain.file.GuestFileRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** What the editor screen is showing. */
 sealed interface EditorUiState {
@@ -142,6 +142,5 @@ private fun FileFailure.toMessage(guestPath: String): String = when (this) {
 }
 
 /** Unwraps a failed [Result] back into the [FileFailure] it was built from. */
-private fun Throwable.toFileFailure(): FileFailure =
-    (this as? GuestFileException)?.reason
-        ?: FileFailure.Io("unknown", message ?: "unknown failure")
+private fun Throwable.toFileFailure(): FileFailure = (this as? GuestFileException)?.reason
+    ?: FileFailure.Io("unknown", message ?: "unknown failure")

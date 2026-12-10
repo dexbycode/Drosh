@@ -2,9 +2,9 @@ package dev.drosh.data.input
 
 import dev.drosh.domain.input.InputPreferencesRepository
 import dev.drosh.domain.settings.SettingsRepository
-import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Delegates [InputPreferencesRepository] to the shared

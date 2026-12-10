@@ -111,7 +111,6 @@ data class CatalogProvider(
 
     /** True when this provider cannot be used at all. */
     val isUnsupported: Boolean get() = unsupportedReason != null
-
 }
 
 /**

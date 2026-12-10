@@ -32,7 +32,8 @@ enum class KeyboardActivation {
     TwoFingerTap,
     BottomEdgeTap,
     TopEdgeTap,
-    Never;
+    Never,
+    ;
 
     val tomlName: String get() = name.lowercase()
 

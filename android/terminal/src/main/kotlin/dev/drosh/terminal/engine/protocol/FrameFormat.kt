@@ -121,11 +121,10 @@ object FrameFormat {
      * Both sides go through these helpers, so "which byte is red" has one
      * answer instead of one per file.
      */
-    fun packRgba(r: Int, g: Int, b: Int, a: Int = 255): Int =
-        (r and 0xff) or
-            ((g and 0xff) shl 8) or
-            ((b and 0xff) shl 16) or
-            ((a and 0xff) shl 24)
+    fun packRgba(r: Int, g: Int, b: Int, a: Int = 255): Int = (r and 0xff) or
+        ((g and 0xff) shl 8) or
+        ((b and 0xff) shl 16) or
+        ((a and 0xff) shl 24)
 
     fun red(color: Int): Int = color and 0xff
     fun green(color: Int): Int = (color ushr 8) and 0xff

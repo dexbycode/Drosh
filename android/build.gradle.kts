@@ -38,8 +38,18 @@ configure<com.diffplug.gradle.spotless.SpotlessExtension> {
                 mapOf(
                     "ktlint_standard_no-wildcard-imports" to "disabled",
                     "ktlint_standard_filename" to "enabled",
-                    "ktlint_standard_function-naming" to "enabled",
-                    "ij_kotlin_imports_layout" to "ascii",
+                    // Compose screens are PascalCase by convention, and ktlint's
+                    // function-naming rule cannot tell a composable from an
+                    // ordinary function. The rule stays off; the filename rule
+                    // above still catches a file that disagrees with its class.
+                    "ktlint_standard_function-naming" to "disabled",
+                    // These are the "backing property / property naming" rules
+                    // the Compose and ViewModel code already follows; they flag
+                    // `_state` + `state` and Dp/Screen constants, which are the
+                    // project's style, not violations.
+                    "ktlint_standard_backing-property-naming" to "disabled",
+                    "ktlint_standard_property-naming" to "disabled",
+                    "ij_kotlin_imports_layout" to "*",
                 ),
             )
         trimTrailingWhitespace()

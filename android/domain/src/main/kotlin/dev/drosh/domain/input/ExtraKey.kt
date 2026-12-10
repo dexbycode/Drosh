@@ -15,7 +15,8 @@ sealed interface ExtraKey {
 
     /** Modifier toggles that read from [dev.drosh.terminal.session.ExtraKeyState]. */
     enum class Special : ExtraKey {
-        CTRL, ALT,
+        CTRL,
+        ALT,
     }
 
     /** Printable glyphs. UTF-16 single-codepoint; combined chars are not supported in v1. */
@@ -34,6 +35,7 @@ sealed interface ExtraKey {
     enum class Navigation : ExtraKey {
         ESC,
         TAB,
+
         /** The erase key, DEL — not the "Home" it was wired to. */
         BACKSPACE,
         ARROW_LEFT,

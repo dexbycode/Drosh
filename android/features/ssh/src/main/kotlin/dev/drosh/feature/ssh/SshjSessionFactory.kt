@@ -5,8 +5,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.domain.ssh.AuthMethod
 import dev.drosh.domain.ssh.SshCredentialVault
 import dev.drosh.domain.ssh.SshHost
-import dev.drosh.terminal.engine.native.NativeSession
 import dev.drosh.domain.ssh.SshSessionFactory
+import dev.drosh.terminal.engine.native.NativeSession
+import java.io.File
+import java.security.MessageDigest
+import java.security.PublicKey
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.schmizz.keepalive.KeepAliveProvider
@@ -14,11 +19,6 @@ import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.connection.channel.direct.PTYMode
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
-import java.io.File
-import java.security.MessageDigest
-import java.security.PublicKey
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Connects over SSHJ and bridges the shell channel into a bridged session

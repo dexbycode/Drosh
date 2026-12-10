@@ -31,13 +31,12 @@ class ChromeScrollTest {
         wasAtLiveEdge: Boolean,
         tuiActive: Boolean = false,
         hasScrolled: Boolean = true,
-    ): Boolean =
-        chromeCollapsed(
-            topRow,
-            chromeIsAtLiveEdge(topRow, wasAtLiveEdge),
-            tuiActive,
-            hasScrolled,
-        )
+    ): Boolean = chromeCollapsed(
+        topRow,
+        chromeIsAtLiveEdge(topRow, wasAtLiveEdge),
+        tuiActive,
+        hasScrolled,
+    )
 
     // ── The scrollback ────────────────────────────────────────────────────────
 

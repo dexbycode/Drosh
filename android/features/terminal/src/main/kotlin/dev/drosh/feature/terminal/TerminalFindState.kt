@@ -48,5 +48,4 @@ data class TerminalFindState(
      * of it on the screen.
      */
     // Termux results removed — engine only.
-
 }

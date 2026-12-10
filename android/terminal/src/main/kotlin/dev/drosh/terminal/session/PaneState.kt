@@ -16,7 +16,9 @@ enum class PaneState {
     RUNNING,
 
     /** The pane was released: its session is gone and it can never run again. */
-    RELEASED;
+    RELEASED,
+
+    ;
 
     /** May a session be started in this state? */
     val canStart: Boolean get() = this == IDLE

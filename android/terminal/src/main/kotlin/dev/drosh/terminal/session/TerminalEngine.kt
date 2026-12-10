@@ -324,5 +324,4 @@ interface TerminalEngine {
      * opinion has none.
      */
     fun notifyFocus(focused: Boolean) {}
-
 }

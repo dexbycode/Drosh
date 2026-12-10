@@ -33,14 +33,16 @@ class ComponentStore(private val context: Context) {
 
     private val root = File(context.filesDir, "updates")
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     /** The directory a component's versions live under. */
     private fun versionsDir(id: ComponentId): File = File(root, id.key)
 
     /** The directory one version of a component occupies. */
-    private fun versionDir(id: ComponentId, version: String): File =
-        File(versionsDir(id), version)
+    private fun versionDir(id: ComponentId, version: String): File = File(versionsDir(id), version)
 
     /** The file that records the active set. */
     private val activeFile: File get() = File(root, "active.json")
@@ -54,8 +56,7 @@ class ComponentStore(private val context: Context) {
     }
 
     /** The installed state of one component, or null when it has none. */
-    fun installed(id: ComponentId): InstalledState? =
-        activeSet().active[id.key]
+    fun installed(id: ComponentId): InstalledState? = activeSet().active[id.key]
 
     /**
      * Verify and store [bytes] for [release]. Returns the installed state on
@@ -117,8 +118,7 @@ class ComponentStore(private val context: Context) {
     }
 
     /** True when a downloaded copy is present and intact. */
-    fun hasDownloaded(id: ComponentId, expectedSha256: String?): Boolean =
-        downloadedLibrary(id, expectedSha256) != null
+    fun hasDownloaded(id: ComponentId, expectedSha256: String?): Boolean = downloadedLibrary(id, expectedSha256) != null
 
     /** The downloaded copy that passes its checksum, or null. */
     fun downloadedLibrary(id: ComponentId, expectedSha256: String?): File? {
@@ -182,14 +182,12 @@ class ComponentStore(private val context: Context) {
         digest.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
+    private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes)
+        .joinToString("") { "%02x".format(it) }
 
     private val lock = Any()
 
     companion object {
         private const val TAG = "ComponentStore"
-
     }
 }

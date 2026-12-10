@@ -12,17 +12,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,16 +27,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.drosh.domain.terminal.PaneSlot
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.drosh.domain.terminal.PaneSlot
 import dev.drosh.terminal.session.GhosttyTerminal
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.theme.LocalFontSet
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 /**
  * A pane on the Ghostty engine.
@@ -428,7 +421,6 @@ fun GhosttyTerminalHost(
         terminalManager.takeStartupCommand()?.let { command ->
             pane.view.runCommand(command)
         }
-
     }
 
     // The focus follows the pane the user is in — without this, the manager
@@ -615,7 +607,6 @@ fun GhosttyTerminalHost(
                     .padding(top = 64.dp),
             )
         }
-
     }
 }
 

@@ -1,6 +1,5 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.feature.agent.tool.GuestPaths
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.ApprovalRequest
 import dev.drosh.domain.agent.Tool
@@ -9,9 +8,10 @@ import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.boolArg
 import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
-import kotlinx.serialization.json.JsonObject
+import dev.drosh.feature.agent.tool.GuestPaths
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Move or rename a file.
@@ -49,8 +49,7 @@ class MoveFileTool @Inject constructor(
         )
     }
 
-    override fun summarize(input: JsonObject): String =
-        "${input.stringArg("from", "?")} → ${input.stringArg("to", "?")}"
+    override fun summarize(input: JsonObject): String = "${input.stringArg("from", "?")} → ${input.stringArg("to", "?")}"
 
     override suspend fun execute(input: JsonObject, context: ToolContext): ToolResult {
         val from = input.stringArg("from").trim()

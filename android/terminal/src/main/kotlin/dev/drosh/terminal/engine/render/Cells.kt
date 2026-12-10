@@ -1,7 +1,6 @@
 package dev.drosh.terminal.engine.render
 
 import dev.drosh.terminal.engine.protocol.Frame
-import dev.drosh.terminal.engine.protocol.FrameFormat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -145,8 +144,7 @@ internal class Cells {
     }
 
     /** The byte a cell's background record starts at. */
-    fun backgroundAt(row: Int, column: Int): Int =
-        (row * columns + column) * BACKGROUND_BYTES
+    fun backgroundAt(row: Int, column: Int): Int = (row * columns + column) * BACKGROUND_BYTES
 
     /**
      * Build a row's background.

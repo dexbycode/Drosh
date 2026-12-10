@@ -2,10 +2,10 @@ package dev.drosh.data.settings
 
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * TOML-backed [ObserveFirstLaunchUseCase].
@@ -19,8 +19,7 @@ class DataStoreFirstLaunchRepository @Inject constructor(
     private val store: SettingsStore,
 ) : ObserveFirstLaunchUseCase {
 
-    override fun isCompleted(): Flow<Boolean> =
-        store.settings.map { it.meta.firstLaunchCompleted }
+    override fun isCompleted(): Flow<Boolean> = store.settings.map { it.meta.firstLaunchCompleted }
 
     override suspend fun markCompleted() {
         store.update { it.copy(meta = it.meta.copy(firstLaunchCompleted = true)) }

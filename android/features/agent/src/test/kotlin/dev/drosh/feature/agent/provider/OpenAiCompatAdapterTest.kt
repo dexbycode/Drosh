@@ -10,6 +10,7 @@ import dev.drosh.domain.agent.LlmToolCall
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.ToolDefinition
 import dev.drosh.domain.agent.toolSchema
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -24,7 +25,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 /**
  * The wire format is asserted against literal payloads rather than through a
@@ -184,7 +184,8 @@ class OpenAiCompatAdapterTest {
     fun `body requests a stream and opts into usage`() {
         // Without stream_options.include_usage, streaming responses carry no token
         // counts at all and the UI has nothing to show after a long run.
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(model = "anthropic/claude-sonnet-4", messages = listOf(LlmMessage.User("hi"))),
         )
 
@@ -198,7 +199,8 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `system prompt is sent as a system message`() {
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(
                 model = "m",
                 messages = listOf(LlmMessage.User("hi")),
@@ -214,7 +216,8 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `a blank system prompt is omitted entirely`() {
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(model = "m", messages = listOf(LlmMessage.User("hi")), systemPrompt = "   "),
         )
 
@@ -224,7 +227,8 @@ class OpenAiCompatAdapterTest {
     @Test
     fun `an assistant turn that only called tools sends null content`() {
         // The protocol requires the key to be present, as null, in this case.
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(
                 model = "m",
                 messages = listOf(
@@ -256,7 +260,8 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `an assistant turn with text keeps both text and tool calls`() {
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(
                 model = "m",
                 messages = listOf(
@@ -277,7 +282,8 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `tool results are sent with their call id`() {
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(
                 model = "m",
                 messages = listOf(
@@ -294,7 +300,8 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `tools are encoded in function form`() {
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(
                 model = "m",
                 messages = listOf(LlmMessage.User("list files")),
@@ -325,7 +332,8 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `no tools key is sent when the tool list is empty`() {
-        val body = adapter.buildBody(provider, 
+        val body = adapter.buildBody(
+            provider,
             LlmRequest(model = "m", messages = listOf(LlmMessage.User("hi"))),
         )
 
@@ -334,13 +342,15 @@ class OpenAiCompatAdapterTest {
 
     @Test
     fun `sampling params are omitted unless set`() {
-        val plain = adapter.buildBody(provider, 
+        val plain = adapter.buildBody(
+            provider,
             LlmRequest(model = "m", messages = listOf(LlmMessage.User("hi"))),
         )
         assertFalse(plain.containsKey("temperature"))
         assertFalse(plain.containsKey("max_tokens"))
 
-        val tuned = adapter.buildBody(provider, 
+        val tuned = adapter.buildBody(
+            provider,
             LlmRequest(
                 model = "m",
                 messages = listOf(LlmMessage.User("hi")),

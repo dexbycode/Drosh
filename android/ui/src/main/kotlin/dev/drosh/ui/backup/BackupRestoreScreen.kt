@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.drosh.domain.backup.BackupOptions
+import dev.drosh.domain.backup.BackupProgress
+import dev.drosh.domain.backup.BackupSectionKind
+import dev.drosh.domain.backup.RestoreSelection
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSuccess
@@ -34,10 +38,6 @@ import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.DroshTrack
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.backup.BackupOptions
-import dev.drosh.domain.backup.BackupProgress
-import dev.drosh.domain.backup.BackupSectionKind
-import dev.drosh.domain.backup.RestoreSelection
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.components.ActionButton
 import dev.drosh.ui.settings.GROUP_GAP
@@ -596,8 +596,7 @@ private fun formatBytes(bytes: Long): String {
 }
 
 /** When the archive was made, on the device it is being read on. */
-private fun formatTimestamp(epochMs: Long): String =
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(epochMs))
+private fun formatTimestamp(epochMs: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(epochMs))
 
 // ── the words on this screen ──────────────────────────────────────────────
 

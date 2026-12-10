@@ -1,7 +1,5 @@
 package dev.drosh.feature.agent.runtime
 
-import dev.drosh.feature.agent.provider.ProviderRegistry
-import dev.drosh.feature.agent.tool.ToolRegistry
 import dev.drosh.domain.agent.AgentEvent
 import dev.drosh.domain.agent.AgentRequest
 import dev.drosh.domain.agent.LlmMessage
@@ -9,6 +7,8 @@ import dev.drosh.domain.agent.LlmProvider
 import dev.drosh.domain.agent.MessageAttachment
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.RunOutcome
+import dev.drosh.feature.agent.provider.ProviderRegistry
+import dev.drosh.feature.agent.tool.ToolRegistry
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -135,19 +135,18 @@ class AgentMediaTest {
     }
 
     @Test
-    fun `a refused turn is not remembered, so the next turn is not about a picture nobody saw`() =
-        runTest {
-            val provider = anthropic()
-            val loop = loop(provider)
-            loop.send(request(provider, attachments = listOf(png, clip))).toList()
+    fun `a refused turn is not remembered, so the next turn is not about a picture nobody saw`() = runTest {
+        val provider = anthropic()
+        val loop = loop(provider)
+        loop.send(request(provider, attachments = listOf(png, clip))).toList()
 
-            adapter.script += listOf(answerTurn("ok"))
-            loop.send(request(provider, prompt = "carry on")).toList()
+        adapter.script += listOf(answerTurn("ok"))
+        loop.send(request(provider, prompt = "carry on")).toList()
 
-            val history = adapter.requests.single().messages
-            assertEquals(1, history.size)
-            assertEquals("carry on", (history.first() as LlmMessage.User).text)
-        }
+        val history = adapter.requests.single().messages
+        assertEquals(1, history.size)
+        assertEquals("carry on", (history.first() as LlmMessage.User).text)
+    }
 
     @Test
     fun `the one protocol with a video part sends the whole turn`() = runTest {

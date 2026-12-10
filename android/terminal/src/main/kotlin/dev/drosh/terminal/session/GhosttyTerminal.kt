@@ -61,7 +61,6 @@ class GhosttyTerminal(context: Context) : TerminalEngine {
             applyTheme()
         }
 
-
     /** The grid. Zero until [start]. */
     @Volatile
     var sessionHandle: Long = 0
@@ -230,7 +229,10 @@ class GhosttyTerminal(context: Context) : TerminalEngine {
         }
         showSession(opened)
         state = state.started()
-        view.post { view.requestFocus(); view.requestKeyboard() }
+        view.post {
+            view.requestFocus()
+            view.requestKeyboard()
+        }
         return true
     }
 
@@ -429,8 +431,7 @@ class GhosttyTerminal(context: Context) : TerminalEngine {
     var atLiveEdge: () -> Boolean = { true }
 
     /** Moves one selection grip to a point, in the pane's pixels. */
-    override fun extendSelectionTo(x: Float, y: Float, topLeft: Boolean): Boolean =
-        view.extendSelectionTo(x, y, topLeft)
+    override fun extendSelectionTo(x: Float, y: Float, topLeft: Boolean): Boolean = view.extendSelectionTo(x, y, topLeft)
 
     /** The grip's finger lifted; edge auto-scroll can stop following it. */
     fun endSelectionGripDrag() = view.endSelectionHandleDrag()
@@ -556,11 +557,9 @@ class GhosttyTerminal(context: Context) : TerminalEngine {
 
     override fun copySelection(): Boolean = view.copySelection()
 
-    override fun selectWord(row: Int, col: Int, chrome: Boolean): Boolean =
-        view.selectWord(row, col, chrome)
+    override fun selectWord(row: Int, col: Int, chrome: Boolean): Boolean = view.selectWord(row, col, chrome)
 
-    override fun selectLine(row: Int, col: Int, chrome: Boolean): Boolean =
-        view.selectLine(row, col, chrome)
+    override fun selectLine(row: Int, col: Int, chrome: Boolean): Boolean = view.selectLine(row, col, chrome)
 
     override fun selectAll(): Boolean = view.selectAll()
 

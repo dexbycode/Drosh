@@ -3,8 +3,6 @@ package dev.drosh.feature.agent.runtime
 import dev.drosh.domain.agent.CatalogState
 import dev.drosh.domain.agent.ChatAdapter
 import dev.drosh.domain.agent.ChatMessage
-import dev.drosh.domain.agent.TranscriptStore
-import dev.drosh.domain.agent.assembleModelHistory
 import dev.drosh.domain.agent.FinishReason
 import dev.drosh.domain.agent.LlmCredential
 import dev.drosh.domain.agent.LlmMessage
@@ -15,6 +13,8 @@ import dev.drosh.domain.agent.LlmRequest
 import dev.drosh.domain.agent.LlmStreamEvent
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.ToolCallState
+import dev.drosh.domain.agent.TranscriptStore
+import dev.drosh.domain.agent.assembleModelHistory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -65,11 +65,9 @@ internal fun toolTurn(
 )
 
 /** A model that asks for the same tool call over and over. */
-internal fun repeatingToolTurn(toolName: String, arguments: JsonObject): List<LlmStreamEvent> =
-    toolTurn(toolName, arguments, callId = "call_repeat")
+internal fun repeatingToolTurn(toolName: String, arguments: JsonObject): List<LlmStreamEvent> = toolTurn(toolName, arguments, callId = "call_repeat")
 
-internal fun failureTurn(message: String, retryable: Boolean): List<LlmStreamEvent> =
-    listOf(LlmStreamEvent.Failed(message, retryable))
+internal fun failureTurn(message: String, retryable: Boolean): List<LlmStreamEvent> = listOf(LlmStreamEvent.Failed(message, retryable))
 
 /** A turn that streams some text and *then* fails. */
 internal fun textThenFailureTurn(text: String, message: String): List<LlmStreamEvent> = listOf(
@@ -107,8 +105,7 @@ internal class FakeProviderRepository(
 
     override fun provider(id: String): LlmProvider? = providers.firstOrNull { it.id == id }
 
-    override suspend fun credential(providerId: String): LlmCredential? =
-        key?.let { LlmCredential(providerId, it) }
+    override suspend fun credential(providerId: String): LlmCredential? = key?.let { LlmCredential(providerId, it) }
 
     override suspend fun setCredential(providerId: String, apiKey: String) {
         this.key = apiKey.takeIf { it.isNotBlank() }
@@ -127,8 +124,7 @@ internal class FakeProviderRepository(
 
     override suspend fun refreshCatalog() = Unit
 
-    override suspend fun fetchModels(providerId: String, forceRefresh: Boolean): List<LlmModel> =
-        emptyList()
+    override suspend fun fetchModels(providerId: String, forceRefresh: Boolean): List<LlmModel> = emptyList()
 
     override suspend fun setSelectedModel(providerId: String, modelId: String) = Unit
 
@@ -141,8 +137,7 @@ internal class FakeProviderRepository(
     /** Empty by default: no model declares effort, so the loop asks for none. */
     var effortsByModel: Map<String, List<String>> = emptyMap()
 
-    override fun reasoningEfforts(providerId: String, modelId: String): List<String> =
-        effortsByModel[modelId].orEmpty()
+    override fun reasoningEfforts(providerId: String, modelId: String): List<String> = effortsByModel[modelId].orEmpty()
 
     override suspend fun setReasoningEffort(providerId: String, modelId: String, effort: String?) = Unit
 
@@ -169,7 +164,6 @@ internal fun LlmRequest.describeHistory(): List<String> = messages.map { message
         is LlmMessage.ToolResultMessage -> "result(${message.name}): ${message.content.take(40)}"
     }
 }
-
 
 /**
  * An in-memory transcript store.
@@ -198,25 +192,24 @@ internal class FakeTranscriptStore : TranscriptStore {
     }
 
     /** The model view as the transcript rows a restore would read. */
-    private fun modelViewAsRows(chatId: String): List<ChatMessage> =
-        modelViews[chatId].orEmpty().map { message ->
-            when (message) {
-                is LlmMessage.User -> ChatMessage.User("u_${message.text.hashCode()}", message.text)
-                is LlmMessage.Assistant -> ChatMessage.Assistant(
-                    "a_${message.text.hashCode()}",
-                    message.text,
-                )
+    private fun modelViewAsRows(chatId: String): List<ChatMessage> = modelViews[chatId].orEmpty().map { message ->
+        when (message) {
+            is LlmMessage.User -> ChatMessage.User("u_${message.text.hashCode()}", message.text)
+            is LlmMessage.Assistant -> ChatMessage.Assistant(
+                "a_${message.text.hashCode()}",
+                message.text,
+            )
 
-                is LlmMessage.ToolResultMessage -> ChatMessage.ToolCall(
-                    id = "t_${message.callId}",
-                    callId = message.callId,
-                    name = message.name,
-                    summary = message.name,
-                    state = ToolCallState.Succeeded,
-                    finalOutput = message.content,
-                )
-            }
+            is LlmMessage.ToolResultMessage -> ChatMessage.ToolCall(
+                id = "t_${message.callId}",
+                callId = message.callId,
+                name = message.name,
+                summary = message.name,
+                state = ToolCallState.Succeeded,
+                finalOutput = message.content,
+            )
         }
+    }
 
     override suspend fun save(chatId: String, messages: List<ChatMessage>) {
         this.messages[chatId] = messages
@@ -235,6 +228,5 @@ internal class FakeTranscriptStore : TranscriptStore {
         modelViews.remove(chatId)
     }
 
-    override fun assembleHistory(messages: List<ChatMessage>): List<LlmMessage> =
-        assembleModelHistory(messages)
+    override fun assembleHistory(messages: List<ChatMessage>): List<LlmMessage> = assembleModelHistory(messages)
 }

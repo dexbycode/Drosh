@@ -89,7 +89,8 @@ private val LightCode = CodePalette(
 
 /** The palette for the active theme. */
 val CodeColors: CodePalette
-    @Composable @ReadOnlyComposable get() = LocalCodePalette.current
+    @Composable @ReadOnlyComposable
+    get() = LocalCodePalette.current
 
 /**
  * The same choice without a composition.

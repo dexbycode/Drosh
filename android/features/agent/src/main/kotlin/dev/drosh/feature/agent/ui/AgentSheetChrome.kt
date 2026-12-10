@@ -50,8 +50,8 @@ import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTileSelected
 import dev.drosh.theme.DroshTilePressed
+import dev.drosh.theme.DroshTileSelected
 import dev.drosh.theme.DroshTrack
 import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.DroshIcons
@@ -173,8 +173,11 @@ fun AgentSheet(
                         // Downwards only. Upwards there is the content being
                         // scrolled, and a panel that rises when the user reaches
                         // for the top of a long list is a panel fighting the list.
-                        if (delta > 0f) dragDown += delta
-                        else if (dragDown > 0f) dragDown = (dragDown + delta).coerceAtLeast(0f)
+                        if (delta > 0f) {
+                            dragDown += delta
+                        } else if (dragDown > 0f) {
+                            dragDown = (dragDown + delta).coerceAtLeast(0f)
+                        }
                     }
                 }
                 .navigationBarsPadding(),
@@ -296,13 +299,12 @@ private fun SheetHeader(
  * drawn larger than the thing being pressed.
  */
 @Composable
-fun SheetCloseButton(onDismiss: () -> Unit, modifier: Modifier = Modifier) =
-    SheetIconButton(
-        icon = DroshIcons.X,
-        description = stringResource(R.string.action_close),
-        onClick = onDismiss,
-        modifier = modifier,
-    )
+fun SheetCloseButton(onDismiss: () -> Unit, modifier: Modifier = Modifier) = SheetIconButton(
+    icon = DroshIcons.X,
+    description = stringResource(R.string.action_close),
+    onClick = onDismiss,
+    modifier = modifier,
+)
 
 /** Any icon inside a 44dp target on the sheet's title row. */
 @Composable

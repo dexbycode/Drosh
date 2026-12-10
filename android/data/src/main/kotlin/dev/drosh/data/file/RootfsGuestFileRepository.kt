@@ -7,13 +7,13 @@ import dev.drosh.domain.file.GuestFileException
 import dev.drosh.domain.file.GuestFileLimits
 import dev.drosh.domain.file.GuestFileRepository
 import dev.drosh.linux.UbuntuBootstrap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 /**
  * Reads and writes files inside the Ubuntu rootfs.
@@ -44,67 +44,65 @@ class RootfsGuestFileRepository @Inject constructor(
         }
     }
 
-    override suspend fun openForEditing(guestPath: String): Result<GuestFile> =
-        withContext(Dispatchers.IO) {
-            when (val resolved = resolve(guestPath, mustExist = false)) {
-                is Resolution.Failed -> failed(resolved.reason)
-                is Resolution.Ok -> {
-                    val file = resolved.file
-                    // Not being there yet is the normal case for
-                    // `editor notes.md`, not an error: hand back an empty
-                    // document and let the first save create it.
-                    if (!file.exists()) {
-                        Result.success(GuestFile(guestPath, text = "", exists = false))
-                    } else if (file.isDirectory) {
-                        failed(FileFailure.IsDirectory(guestPath))
-                    } else {
-                        // Explicit rather than fold(): `fold` would have to infer
-                        // its result type across a lambda that both builds a
-                        // GuestFile and re-wraps a failure, and it does not
-                        // manage it. getOrElse keeps the success value untouched
-                        // and re-wraps only the failure.
-                        readText(file, guestPath).fold(
-                            onSuccess = { text ->
-                                Result.success(GuestFile(guestPath, text = text, exists = true))
-                            },
-                            onFailure = { error ->
-                                failed((error as? GuestFileException)?.reason ?: reasonOf(error))
-                            },
+    override suspend fun openForEditing(guestPath: String): Result<GuestFile> = withContext(Dispatchers.IO) {
+        when (val resolved = resolve(guestPath, mustExist = false)) {
+            is Resolution.Failed -> failed(resolved.reason)
+            is Resolution.Ok -> {
+                val file = resolved.file
+                // Not being there yet is the normal case for
+                // `editor notes.md`, not an error: hand back an empty
+                // document and let the first save create it.
+                if (!file.exists()) {
+                    Result.success(GuestFile(guestPath, text = "", exists = false))
+                } else if (file.isDirectory) {
+                    failed(FileFailure.IsDirectory(guestPath))
+                } else {
+                    // Explicit rather than fold(): `fold` would have to infer
+                    // its result type across a lambda that both builds a
+                    // GuestFile and re-wraps a failure, and it does not
+                    // manage it. getOrElse keeps the success value untouched
+                    // and re-wraps only the failure.
+                    readText(file, guestPath).fold(
+                        onSuccess = { text ->
+                            Result.success(GuestFile(guestPath, text = text, exists = true))
+                        },
+                        onFailure = { error ->
+                            failed((error as? GuestFileException)?.reason ?: reasonOf(error))
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    override suspend fun write(guestPath: String, text: String): FileWriteResult = withContext(Dispatchers.IO) {
+        when (val resolved = resolve(guestPath, mustExist = false)) {
+            is Resolution.Failed -> FileWriteResult.Failure(resolved.reason)
+            is Resolution.Ok -> {
+                val file = resolved.file
+                // Overwriting a directory would otherwise fail deep inside
+                // the JDK with a message about the filesystem provider, so
+                // refuse it where the caller can say something useful.
+                if (file.isDirectory) {
+                    FileWriteResult.Failure(FileFailure.IsDirectory(guestPath))
+                } else {
+                    try {
+                        file.parentFile?.mkdirs()
+                        file.writeText(text)
+                        FileWriteResult.Success(
+                            guestPath,
+                            bytesWritten = text.toByteArray(Charsets.UTF_8).size,
+                        )
+                    } catch (e: IOException) {
+                        Timber.e(e, "write failed for %s", guestPath)
+                        FileWriteResult.Failure(
+                            FileFailure.Io(guestPath, e.message ?: "write failed"),
                         )
                     }
                 }
             }
         }
-
-    override suspend fun write(guestPath: String, text: String): FileWriteResult =
-        withContext(Dispatchers.IO) {
-            when (val resolved = resolve(guestPath, mustExist = false)) {
-                is Resolution.Failed -> FileWriteResult.Failure(resolved.reason)
-                is Resolution.Ok -> {
-                    val file = resolved.file
-                    // Overwriting a directory would otherwise fail deep inside
-                    // the JDK with a message about the filesystem provider, so
-                    // refuse it where the caller can say something useful.
-                    if (file.isDirectory) {
-                        FileWriteResult.Failure(FileFailure.IsDirectory(guestPath))
-                    } else {
-                        try {
-                            file.parentFile?.mkdirs()
-                            file.writeText(text)
-                            FileWriteResult.Success(
-                                guestPath,
-                                bytesWritten = text.toByteArray(Charsets.UTF_8).size,
-                            )
-                        } catch (e: IOException) {
-                            Timber.e(e, "write failed for %s", guestPath)
-                            FileWriteResult.Failure(
-                                FileFailure.Io(guestPath, e.message ?: "write failed"),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    }
 
     private fun readText(file: File, guestPath: String): Result<String> {
         val size = file.length()
@@ -186,8 +184,7 @@ class RootfsGuestFileRepository @Inject constructor(
      * it left the compiler to infer `T` from the surrounding `when`/`fold`,
      * which it could not do and reported as a cascade of type mismatches.
      */
-    private fun <T> failed(reason: FileFailure): Result<T> =
-        Result.failure(GuestFileException(reason))
+    private fun <T> failed(reason: FileFailure): Result<T> = Result.failure(GuestFileException(reason))
 
     /**
      * Recovers a [FileFailure] from an error that should already be one.
@@ -197,6 +194,5 @@ class RootfsGuestFileRepository @Inject constructor(
      * the editor screen always has a reason to show rather than crashing on a
      * missing one.
      */
-    private fun reasonOf(error: Throwable): FileFailure =
-        FileFailure.Io("(unknown)", error.message ?: "unknown failure")
+    private fun reasonOf(error: Throwable): FileFailure = FileFailure.Io("(unknown)", error.message ?: "unknown failure")
 }

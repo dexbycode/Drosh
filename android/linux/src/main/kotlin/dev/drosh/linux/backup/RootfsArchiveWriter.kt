@@ -14,7 +14,6 @@
 
 package dev.drosh.linux.backup
 
-import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -33,6 +32,7 @@ import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission
 import java.security.MessageDigest
 import java.util.EnumSet
+import timber.log.Timber
 
 /**
  * What one [RootfsArchiveWriter.writeSubtree] call produced.
@@ -573,8 +573,7 @@ class RootfsArchiveWriter(
         return if (prefix.isEmpty()) relative else "$prefix/$relative"
     }
 
-    private fun normalizePrefix(memberPrefix: String): String =
-        memberPrefix.replace(File.separatorChar, '/').trim('/')
+    private fun normalizePrefix(memberPrefix: String): String = memberPrefix.replace(File.separatorChar, '/').trim('/')
 
     private fun requireDirectory(dir: File): Path {
         // NOFOLLOW_LINKS: a rootfs that is itself a symlink is a
@@ -616,8 +615,7 @@ class RootfsArchiveWriter(
     }
 
     /** [path] relative to [root], with `/` separators, or "" when they are the same. */
-    private fun relativeTo(root: Path, path: Path): String =
-        root.relativize(path).toString().replace(File.separatorChar, '/')
+    private fun relativeTo(root: Path, path: Path): String = root.relativize(path).toString().replace(File.separatorChar, '/')
 
     private fun isInside(canonicalRoot: String, candidate: Path): Boolean {
         val resolved = canonical(candidate) ?: return false
@@ -625,21 +623,19 @@ class RootfsArchiveWriter(
     }
 
     /** The fully resolved path, or null when it cannot be resolved. */
-    private fun canonical(path: Path): String? =
-        try {
-            path.toRealPath().toString()
-        } catch (e: IOException) {
-            Timber.w(e, "rootfs: cannot canonicalise $path")
-            null
-        }
+    private fun canonical(path: Path): String? = try {
+        path.toRealPath().toString()
+    } catch (e: IOException) {
+        Timber.w(e, "rootfs: cannot canonicalise $path")
+        null
+    }
 
-    private fun permissions(path: Path): Set<PosixFilePermission>? =
-        try {
-            Files.getPosixFilePermissions(path)
-        } catch (e: IOException) {
-            Timber.w(e, "rootfs: no POSIX permissions for $path")
-            null
-        }
+    private fun permissions(path: Path): Set<PosixFilePermission>? = try {
+        Files.getPosixFilePermissions(path)
+    } catch (e: IOException) {
+        Timber.w(e, "rootfs: no POSIX permissions for $path")
+        null
+    }
 
     /**
      * Fallback for a filesystem that reports no POSIX permissions (a card

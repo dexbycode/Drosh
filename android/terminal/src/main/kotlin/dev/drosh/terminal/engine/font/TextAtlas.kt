@@ -192,11 +192,10 @@ internal class TextAtlas(
      * glyphs stayed the size they were while the cells around them grew, which
      * is a terminal whose letters no longer fit their own cells.
      */
-    private fun keyFor(codepoint: Int, bold: Boolean, italic: Boolean): Long =
-        (codepoint.toLong() shl 18) or
-            ((if (bold) 1L else 0L) shl 17) or
-            ((if (italic) 1L else 0L) shl 16) or
-            rasterPx.toLong()
+    private fun keyFor(codepoint: Int, bold: Boolean, italic: Boolean): Long = (codepoint.toLong() shl 18) or
+        ((if (bold) 1L else 0L) shl 17) or
+        ((if (italic) 1L else 0L) shl 16) or
+        rasterPx.toLong()
 
     /**
      * The rows that changed since the last upload, or null when nothing did.
@@ -410,7 +409,6 @@ internal class TextAtlas(
         const val SUPERSAMPLE = 2f
 
         /** The factor a font of [px] is rasterised at. */
-        fun supersampleFor(px: Float): Float =
-            if (px > 0f && px <= SUPERSAMPLE_BELOW_PX) SUPERSAMPLE else 1f
+        fun supersampleFor(px: Float): Float = if (px > 0f && px <= SUPERSAMPLE_BELOW_PX) SUPERSAMPLE else 1f
     }
 }

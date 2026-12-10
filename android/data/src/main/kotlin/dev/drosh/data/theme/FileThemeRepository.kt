@@ -5,6 +5,11 @@ import dev.drosh.domain.settings.DroshTheme
 import dev.drosh.domain.settings.ThemeIndex
 import dev.drosh.domain.settings.ThemeIndexEntry
 import dev.drosh.domain.settings.ThemeRepository
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,11 +20,6 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The theme store on disk and over the network.
@@ -67,12 +67,11 @@ class FileThemeRepository @Inject constructor(
         _installed.value = byId.values.sortedBy { it.name.lowercase() }
     }
 
-    private fun readThemeDir(dir: File): List<DroshTheme> =
-        dir.listFiles { file -> file.isFile && file.name.endsWith(".toml") }
-            ?.mapNotNull { file ->
-                runCatching { ThemeToml.parse(file.readText()) }.getOrNull()
-            }
-            ?: emptyList()
+    private fun readThemeDir(dir: File): List<DroshTheme> = dir.listFiles { file -> file.isFile && file.name.endsWith(".toml") }
+        ?.mapNotNull { file ->
+            runCatching { ThemeToml.parse(file.readText()) }.getOrNull()
+        }
+        ?: emptyList()
 
     override fun theme(id: String): DroshTheme? = _installed.value.firstOrNull { it.id == id }
 
@@ -102,8 +101,11 @@ class FileThemeRepository @Inject constructor(
         val text = fetched.getOrThrow()
         val parsed = runCatching { json.decodeFromString<IndexFile>(text).toIndex() }
             .getOrElse { error ->
-                return@withContext if (cached != null) Result.success(cached)
-                else Result.failure(error)
+                return@withContext if (cached != null) {
+                    Result.success(cached)
+                } else {
+                    Result.failure(error)
+                }
             }
         runCatching {
             cache.parentFile?.mkdirs()
@@ -114,36 +116,33 @@ class FileThemeRepository @Inject constructor(
 
     // ── installing ────────────────────────────────────────────────────────────
 
-    override suspend fun install(entry: ThemeIndexEntry): Result<DroshTheme> =
-        withContext(Dispatchers.IO) {
-            val text = fetchText("$THEMES_BASE_URL/${entry.file}").getOrElse {
-                return@withContext Result.failure(it)
-            }
-            val theme = runCatching { ThemeToml.parse(text) }.getOrElse {
-                return@withContext Result.failure(it)
-            }
-            writeTheme(theme).also { result ->
-                result.onSuccess { refreshInstalled() }
-            }
+    override suspend fun install(entry: ThemeIndexEntry): Result<DroshTheme> = withContext(Dispatchers.IO) {
+        val text = fetchText("$THEMES_BASE_URL/${entry.file}").getOrElse {
+            return@withContext Result.failure(it)
         }
+        val theme = runCatching { ThemeToml.parse(text) }.getOrElse {
+            return@withContext Result.failure(it)
+        }
+        writeTheme(theme).also { result ->
+            result.onSuccess { refreshInstalled() }
+        }
+    }
 
-    override suspend fun installFromUrl(url: String): Result<DroshTheme> =
-        withContext(Dispatchers.IO) {
-            val text = fetchText(url).getOrElse { return@withContext Result.failure(it) }
-            val theme = runCatching { ThemeToml.parse(text) }.getOrElse {
-                return@withContext Result.failure(it)
-            }
-            writeTheme(theme).also { result ->
-                result.onSuccess { refreshInstalled() }
-            }
+    override suspend fun installFromUrl(url: String): Result<DroshTheme> = withContext(Dispatchers.IO) {
+        val text = fetchText(url).getOrElse { return@withContext Result.failure(it) }
+        val theme = runCatching { ThemeToml.parse(text) }.getOrElse {
+            return@withContext Result.failure(it)
         }
+        writeTheme(theme).also { result ->
+            result.onSuccess { refreshInstalled() }
+        }
+    }
 
-    override suspend fun saveCustom(theme: DroshTheme): Result<DroshTheme> =
-        withContext(Dispatchers.IO) {
-            writeTheme(theme).also { result ->
-                result.onSuccess { refreshInstalled() }
-            }
+    override suspend fun saveCustom(theme: DroshTheme): Result<DroshTheme> = withContext(Dispatchers.IO) {
+        writeTheme(theme).also { result ->
+            result.onSuccess { refreshInstalled() }
         }
+    }
 
     override suspend fun delete(id: String): Result<Unit> = withContext(Dispatchers.IO) {
         val primary = File(rootfsThemesDir(), "$id.toml")
@@ -201,12 +200,11 @@ class FileThemeRepository @Inject constructor(
         val schema: Int = 1,
         val themes: List<IndexEntryFile> = emptyList(),
     ) {
-        fun toIndex(): ThemeIndex =
-            ThemeIndex(
-                themes.map {
-                    ThemeIndexEntry(it.id, it.name, it.author, it.description, it.file, it.preview)
-                },
-            )
+        fun toIndex(): ThemeIndex = ThemeIndex(
+            themes.map {
+                ThemeIndexEntry(it.id, it.name, it.author, it.description, it.file, it.preview)
+            },
+        )
     }
 
     @Serializable

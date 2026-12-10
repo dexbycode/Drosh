@@ -2,11 +2,11 @@ package dev.drosh.terminal.engine.render
 
 import dev.drosh.terminal.engine.protocol.Frame
 import dev.drosh.terminal.engine.protocol.FrameFormat
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * The cell storage's arithmetic, without a GPU.
@@ -79,25 +79,24 @@ class CellsTest {
      * The callback answers with the cells the sprite covers: one for a glyph,
      * none for an empty cell. A ligature is the only sprite that covers more.
      */
-    private fun writer(frame: Frame): (ByteBuffer, Int, Int, Int) -> Int =
-        { buffer, index, column, gridRow ->
-            if (frame.codepoint(index) == 0) {
-                0
-            } else {
-                buffer.putShort(0.toShort())
-                buffer.putShort(0.toShort())
-                buffer.putShort(8.toShort())
-                buffer.putShort(16.toShort())
-                buffer.putShort(0.toShort())
-                buffer.putShort(0.toShort())
-                buffer.putShort(column.toShort())
-                buffer.putShort(gridRow.toShort())
-                buffer.putInt(0xFFE8E8E8.toInt())
-                buffer.putShort(0.toShort())
-                buffer.putShort(1.toShort())
-                1
-            }
+    private fun writer(frame: Frame): (ByteBuffer, Int, Int, Int) -> Int = { buffer, index, column, gridRow ->
+        if (frame.codepoint(index) == 0) {
+            0
+        } else {
+            buffer.putShort(0.toShort())
+            buffer.putShort(0.toShort())
+            buffer.putShort(8.toShort())
+            buffer.putShort(16.toShort())
+            buffer.putShort(0.toShort())
+            buffer.putShort(0.toShort())
+            buffer.putShort(column.toShort())
+            buffer.putShort(gridRow.toShort())
+            buffer.putInt(0xFFE8E8E8.toInt())
+            buffer.putShort(0.toShort())
+            buffer.putShort(1.toShort())
+            1
         }
+    }
 
     @Test
     fun `a cell's record is its row times the columns`() {
@@ -227,12 +226,11 @@ class CellsTest {
      * A writer whose sprite at a given column covers several cells, as a
      * shaped ligature does.
      */
-    private fun spanWriter(spans: Map<Int, Int>): (ByteBuffer, Int, Int, Int) -> Int =
-        { buffer, _, column, _ ->
-            val span = spans[column] ?: 1
-            repeat(Cells.SPRITE_BYTES / 2) { buffer.putShort(0.toShort()) }
-            span
-        }
+    private fun spanWriter(spans: Map<Int, Int>): (ByteBuffer, Int, Int, Int) -> Int = { buffer, _, column, _ ->
+        val span = spans[column] ?: 1
+        repeat(Cells.SPRITE_BYTES / 2) { buffer.putShort(0.toShort()) }
+        span
+    }
 
     @Test
     fun `a ligature run consumes the cells it covers`() {
@@ -269,7 +267,6 @@ class CellsTest {
         assertEquals(false, frame.isViewportRowDirty(0))
     }
 
-
     @Test
     fun `resize resets the sprite state`() {
         val cells = Cells()
@@ -283,5 +280,4 @@ class CellsTest {
         assertEquals(0, cells.spriteCount)
         assertEquals(5 * (3 + 1 + 1), cells.columns * cells.rows)
     }
-
 }

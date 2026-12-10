@@ -1,7 +1,7 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.domain.agent.ToolCredentialRepository
 import dev.drosh.domain.agent.ToolContext
+import dev.drosh.domain.agent.ToolCredentialRepository
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.ToolUpdate
 import kotlinx.coroutines.flow.Flow
@@ -32,12 +32,11 @@ class WebSearchToolTest {
      * server to assert a rendered string would cost more than it proves. The
      * request-building half is covered by the shape assertions below.
      */
-    private fun tool(key: String?): WebSearchTool =
-        WebSearchTool(
-            httpClient = OkHttpClient(),
-            json = json,
-            credentials = FakeToolCredentials(key),
-        )
+    private fun tool(key: String?): WebSearchTool = WebSearchTool(
+        httpClient = OkHttpClient(),
+        json = json,
+        credentials = FakeToolCredentials(key),
+    )
 
     private fun context() = ToolContext(
         chatId = "chat",

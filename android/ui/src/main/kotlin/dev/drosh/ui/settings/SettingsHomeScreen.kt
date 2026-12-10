@@ -20,12 +20,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.drosh.theme.DroshBackground
+import dev.drosh.core.ShellLocaleCatalog
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.core.ShellLocaleCatalog
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
+import dev.drosh.theme.DroshBackground
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 import dev.drosh.ui.session.DeviceBadge
@@ -33,8 +33,7 @@ import dev.drosh.ui.session.DeviceIdentityViewModel
 
 /** Content clearance for the system bar, without insetting the background. */
 @Composable
-private fun statusBarInset(): Dp =
-    WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+private fun statusBarInset(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
 /**
  * The categories the settings live behind.
@@ -58,8 +57,7 @@ enum class SettingsCategoryRoute(val id: String) {
     ;
 
     companion object {
-        fun fromId(id: String?): SettingsCategoryRoute? =
-            entries.firstOrNull { it.id == id }
+        fun fromId(id: String?): SettingsCategoryRoute? = entries.firstOrNull { it.id == id }
     }
 }
 
@@ -215,24 +213,22 @@ fun SettingsHomeScreen(
  * smaller.
  */
 @Composable
-private fun appearanceSummary(settings: DroshSettings): String =
-    when (settings.appearance.themeMode) {
-        ThemeMode.System -> stringResource(R.string.settings_theme_auto)
-        ThemeMode.Light -> stringResource(R.string.settings_theme_light)
-        ThemeMode.Dark -> stringResource(R.string.settings_theme_dark)
-    }
+private fun appearanceSummary(settings: DroshSettings): String = when (settings.appearance.themeMode) {
+    ThemeMode.System -> stringResource(R.string.settings_theme_auto)
+    ThemeMode.Light -> stringResource(R.string.settings_theme_light)
+    ThemeMode.Dark -> stringResource(R.string.settings_theme_dark)
+}
 
 @Composable
-private fun backgroundSummary(settings: DroshSettings): String =
-    if (!settings.background.imageEnabled) {
-        stringResource(R.string.settings_summary_off)
-    } else {
-        stringResource(
-            R.string.settings_background_summary,
-            settings.background.imageOpacity,
-            settings.background.blurRadius,
-        )
-    }
+private fun backgroundSummary(settings: DroshSettings): String = if (!settings.background.imageEnabled) {
+    stringResource(R.string.settings_summary_off)
+} else {
+    stringResource(
+        R.string.settings_background_summary,
+        settings.background.imageOpacity,
+        settings.background.blurRadius,
+    )
+}
 
 /** The two answers a person checks on the General row: theme and language. */
 @Composable
@@ -256,35 +252,30 @@ private fun terminalSummary(settings: DroshSettings): String {
 }
 
 @Composable
-private fun inputSummary(settings: DroshSettings): String =
-    if (settings.input.extraKeysBar) {
-        stringResource(R.string.settings_summary_on)
-    } else {
-        stringResource(R.string.settings_summary_off)
-    }
+private fun inputSummary(settings: DroshSettings): String = if (settings.input.extraKeysBar) {
+    stringResource(R.string.settings_summary_on)
+} else {
+    stringResource(R.string.settings_summary_off)
+}
 
 @Composable
-private fun shellSummary(settings: DroshSettings): String =
-    ShellLocaleCatalog.displayName(settings.shell.locale)
-        .ifBlank { stringResource(R.string.settings_motd_message) }
+private fun shellSummary(settings: DroshSettings): String = ShellLocaleCatalog.displayName(settings.shell.locale)
+    .ifBlank { stringResource(R.string.settings_motd_message) }
 
 @Composable
-private fun securitySummary(settings: DroshSettings): String =
-    when (settings.security.autoLock) {
-        AutoLockTimeout.Immediately -> stringResource(R.string.settings_security_auto_lock_immediately)
-        AutoLockTimeout.OneMinute -> stringResource(R.string.settings_security_auto_lock_one_minute)
-        AutoLockTimeout.FiveMinutes -> stringResource(R.string.settings_security_auto_lock_five_minutes)
-        AutoLockTimeout.FifteenMinutes -> stringResource(R.string.settings_security_auto_lock_fifteen_minutes)
-        AutoLockTimeout.ThirtyMinutes -> stringResource(R.string.settings_security_auto_lock_thirty_minutes)
-        AutoLockTimeout.Never -> stringResource(R.string.settings_security_auto_lock_never)
-    }
+private fun securitySummary(settings: DroshSettings): String = when (settings.security.autoLock) {
+    AutoLockTimeout.Immediately -> stringResource(R.string.settings_security_auto_lock_immediately)
+    AutoLockTimeout.OneMinute -> stringResource(R.string.settings_security_auto_lock_one_minute)
+    AutoLockTimeout.FiveMinutes -> stringResource(R.string.settings_security_auto_lock_five_minutes)
+    AutoLockTimeout.FifteenMinutes -> stringResource(R.string.settings_security_auto_lock_fifteen_minutes)
+    AutoLockTimeout.ThirtyMinutes -> stringResource(R.string.settings_security_auto_lock_thirty_minutes)
+    AutoLockTimeout.Never -> stringResource(R.string.settings_security_auto_lock_never)
+}
 
 @Composable
-private fun languageSummary(settings: DroshSettings): String =
-    dev.drosh.core.LanguageCatalog.options
-        .firstOrNull { it.tag == settings.appearance.language }?.displayName
-        ?: stringResource(R.string.settings_language_system)
+private fun languageSummary(settings: DroshSettings): String = dev.drosh.core.LanguageCatalog.options
+    .firstOrNull { it.tag == settings.appearance.language }?.displayName
+    ?: stringResource(R.string.settings_language_system)
 
 @Composable
-private fun deviceName(marketing: String?): String =
-    marketing?.takeIf { it.isNotBlank() } ?: stringResource(R.string.this_device)
+private fun deviceName(marketing: String?): String = marketing?.takeIf { it.isNotBlank() } ?: stringResource(R.string.this_device)

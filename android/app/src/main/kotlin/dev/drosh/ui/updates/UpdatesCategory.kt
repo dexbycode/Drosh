@@ -61,7 +61,9 @@ class UpdatesViewModel @Inject constructor(
     private val _pendingRestart = MutableStateFlow(false)
     val pendingRestart: StateFlow<Boolean> = _pendingRestart.asStateFlow()
 
-    fun clearPendingRestart() { _pendingRestart.value = false }
+    fun clearPendingRestart() {
+        _pendingRestart.value = false
+    }
 
     private val _installApk = MutableSharedFlow<java.io.File>(extraBufferCapacity = 1)
     val installApk: SharedFlow<java.io.File> = _installApk.asSharedFlow()
@@ -143,8 +145,7 @@ class UpdatesViewModel @Inject constructor(
         }
     }
 
-    fun installed(id: ComponentId): dev.drosh.terminal.engine.update.InstalledState? =
-        store.installed(id)
+    fun installed(id: ComponentId): dev.drosh.terminal.engine.update.InstalledState? = store.installed(id)
 }
 
 @Composable
@@ -164,7 +165,9 @@ fun UpdatesCategory(
     LaunchedEffect(Unit) {
         viewModel.installApk.collect { file ->
             val uri = androidx.core.content.FileProvider.getUriForFile(
-                context, "${context.packageName}.fileprovider", file,
+                context,
+                "${context.packageName}.fileprovider",
+                file,
             )
             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")

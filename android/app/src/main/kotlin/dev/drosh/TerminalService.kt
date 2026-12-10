@@ -4,10 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -15,24 +15,20 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import dev.drosh.domain.session.PersistentSessionStore
-import dev.drosh.domain.session.SessionRepository
+import dagger.hilt.android.AndroidEntryPoint
 import dev.drosh.core.TerminalConstants
 import dev.drosh.data.di.ApplicationScope
+import dev.drosh.data.state.CommandStateBus
+import dev.drosh.data.state.CommandStateProvider
+import dev.drosh.domain.session.PersistentSessionStore
+import dev.drosh.domain.session.SessionRepository
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import android.net.Uri
-
-import dev.drosh.data.state.CommandStateBus
-
-import dev.drosh.data.state.CommandStateProvider
-
 
 @AndroidEntryPoint
 class TerminalService : LifecycleService() {
@@ -137,7 +133,8 @@ class TerminalService : LifecycleService() {
                 val notification = buildNotification(terminalManager.tabCount)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     startForeground(
-                        TerminalConstants.NOTIFICATION_ID, notification,
+                        TerminalConstants.NOTIFICATION_ID,
+                        notification,
                         android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                     )
                 } else {
@@ -227,7 +224,8 @@ class TerminalService : LifecycleService() {
 
     private fun buildNotification(sessionCount: Int): Notification {
         val openApp = PendingIntent.getActivity(
-            this, REQUEST_OPEN_APP,
+            this,
+            REQUEST_OPEN_APP,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_SINGLE_TOP
             },
@@ -235,7 +233,8 @@ class TerminalService : LifecycleService() {
         )
 
         val newSessionPending = PendingIntent.getActivity(
-            this, REQUEST_NEW_SESSION,
+            this,
+            REQUEST_NEW_SESSION,
             Intent(this, MainActivity::class.java).apply {
                 action = TerminalConstants.ACTION_NEW_SESSION
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_SINGLE_TOP
@@ -247,7 +246,9 @@ class TerminalService : LifecycleService() {
             action = TerminalConstants.ACTION_STOP
         }
         val exitPending = PendingIntent.getService(
-            this, REQUEST_EXIT, exitIntent,
+            this,
+            REQUEST_EXIT,
+            exitIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -256,7 +257,9 @@ class TerminalService : LifecycleService() {
             action = TerminalConstants.ACTION_WAKE_LOCK
         }
         val wakeTogglePending = PendingIntent.getService(
-            this, REQUEST_WAKE_LOCK, wakeToggleIntent,
+            this,
+            REQUEST_WAKE_LOCK,
+            wakeToggleIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -294,11 +297,17 @@ class TerminalService : LifecycleService() {
             // The label and the icon are the lock's state: an open padlock to
             // let go, a closed one to take — the toggle reads at a glance.
             .addAction(
-                if (wakeLockHeld) R.drawable.ic_notification_lock_open
-                else R.drawable.ic_notification_lock,
+                if (wakeLockHeld) {
+                    R.drawable.ic_notification_lock_open
+                } else {
+                    R.drawable.ic_notification_lock
+                },
                 getString(
-                    if (wakeLockHeld) R.string.notification_action_wake_release
-                    else R.string.notification_action_wake_acquire,
+                    if (wakeLockHeld) {
+                        R.string.notification_action_wake_release
+                    } else {
+                        R.string.notification_action_wake_acquire
+                    },
                 ),
                 wakeTogglePending,
             )

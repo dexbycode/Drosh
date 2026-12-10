@@ -250,24 +250,19 @@ internal class FrameStats {
     fun averageDrawCalls(): Float = if (frames == 0) 0f else drawCallsTotal.toFloat() / frames
 
     /** The bytes that crossed the boundary, per frame. */
-    fun averageFrameBytes(): Float =
-        if (frames == 0) 0f else frameBytesTotal.toFloat() / frames
+    fun averageFrameBytes(): Float = if (frames == 0) 0f else frameBytesTotal.toFloat() / frames
 
     /** The atlas regions uploaded, per frame. */
-    fun averageAtlasUploads(): Float =
-        if (frames == 0) 0f else atlasUploadsTotal.toFloat() / frames
+    fun averageAtlasUploads(): Float = if (frames == 0) 0f else atlasUploadsTotal.toFloat() / frames
 
     /** The rows rebuilt, per frame. */
-    fun averageDirtyRows(): Float =
-        if (frames == 0) 0f else dirtyRowsTotal.toFloat() / frames
+    fun averageDirtyRows(): Float = if (frames == 0) 0f else dirtyRowsTotal.toFloat() / frames
 
     /** The background vertex building, per frame, in milliseconds. */
-    fun averageBackgroundBuild(): Float =
-        if (frames == 0) 0f else backgroundBuildTotal / frames
+    fun averageBackgroundBuild(): Float = if (frames == 0) 0f else backgroundBuildTotal / frames
 
     /** The foreground vertex building, per frame, in milliseconds. */
-    fun averageForegroundBuild(): Float =
-        if (frames == 0) 0f else foregroundBuildTotal / frames
+    fun averageForegroundBuild(): Float = if (frames == 0) 0f else foregroundBuildTotal / frames
 
     /** The frames the engine said were clean. */
     fun cleanFrameCount(): Int = cleanFrames
@@ -284,8 +279,7 @@ internal class FrameStats {
      * This is the headroom the dirty-row work has to claim: a frame that only
      * touched two rows should cost two rows, not forty.
      */
-    fun partialShare(): Float =
-        if (frames == 0) 0f else partialFrames * 100f / frames
+    fun partialShare(): Float = if (frames == 0) 0f else partialFrames * 100f / frames
 
     /**
      * The distribution behind the headline numbers.
@@ -311,8 +305,7 @@ internal class FrameStats {
         )
     }
 
-    private fun sortedSamples(source: FloatArray): FloatArray =
-        source.copyOfRange(0, sampleCount).apply { sort() }
+    private fun sortedSamples(source: FloatArray): FloatArray = source.copyOfRange(0, sampleCount).apply { sort() }
 
     private fun FloatArray.percentile(percent: Int): Float {
         if (isEmpty()) return 0f
@@ -358,35 +351,34 @@ internal class FrameStats {
      * The same numbers as one logcat line, which is what gets sent: a line that
      * cannot change under the reader's feet.
      */
-    fun logLine(): String =
-        String.format(
-            Locale.ROOT,
-            "frames=%d cells=%.0f sprites=%.0f images=%.1f calls=%.1f bytes=%.0f " +
-                "atlas=%.2f rows=%.0f clean=%d partial=%d full=%d slow8=%d (%.2f%%) max=%.1f " +
-                "pump=%.2f build=%.2f bg=%.2f fg=%.2f upload=%.2f draw=%.2f jank=%d interval_max=%.1f",
-            frames,
-            averageCells(),
-            averageSprites(),
-            averageImages(),
-            averageDrawCalls(),
-            averageFrameBytes(),
-            averageAtlasUploads(),
-            averageDirtyRows(),
-            cleanFrames,
-            partialFrames,
-            fullFrames,
-            slowFrames(),
-            slowShare(),
-            maxFrame(),
-            averagePump(),
-            averageBuild(),
-            averageBackgroundBuild(),
-            averageForegroundBuild(),
-            averageUpload(),
-            averageDraw(),
-            longs,
-            maxInterval,
-        )
+    fun logLine(): String = String.format(
+        Locale.ROOT,
+        "frames=%d cells=%.0f sprites=%.0f images=%.1f calls=%.1f bytes=%.0f " +
+            "atlas=%.2f rows=%.0f clean=%d partial=%d full=%d slow8=%d (%.2f%%) max=%.1f " +
+            "pump=%.2f build=%.2f bg=%.2f fg=%.2f upload=%.2f draw=%.2f jank=%d interval_max=%.1f",
+        frames,
+        averageCells(),
+        averageSprites(),
+        averageImages(),
+        averageDrawCalls(),
+        averageFrameBytes(),
+        averageAtlasUploads(),
+        averageDirtyRows(),
+        cleanFrames,
+        partialFrames,
+        fullFrames,
+        slowFrames(),
+        slowShare(),
+        maxFrame(),
+        averagePump(),
+        averageBuild(),
+        averageBackgroundBuild(),
+        averageForegroundBuild(),
+        averageUpload(),
+        averageDraw(),
+        longs,
+        maxInterval,
+    )
 
     private fun average(total: Float): Float = if (frames == 0) 0f else total / frames
 
@@ -409,6 +401,7 @@ internal class FrameStats {
 
     private companion object {
         const val BUCKETS = 6
+
         /** How many samples the percentile ring keeps. */
         private const val SAMPLE_COUNT = 600
         const val NANOS_PER_MILLI = 1_000_000f

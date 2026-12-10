@@ -6,9 +6,9 @@ import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
+import java.nio.charset.StandardCharsets
 import org.eclipse.tm4e.core.registry.IThemeSource
 import timber.log.Timber
-import java.nio.charset.StandardCharsets
 
 /**
  * Loads the bundled TextMate grammars and Drosh's colour theme.

@@ -5,16 +5,19 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.data.di.ApplicationScope
 import dev.drosh.data.local.DroshDatabase
 import dev.drosh.data.local.irisShellDataStore
-import dev.drosh.domain.session.SessionRepository
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
+import dev.drosh.domain.session.SessionRepository
 import dev.drosh.domain.session.SessionSnapshot
 import dev.drosh.domain.session.SessionState
 import dev.drosh.domain.session.displayableSessionName
 import dev.drosh.domain.session.isRuntimeProcessName
-import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +29,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class RoomSessionRepository @Inject constructor(
@@ -64,25 +64,23 @@ class RoomSessionRepository @Inject constructor(
         _shouldExit.value = value
     }
 
-    override fun observeAll(): Flow<List<SessionSnapshot>> =
-        combine(
-            dao.observeAll(),
-            _livePreviews
-        ) { rows, liveMap ->
-            rows.map { row ->
-                row.toSnapshot(liveMap[row.id] ?: emptyList())
-            }
+    override fun observeAll(): Flow<List<SessionSnapshot>> = combine(
+        dao.observeAll(),
+        _livePreviews,
+    ) { rows, liveMap ->
+        rows.map { row ->
+            row.toSnapshot(liveMap[row.id] ?: emptyList())
         }
-            .distinctUntilChanged()
+    }
+        .distinctUntilChanged()
 
-    override fun observe(id: String): Flow<SessionSnapshot?> =
-        combine(
-            dao.observe(id),
-            _livePreviews
-        ) { row, liveMap ->
-            row?.toSnapshot(liveMap[row.id] ?: emptyList())
-        }
-            .distinctUntilChanged()
+    override fun observe(id: String): Flow<SessionSnapshot?> = combine(
+        dao.observe(id),
+        _livePreviews,
+    ) { row, liveMap ->
+        row?.toSnapshot(liveMap[row.id] ?: emptyList())
+    }
+        .distinctUntilChanged()
 
     override suspend fun create(name: String): String {
         val now = System.currentTimeMillis()
@@ -97,7 +95,7 @@ class RoomSessionRepository @Inject constructor(
                 lastSnapshot = "",
                 // Legacy column — always ungrouped now that the feature is gone.
                 workspaceId = null,
-            )
+            ),
         )
         dataStore.edit { it[KEY_ACTIVE_SESSION_ID] = id }
         _shouldExit.value = false
@@ -155,8 +153,11 @@ class RoomSessionRepository @Inject constructor(
             // to whichever row happens to be first.
             val survivor = rows.firstOrNull { it.id in keepIds }?.id
             dataStore.edit { prefs ->
-                if (survivor != null) prefs[KEY_ACTIVE_SESSION_ID] = survivor
-                else prefs.remove(KEY_ACTIVE_SESSION_ID)
+                if (survivor != null) {
+                    prefs[KEY_ACTIVE_SESSION_ID] = survivor
+                } else {
+                    prefs.remove(KEY_ACTIVE_SESSION_ID)
+                }
             }
         }
     }
@@ -175,7 +176,7 @@ class RoomSessionRepository @Inject constructor(
                 // grouping would silently ungroup it as a side effect of a
                 // restore the user thinks is harmless.
                 workspaceId = snapshot.workspaceId,
-            )
+            ),
         )
         if (activate) {
             dataStore.edit { it[KEY_ACTIVE_SESSION_ID] = snapshot.id }
@@ -207,45 +208,46 @@ class RoomSessionRepository @Inject constructor(
         dao.updateState(id, state.name)
     }
 
-    fun observeActiveId(): Flow<String?> =
-        dataStore.data.map { it[KEY_ACTIVE_SESSION_ID] }.distinctUntilChanged()
+    fun observeActiveId(): Flow<String?> = dataStore.data.map { it[KEY_ACTIVE_SESSION_ID] }.distinctUntilChanged()
 
-    fun observeAllIds(): Flow<List<String>> =
-        dao.observeAll().map { rows -> rows.map { it.id } }
+    fun observeAllIds(): Flow<List<String>> = dao.observeAll().map { rows -> rows.map { it.id } }
 
-    suspend fun currentActiveId(): String? =
-        dataStore.data.map { it[KEY_ACTIVE_SESSION_ID] }.first()
+    suspend fun currentActiveId(): String? = dataStore.data.map { it[KEY_ACTIVE_SESSION_ID] }.first()
 
     suspend fun setActiveId(id: String?) {
         dataStore.edit { prefs ->
-            if (id == null) prefs.remove(KEY_ACTIVE_SESSION_ID)
-            else prefs[KEY_ACTIVE_SESSION_ID] = id
+            if (id == null) {
+                prefs.remove(KEY_ACTIVE_SESSION_ID)
+            } else {
+                prefs[KEY_ACTIVE_SESSION_ID] = id
+            }
         }
     }
 
-    fun observeActive(): Flow<SessionSnapshot?> =
-        combine(
-            observeActiveId(),
-            dao.observeAll(),
-            _livePreviews
-        ) { activeId, rows, liveMap ->
-            if (activeId == null) null
-            else rows.firstOrNull { it.id == activeId }?.toSnapshot(liveMap[activeId] ?: emptyList())
+    fun observeActive(): Flow<SessionSnapshot?> = combine(
+        observeActiveId(),
+        dao.observeAll(),
+        _livePreviews,
+    ) { activeId, rows, liveMap ->
+        if (activeId == null) {
+            null
+        } else {
+            rows.firstOrNull { it.id == activeId }?.toSnapshot(liveMap[activeId] ?: emptyList())
         }
-            .distinctUntilChanged()
+    }
+        .distinctUntilChanged()
 
-    private fun SessionEntity.toSnapshot(live: List<String>): SessionSnapshot =
-        SessionSnapshot(
-            id = id,
-            // Defence in depth for a row the repair above has not reached yet:
-            // no UI ever draws a runtime binary as a session's name.
-            name = displayableSessionName(name),
-            state = runCatching { SessionState.valueOf(state) }.getOrDefault(SessionState.Idle),
-            createdAtMs = createdAtMs,
-            lastUsedAtMs = lastUsedAtMs,
-            liveSnapshotLines = live,
-            workspaceId = workspaceId,
-        )
+    private fun SessionEntity.toSnapshot(live: List<String>): SessionSnapshot = SessionSnapshot(
+        id = id,
+        // Defence in depth for a row the repair above has not reached yet:
+        // no UI ever draws a runtime binary as a session's name.
+        name = displayableSessionName(name),
+        state = runCatching { SessionState.valueOf(state) }.getOrDefault(SessionState.Idle),
+        createdAtMs = createdAtMs,
+        lastUsedAtMs = lastUsedAtMs,
+        liveSnapshotLines = live,
+        workspaceId = workspaceId,
+    )
 
     private companion object {
         val KEY_ACTIVE_SESSION_ID = stringPreferencesKey("active_session_id")

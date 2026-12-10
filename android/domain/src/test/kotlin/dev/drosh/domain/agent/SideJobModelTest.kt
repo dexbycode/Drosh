@@ -63,7 +63,10 @@ class SideJobModelTest {
     @Test
     fun `a model in the selected provider is used where it is`() {
         val resolved = SideJobModel.resolve(
-            catalog, "anthropic/claude-haiku-3", mainProvider, mainModel,
+            catalog,
+            "anthropic/claude-haiku-3",
+            mainProvider,
+            mainModel,
         )
         assertEquals("openrouter", resolved.providerId)
         assertEquals("anthropic/claude-haiku-3", resolved.modelId)
@@ -88,7 +91,10 @@ class SideJobModelTest {
     @Test
     fun `a catalog that has not arrived falls back to the main model`() {
         val resolved = SideJobModel.resolve(
-            CatalogState.Loading, "llama-3.1-8b", mainProvider, mainModel,
+            CatalogState.Loading,
+            "llama-3.1-8b",
+            mainProvider,
+            mainModel,
         )
         assertEquals(mainProvider, resolved.providerId)
         assertEquals(mainModel, resolved.modelId)
@@ -97,7 +103,10 @@ class SideJobModelTest {
     @Test
     fun `a failed catalog falls back to the main model`() {
         val resolved = SideJobModel.resolve(
-            CatalogState.Failed("offline", retryable = true), "llama-3.1-8b", mainProvider, mainModel,
+            CatalogState.Failed("offline", retryable = true),
+            "llama-3.1-8b",
+            mainProvider,
+            mainModel,
         )
         assertEquals(mainProvider, resolved.providerId)
         assertEquals(mainModel, resolved.modelId)
@@ -106,7 +115,10 @@ class SideJobModelTest {
     @Test
     fun `a setting with padding around the id still resolves`() {
         val resolved = SideJobModel.resolve(
-            catalog, "  llama-3.1-8b  ", mainProvider, mainModel,
+            catalog,
+            "  llama-3.1-8b  ",
+            mainProvider,
+            mainModel,
         )
         assertEquals("groq", resolved.providerId)
         assertEquals("llama-3.1-8b", resolved.modelId)

@@ -1,8 +1,5 @@
 package dev.drosh.feature.agent.ui
 
-import dev.drosh.ui.components.glassRow
-import dev.drosh.ui.session.AgentLogAttach
-
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -52,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.agent.ChatMessage
+import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshOnPrimary
 import dev.drosh.theme.DroshPrimary
@@ -61,17 +60,17 @@ import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.DroshTile
 import dev.drosh.theme.DroshTilePressed
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.agent.ChatMessage
-import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
+import dev.drosh.ui.components.glassRow
+import dev.drosh.ui.session.AgentLogAttach
 import dev.drosh.ui.session.SessionLogSource
 import dev.drosh.ui.session.SessionLogTarget
 import dev.drosh.ui.settings.SettingsSwitch
+import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.max
 
 // ── what an attachment is ──────────────────────────────────────────────────
 
@@ -202,8 +201,7 @@ sealed interface ChatAttachment {
         /** How many lines were chosen, one more than the gap between them. */
         val lineCount: Int get() = lastLine - firstLine + 1
 
-        override fun renderIntoPrompt(): String =
-            AgentLogAttach.format(sessionName, firstLine, lastLine, text)
+        override fun renderIntoPrompt(): String = AgentLogAttach.format(sessionName, firstLine, lastLine, text)
     }
 
     companion object {
@@ -721,31 +719,30 @@ private val TEXTUAL_MIME = setOf(
  * two, so a single decode of a 4000px photo would still leave a 2000px bitmap
  * to hold, and the second step is where the exact edge is enforced.
  */
-private suspend fun readImage(context: Context, uri: Uri): ChatAttachment? =
-    withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)
-            ?.use { it.readBytesBounded(MAX_IMAGE_BYTES) }
-            ?: return@withContext null
+private suspend fun readImage(context: Context, uri: Uri): ChatAttachment? = withContext(Dispatchers.IO) {
+    val bytes = context.contentResolver.openInputStream(uri)
+        ?.use { it.readBytesBounded(MAX_IMAGE_BYTES) }
+        ?: return@withContext null
 
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
-        val edge = max(bounds.outWidth, bounds.outHeight)
-        var sample = 1
-        while (edge / sample > ChatAttachment.MAX_IMAGE_EDGE * 2) sample *= 2
+    val edge = max(bounds.outWidth, bounds.outHeight)
+    var sample = 1
+    while (edge / sample > ChatAttachment.MAX_IMAGE_EDGE * 2) sample *= 2
 
-        val decoded = BitmapFactory.decodeByteArray(
-            bytes,
-            0,
-            bytes.size,
-            BitmapFactory.Options().apply { inSampleSize = sample },
-        ) ?: return@withContext null
+    val decoded = BitmapFactory.decodeByteArray(
+        bytes,
+        0,
+        bytes.size,
+        BitmapFactory.Options().apply { inSampleSize = sample },
+    ) ?: return@withContext null
 
-        val built = imageFrom(decoded, context.displayNameOf(uri))
-        decoded.recycle()
-        built
-    }
+    val built = imageFrom(decoded, context.displayNameOf(uri))
+    decoded.recycle()
+    built
+}
 
 /** Re-encode a bitmap as a JPEG data URL under [ChatAttachment.MAX_IMAGE_EDGE]. */
 private fun imageFrom(bitmap: Bitmap, name: String): ChatAttachment {
@@ -769,43 +766,42 @@ private fun imageFrom(bitmap: Bitmap, name: String): ChatAttachment {
  * The split is the mime type rather than an extension list, because the caller
  * of the picker is a person and the file they chose already knows what it is.
  */
-private suspend fun readFile(context: Context, uri: Uri): ChatAttachment? =
-    withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val name = context.displayNameOf(uri)
-        val mime = resolver.getType(uri).orEmpty()
+private suspend fun readFile(context: Context, uri: Uri): ChatAttachment? = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val name = context.displayNameOf(uri)
+    val mime = resolver.getType(uri).orEmpty()
 
-        if (mime.startsWith("text/") || mime in TEXTUAL_MIME) {
-            val bytes = resolver.openInputStream(uri)?.use {
-                it.readBytesBounded(ChatAttachment.MAX_TEXT_CHARS.toInt() * 4)
-            } ?: return@withContext null
-            val text = bytes.toString(Charsets.UTF_8)
-            return@withContext ChatAttachment.Text(
-                name = name,
-                mime = mime,
-                content = text.take(ChatAttachment.MAX_TEXT_CHARS),
-                truncated = text.length > ChatAttachment.MAX_TEXT_CHARS,
-            )
-        }
-
-        // An image that arrived as a file rather than through the picker is
-        // still an image, and gets the same treatment rather than a megabyte of
-        // base64 the model will only guess at.
-        if (mime.startsWith("image/")) return@withContext readImage(context, uri)
-
+    if (mime.startsWith("text/") || mime in TEXTUAL_MIME) {
         val bytes = resolver.openInputStream(uri)?.use {
-            it.readBytesBounded(ChatAttachment.MAX_BINARY_BYTES + 1)
+            it.readBytesBounded(ChatAttachment.MAX_TEXT_CHARS.toInt() * 4)
         } ?: return@withContext null
-        if (bytes.size > ChatAttachment.MAX_BINARY_BYTES) return@withContext null
-
-        ChatAttachment.Binary(
+        val text = bytes.toString(Charsets.UTF_8)
+        return@withContext ChatAttachment.Text(
             name = name,
             mime = mime,
-            byteCount = bytes.size,
-            dataUrl = "data:" + mime.ifBlank { "application/octet-stream" } +
-                ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP),
+            content = text.take(ChatAttachment.MAX_TEXT_CHARS),
+            truncated = text.length > ChatAttachment.MAX_TEXT_CHARS,
         )
     }
+
+    // An image that arrived as a file rather than through the picker is
+    // still an image, and gets the same treatment rather than a megabyte of
+    // base64 the model will only guess at.
+    if (mime.startsWith("image/")) return@withContext readImage(context, uri)
+
+    val bytes = resolver.openInputStream(uri)?.use {
+        it.readBytesBounded(ChatAttachment.MAX_BINARY_BYTES + 1)
+    } ?: return@withContext null
+    if (bytes.size > ChatAttachment.MAX_BINARY_BYTES) return@withContext null
+
+    ChatAttachment.Binary(
+        name = name,
+        mime = mime,
+        byteCount = bytes.size,
+        dataUrl = "data:" + mime.ifBlank { "application/octet-stream" } +
+            ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP),
+    )
+}
 
 /**
  * Read at most [limit] bytes.
@@ -853,9 +849,8 @@ private fun Context.displayNameOf(uri: Uri): String = runCatching {
  * hardware fails the feature test, and a device with hardware but no camera app
  * — a stripped image, a work profile — fails the intent.
  */
-private fun Context.hasCameraApp(): Boolean =
-    packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) &&
-        Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(packageManager) != null
+private fun Context.hasCameraApp(): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) &&
+    Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(packageManager) != null
 
 // ── the session log as an attachment ───────────────────────────────────────
 
@@ -883,9 +878,11 @@ private fun Context.hasCameraApp(): Boolean =
 fun lastSessionLog(messages: List<ChatMessage>): ChatAttachment.SessionLog? {
     val shell = messages.filterIsInstance<ChatMessage.ToolCall>().lastOrNull { call ->
         call.name == SHELL_TOOL &&
-            (call.state == ToolCallState.Succeeded ||
-                call.state == ToolCallState.Failed ||
-                call.state == ToolCallState.Cancelled)
+            (
+                call.state == ToolCallState.Succeeded ||
+                    call.state == ToolCallState.Failed ||
+                    call.state == ToolCallState.Cancelled
+                )
     } ?: return null
 
     val command = shell.summary.ifBlank { return null }

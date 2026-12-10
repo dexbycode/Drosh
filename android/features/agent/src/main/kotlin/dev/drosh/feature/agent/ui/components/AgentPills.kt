@@ -1,11 +1,8 @@
 package dev.drosh.feature.agent.ui.components
 
-import dev.drosh.ui.components.MOTION_MS
-import dev.drosh.ui.components.glassEdge
-import dev.drosh.ui.components.glassRow
-import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -34,16 +31,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,19 +46,19 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.rememberHazeState
+import dev.drosh.domain.agent.ChatMessage
+import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshOnPrimary
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurfaceHigh
-import dev.drosh.theme.DroshSurfaceLow
-import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshWarning
-import dev.drosh.domain.agent.ChatMessage
-import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
+import dev.drosh.ui.components.MOTION_MS
+import dev.drosh.ui.components.glassEdge
 
 /**
  * The agent screens' control surfaces.
@@ -167,18 +157,22 @@ object AgentPillDefaults {
      * and the row would look like loose text with gaps in it.
      */
     val Fill: Color
-        @Composable @ReadOnlyComposable get() = DroshSurfaceHigh.copy(alpha = 0.55f)
+        @Composable @ReadOnlyComposable
+        get() = DroshSurfaceHigh.copy(alpha = 0.55f)
 
     /** Under a finger: brighter and more opaque. Same box. */
     val FillPressed: Color
-        @Composable @ReadOnlyComposable get() = DroshSurfaceHigh.copy(alpha = 0.85f)
+        @Composable @ReadOnlyComposable
+        get() = DroshSurfaceHigh.copy(alpha = 0.85f)
 
     /** Quieter, for a control that is present but not the point. */
     val FillGhost: Color
-        @Composable @ReadOnlyComposable get() = DroshSurfaceHigh.copy(alpha = 0.35f)
+        @Composable @ReadOnlyComposable
+        get() = DroshSurfaceHigh.copy(alpha = 0.35f)
 
     val FillGhostPressed: Color
-        @Composable @ReadOnlyComposable get() = DroshSurfaceHigh.copy(alpha = 0.60f)
+        @Composable @ReadOnlyComposable
+        get() = DroshSurfaceHigh.copy(alpha = 0.60f)
 }
 
 /**
@@ -204,7 +198,6 @@ fun rememberAgentGlass(): AgentGlass = AgentGlass(rememberHazeState())
  * the transcript — which is the entire reason the control floats rather than
  * sitting inline in the flow.
  */
-@Composable
 /**
  * The glass style: the blur, and nothing else.
  *
@@ -212,6 +205,7 @@ fun rememberAgentGlass(): AgentGlass = AgentGlass(rememberHazeState())
  * painted one and [Modifier.glassSurface] another. The fill is one flat colour
  * now, and the style is asked only for the blur.
  */
+@Composable
 fun agentGlassStyle(): HazeStyle = HazeStyle(
     // Named, and null: the library offers this style twice — one tint, a list of
     // tints — and a call that names neither is a call the compiler cannot choose

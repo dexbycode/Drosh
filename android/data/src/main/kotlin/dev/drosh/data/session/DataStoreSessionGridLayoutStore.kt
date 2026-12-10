@@ -6,12 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.data.di.ApplicationScope
 import dev.drosh.data.local.irisShellDataStore
 import dev.drosh.domain.session.SessionGridLayout
 import dev.drosh.domain.session.SessionGridLayoutStore
 import dev.drosh.domain.session.SessionGroupLayout
-import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,8 +22,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The session grid's arrangement, in the shell preferences DataStore.
@@ -54,10 +54,16 @@ class DataStoreSessionGridLayoutStore @Inject constructor(
     override suspend fun save(layout: SessionGridLayout) {
         _layout.value = layout
         dataStore.edit { prefs ->
-            if (layout.pinnedIds.isEmpty()) prefs.remove(KEY_PINNED_IDS)
-            else prefs[KEY_PINNED_IDS] = layout.pinnedIds
-            if (layout.orderedIds.isEmpty()) prefs.remove(KEY_ORDER)
-            else prefs[KEY_ORDER] = layout.orderedIds.joinToString(ID_SEPARATOR)
+            if (layout.pinnedIds.isEmpty()) {
+                prefs.remove(KEY_PINNED_IDS)
+            } else {
+                prefs[KEY_PINNED_IDS] = layout.pinnedIds
+            }
+            if (layout.orderedIds.isEmpty()) {
+                prefs.remove(KEY_ORDER)
+            } else {
+                prefs[KEY_ORDER] = layout.orderedIds.joinToString(ID_SEPARATOR)
+            }
             val encoded = SessionGridLayoutCodec.encodeGroups(layout.groups)
             if (encoded.isEmpty()) prefs.remove(KEY_GROUPS) else prefs[KEY_GROUPS] = encoded
         }
@@ -100,49 +106,44 @@ internal object SessionGridLayoutCodec {
     private const val NAME_SEPARATOR = "\u001d"
 
     /** Ids joined in their kept order; blank ids and duplicates are dropped. */
-    fun encodeOrder(ids: List<String>): String =
-        ids.filter { it.isNotBlank() }.distinct().joinToString(ID_SEPARATOR)
+    fun encodeOrder(ids: List<String>): String = ids.filter { it.isNotBlank() }.distinct().joinToString(ID_SEPARATOR)
 
-    fun decodeOrder(encoded: String): List<String> =
-        encoded.split(ID_SEPARATOR)
-            .filter { it.isNotBlank() }
-            .distinct()
+    fun decodeOrder(encoded: String): List<String> = encoded.split(ID_SEPARATOR)
+        .filter { it.isNotBlank() }
+        .distinct()
 
     /**
      * Groups joined into one string. A group with fewer than two members is not
      * a group, and is dropped here rather than restored as a card that can never
      * be opened.
      */
-    fun encodeGroups(groups: List<SessionGroupLayout>): String =
-        groups
-            .map { group -> group.copy(memberIds = group.memberIds.filter { it.isNotBlank() }.distinct()) }
-            .filter { it.memberIds.size >= 2 }
-            .joinToString(GROUP_SEPARATOR) { group ->
-                val members = group.memberIds.joinToString(ID_SEPARATOR)
-                val name = sanitizeName(group.name)
-                if (name.isEmpty()) members else members + NAME_SEPARATOR + name
-            }
+    fun encodeGroups(groups: List<SessionGroupLayout>): String = groups
+        .map { group -> group.copy(memberIds = group.memberIds.filter { it.isNotBlank() }.distinct()) }
+        .filter { it.memberIds.size >= 2 }
+        .joinToString(GROUP_SEPARATOR) { group ->
+            val members = group.memberIds.joinToString(ID_SEPARATOR)
+            val name = sanitizeName(group.name)
+            if (name.isEmpty()) members else members + NAME_SEPARATOR + name
+        }
 
-    fun decodeGroups(encoded: String): List<SessionGroupLayout> =
-        encoded.split(GROUP_SEPARATOR)
-            .mapNotNull { entry ->
-                if (entry.isBlank()) return@mapNotNull null
-                val nameAt = entry.indexOf(NAME_SEPARATOR)
-                val memberPart = if (nameAt >= 0) entry.substring(0, nameAt) else entry
-                val name = if (nameAt >= 0) entry.substring(nameAt + 1, entry.length) else ""
-                val members = memberPart.split(ID_SEPARATOR)
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                if (members.size < 2) null else SessionGroupLayout(members, name)
-            }
+    fun decodeGroups(encoded: String): List<SessionGroupLayout> = encoded.split(GROUP_SEPARATOR)
+        .mapNotNull { entry ->
+            if (entry.isBlank()) return@mapNotNull null
+            val nameAt = entry.indexOf(NAME_SEPARATOR)
+            val memberPart = if (nameAt >= 0) entry.substring(0, nameAt) else entry
+            val name = if (nameAt >= 0) entry.substring(nameAt + 1, entry.length) else ""
+            val members = memberPart.split(ID_SEPARATOR)
+                .filter { it.isNotBlank() }
+                .distinct()
+            if (members.size < 2) null else SessionGroupLayout(members, name)
+        }
 
     /** A name cannot carry a separator, or it would split its own record. */
-    private fun sanitizeName(name: String): String =
-        name.replace(ID_SEPARATOR, " ")
-            .replace(GROUP_SEPARATOR, " ")
-            .replace(NAME_SEPARATOR, " ")
-            .trim()
-            .take(MAX_GROUP_NAME_LENGTH)
+    private fun sanitizeName(name: String): String = name.replace(ID_SEPARATOR, " ")
+        .replace(GROUP_SEPARATOR, " ")
+        .replace(NAME_SEPARATOR, " ")
+        .trim()
+        .take(MAX_GROUP_NAME_LENGTH)
 
     private const val MAX_GROUP_NAME_LENGTH = 60
 }

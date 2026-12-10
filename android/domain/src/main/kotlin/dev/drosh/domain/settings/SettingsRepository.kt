@@ -180,11 +180,11 @@ interface SettingsRepository {
 enum class ThemeMode {
     System,
     Light,
-    Dark;
+    Dark,
+    ;
 
     companion object {
-        fun fromName(value: String?): ThemeMode =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: System
+        fun fromName(value: String?): ThemeMode = entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: System
     }
 }
 
@@ -206,7 +206,6 @@ enum class FontPack {
     ;
 
     companion object {
-        fun fromName(value: String?): FontPack =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Geist
+        fun fromName(value: String?): FontPack = entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Geist
     }
 }

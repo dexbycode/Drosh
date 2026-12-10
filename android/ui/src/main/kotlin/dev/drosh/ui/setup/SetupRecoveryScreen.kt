@@ -8,7 +8,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,10 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.drosh.theme.LocalFontSet
 import dev.drosh.domain.terminal.BootstrapError
-import dev.drosh.domain.terminal.BootstrapProgress
 import dev.drosh.domain.terminal.RecoveryAction
+import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.R
 import dev.drosh.ui.setup.BootstrapViewModel
 import dev.drosh.ui.setup.label

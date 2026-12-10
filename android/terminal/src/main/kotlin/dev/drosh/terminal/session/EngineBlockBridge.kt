@@ -173,8 +173,7 @@ class EngineBlockBridge(
 
     override val editorTarget: String? get() = reportedState?.editorTarget
 
-    private fun lastSegmentOf(path: String): String =
-        path.trimEnd('/').substringAfterLast('/').ifBlank { "~" }
+    private fun lastSegmentOf(path: String): String = path.trimEnd('/').substringAfterLast('/').ifBlank { "~" }
 
     private companion object {
         const val DEFAULT_PROMPT = "muhofy@drosh:~/Drosh$"

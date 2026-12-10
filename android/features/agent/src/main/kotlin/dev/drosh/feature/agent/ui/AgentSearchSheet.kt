@@ -1,6 +1,5 @@
 package dev.drosh.feature.agent.ui
 
-import dev.drosh.ui.components.glassRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,15 +27,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.agent.ChatMessage
+import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.theme.DroshSurfaceHigh
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.agent.ChatMessage
-import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
+import dev.drosh.ui.components.glassRow
 
 // ── parsing what the search tool printed ───────────────────────────────────
 
@@ -349,7 +349,6 @@ fun HostMark(host: String, modifier: Modifier = Modifier) {
     }
 }
 
-
 /**
  * The search this tool row stands for, or null when it is not a search.
  *
@@ -358,5 +357,4 @@ fun HostMark(host: String, modifier: Modifier = Modifier) {
  * an empty result list would replace a working tool detail sheet with a sheet
  * saying there was nothing there.
  */
-fun searchOutcomeOf(message: ChatMessage.ToolCall): SearchOutcome? =
-    if (message.name == WEB_SEARCH) parseSearchOutcome(message) else null
+fun searchOutcomeOf(message: ChatMessage.ToolCall): SearchOutcome? = if (message.name == WEB_SEARCH) parseSearchOutcome(message) else null

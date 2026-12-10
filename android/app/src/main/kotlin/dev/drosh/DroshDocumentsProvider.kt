@@ -137,9 +137,7 @@ class DroshDocumentsProvider : DocumentsProvider() {
         return getMimeType(file)
     }
 
-    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
-        return documentId.startsWith(parentDocumentId)
-    }
+    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean = documentId.startsWith(parentDocumentId)
 
     // ─── Helpers ─────────────────────────────────────
 

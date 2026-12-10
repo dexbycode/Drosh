@@ -1,7 +1,5 @@
 package dev.drosh.feature.agent.runtime
 
-import dev.drosh.feature.agent.provider.ProviderRegistry
-import dev.drosh.feature.agent.tool.ToolRegistry
 import dev.drosh.domain.agent.AgentApproval
 import dev.drosh.domain.agent.AgentEvent
 import dev.drosh.domain.agent.AgentLimits
@@ -16,10 +14,12 @@ import dev.drosh.domain.agent.Tool
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.SettingsStore
+import dev.drosh.feature.agent.provider.ProviderRegistry
+import dev.drosh.feature.agent.tool.ToolRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,7 +48,6 @@ class AgentLoopTest {
      * a test.
      */
     private val settings = FakeSettingsStore()
-
 
     private val transcripts = FakeTranscriptStore()
 
@@ -114,7 +113,7 @@ class AgentLoopTest {
         }
 
         /**
-     * Suspend until the run parks on an approval and hand back the request.
+         * Suspend until the run parks on an approval and hand back the request.
          */
         suspend fun awaitApproval(): AgentApproval {
             while (true) {
@@ -551,7 +550,7 @@ class AgentLoopTest {
      * uncaught exception in any child as a test failure, so the harness reports
      * its own complaint as a bare `AssertionError` on the test lambda, with no
      * message and nothing pointing at the assertion that was meant to run.
- *
+     *
      * Driving it from a `runBlocking` block with an explicit job handle observes
      * the same code path without the harness's semantics in the way, and is what
      * this becomes when the cancellation path is next revisited. Leaving it
@@ -748,14 +747,11 @@ class AgentLoopTest {
 
 private fun AgentEvent.outcome(): RunOutcome = (this as AgentEvent.RunFinished).outcome
 
-private fun LlmRequest.toolResults(): List<LlmMessage.ToolResultMessage> =
-    messages.filterIsInstance<LlmMessage.ToolResultMessage>()
+private fun LlmRequest.toolResults(): List<LlmMessage.ToolResultMessage> = messages.filterIsInstance<LlmMessage.ToolResultMessage>()
 
-private fun LlmRequest.userTexts(): List<String> =
-    messages.filterIsInstance<LlmMessage.User>().map { it.text }
+private fun LlmRequest.userTexts(): List<String> = messages.filterIsInstance<LlmMessage.User>().map { it.text }
 
-private fun JsonObject.stringOf(key: String): String? =
-    (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
+private fun JsonObject.stringOf(key: String): String? = (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
 
 /**
  * The settings file, held in memory.

@@ -5,10 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.data.di.ApplicationScope
 import dev.drosh.data.local.irisShellDataStore
 import dev.drosh.domain.session.PersistentSessionStore
-import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +20,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The pinned-session set, stored in the existing shell preferences DataStore.
@@ -50,16 +50,18 @@ class DataStorePersistentSessionStore @Inject constructor(
             .launchIn(appScope)
     }
 
-    override suspend fun snapshot(): Set<String> =
-        dataStore.data.map { it[KEY_PERSISTENT_IDS] ?: emptySet() }.first()
+    override suspend fun snapshot(): Set<String> = dataStore.data.map { it[KEY_PERSISTENT_IDS] ?: emptySet() }.first()
 
     override suspend fun setPersistent(sessionId: String, enabled: Boolean) {
         if (sessionId.isEmpty()) return
         val current = snapshot()
         val updated = if (enabled) current + sessionId else current - sessionId
         dataStore.edit { prefs ->
-            if (updated.isEmpty()) prefs.remove(KEY_PERSISTENT_IDS)
-            else prefs[KEY_PERSISTENT_IDS] = updated
+            if (updated.isEmpty()) {
+                prefs.remove(KEY_PERSISTENT_IDS)
+            } else {
+                prefs[KEY_PERSISTENT_IDS] = updated
+            }
         }
         _persistentIds.value = updated
     }

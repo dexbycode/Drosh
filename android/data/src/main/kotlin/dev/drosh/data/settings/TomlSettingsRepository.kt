@@ -1,23 +1,23 @@
 package dev.drosh.data.settings
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.domain.settings.GuestIsolation
 import dev.drosh.domain.settings.FontPack
+import dev.drosh.domain.settings.GuestIsolation
 import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
-import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * [SettingsRepository] as a view over the TOML-backed [SettingsStore].
@@ -158,8 +158,7 @@ class TomlSettingsRepository @Inject constructor(
 
     // ── App Info (about.json in assets) ──────────────────────────────────────
 
-    private fun jsonProp(text: String, key: String): String =
-        Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1) ?: ""
+    private fun jsonProp(text: String, key: String): String = Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1) ?: ""
 
     override val appInfo: Flow<AboutInfo> = flow {
         val text = context.assets.open("about.json")

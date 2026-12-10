@@ -38,15 +38,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.domain.agent.ChatMessage
+import dev.drosh.domain.agent.ToolCallState
 import dev.drosh.theme.DroshOutline
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.domain.agent.ChatMessage
-import dev.drosh.domain.agent.ToolCallState
+import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
-import dev.drosh.theme.LocalFontSet
 import timber.log.Timber
 
 /**
@@ -298,4 +298,3 @@ suspend fun shareSource(context: Context, source: AgentSource) {
         context.startActivity(Intent.createChooser(intent, null), null)
     }.onFailure { Timber.w(it, "share unavailable") }
 }
-

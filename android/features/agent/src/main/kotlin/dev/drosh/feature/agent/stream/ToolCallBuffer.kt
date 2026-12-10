@@ -132,12 +132,10 @@ internal class ToolCallBuffer(private val json: Json) {
 }
 
 /** Read a string field, or null when absent or not a string. */
-internal fun JsonObject.stringField(key: String): String? =
-    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+internal fun JsonObject.stringField(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** Read an integer field, or null when absent or not numeric. */
-internal fun JsonObject.intFieldOrNull(key: String): Int? =
-    (this[key] as? JsonPrimitive)?.content?.toIntOrNull()
+internal fun JsonObject.intFieldOrNull(key: String): Int? = (this[key] as? JsonPrimitive)?.content?.toIntOrNull()
 
 /**
  * Hidden-reasoning text, across the spellings providers actually use.

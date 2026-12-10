@@ -73,14 +73,12 @@ class ChrootNgRunner(
      * chroot-ng refuses a bind whose source does not exist, so each one is
      * checked — a device without secondary storage is normal, not an error.
      */
-    private fun deviceBinds(): List<String> =
-        devicePaths
-            .filter { File(it).isDirectory }
-            .map { "$it:$it" }
+    private fun deviceBinds(): List<String> = devicePaths
+        .filter { File(it).isDirectory }
+        .map { "$it:$it" }
 
     /** The guest's home, which is where a session starts when nothing says otherwise. */
-    private fun defaultWorkingDirectory(): String =
-        if (File(rootfsPath, "home").isDirectory) "/home" else "/root"
+    private fun defaultWorkingDirectory(): String = if (File(rootfsPath, "home").isDirectory) "/home" else "/root"
 
     /**
      * Where the guest starts, and why it is not always what was asked for.

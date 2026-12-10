@@ -18,13 +18,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import dev.drosh.domain.input.ExtraKey
+import dev.drosh.domain.input.ExtraKeyBarLayout
+import dev.drosh.domain.input.InputIntent
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.domain.input.ExtraKey
-import dev.drosh.domain.input.ExtraKeyBarLayout
-import dev.drosh.domain.input.InputIntent
 
 /**
  * Popup shown over the keyboard when the user long-presses CTRL or ALT.

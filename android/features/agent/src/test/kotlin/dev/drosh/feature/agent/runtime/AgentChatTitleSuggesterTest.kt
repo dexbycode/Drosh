@@ -1,15 +1,15 @@
 package dev.drosh.feature.agent.runtime
 
-import dev.drosh.feature.agent.provider.ProviderRegistry
 import dev.drosh.domain.agent.ChatTitleRequest
 import dev.drosh.domain.agent.FinishReason
 import dev.drosh.domain.agent.LlmMessage
 import dev.drosh.domain.agent.LlmStreamEvent
+import dev.drosh.feature.agent.provider.ProviderRegistry
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.coroutines.test.runTest
 
 /**
  * Naming a conversation, from the other side of the seam.
@@ -27,12 +27,11 @@ class AgentChatTitleSuggesterTest {
         registry: ProviderRegistry = ProviderRegistry(setOf(adapter)),
     ) = AgentChatTitleSuggester(repository, registry)
 
-    private fun request(prompt: String = "why does the gradle sync fail on this branch") =
-        ChatTitleRequest(
-            providerId = "openrouter",
-            modelId = "anthropic/claude-sonnet-4",
-            prompt = prompt,
-        )
+    private fun request(prompt: String = "why does the gradle sync fail on this branch") = ChatTitleRequest(
+        providerId = "openrouter",
+        modelId = "anthropic/claude-sonnet-4",
+        prompt = prompt,
+    )
 
     /** One turn that answers with [text] and stops. */
     private fun answering(text: String): List<LlmStreamEvent> = listOf(

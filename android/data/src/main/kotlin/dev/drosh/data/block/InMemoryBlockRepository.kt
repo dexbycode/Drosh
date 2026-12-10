@@ -8,11 +8,11 @@ import dev.drosh.domain.block.BlockState
 import dev.drosh.domain.block.CommandBoundaryDetector
 import dev.drosh.domain.block.StyledLine
 import dev.drosh.domain.block.StyledSpan
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * In-memory implementation of [BlockRepository].
@@ -381,7 +381,7 @@ class InMemoryBlockRepository @Inject constructor() : BlockRepository {
             current.copy(
                 blocks = current.blocks.toMutableList().apply {
                     this[idx] = target.copy(isCollapsed = collapsed)
-                }
+                },
             )
         }
     }
@@ -436,8 +436,7 @@ class InMemoryBlockRepository @Inject constructor() : BlockRepository {
      * to decide when to close a running block via [onCommandCompleted]
      * and open a fresh Idle block.
      */
-    fun detectPromptBoundary(lines: List<String>): Boolean =
-        boundaryDetector.detectPromptReady(lines) !is dev.drosh.domain.block.CommandBoundary.None
+    fun detectPromptBoundary(lines: List<String>): Boolean = boundaryDetector.detectPromptReady(lines) !is dev.drosh.domain.block.CommandBoundary.None
 
     private fun replaceIn(blocks: List<Block>, block: Block): List<Block> {
         val idx = blocks.indexOfFirst { it.id == block.id }
@@ -445,8 +444,7 @@ class InMemoryBlockRepository @Inject constructor() : BlockRepository {
         return blocks.toMutableList().apply { this[idx] = block }
     }
 
-    private fun capped(blocks: List<Block>): List<Block> =
-        if (blocks.size > MAX_BLOCKS) blocks.takeLast(MAX_BLOCKS) else blocks
+    private fun capped(blocks: List<Block>): List<Block> = if (blocks.size > MAX_BLOCKS) blocks.takeLast(MAX_BLOCKS) else blocks
 
     private companion object {
         const val MAX_BLOCKS = 200

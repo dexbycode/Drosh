@@ -1,8 +1,8 @@
 package dev.drosh.feature.agent.runtime
 
 import dev.drosh.domain.agent.LlmMessage
-import kotlinx.coroutines.Job
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Job
 
 /**
  * Per-chat mutable state for one agent conversation.
@@ -80,8 +80,7 @@ internal class ChatRuntime(val chatId: String) {
     }
 
     /** The oldest [count] messages. */
-    fun take(count: Int): List<LlmMessage> =
-        if (count <= 0) emptyList() else history.take(count.coerceAtMost(history.size))
+    fun take(count: Int): List<LlmMessage> = if (count <= 0) emptyList() else history.take(count.coerceAtMost(history.size))
 
     /**
      * Replace everything before [keepFromSeq] with [summary].

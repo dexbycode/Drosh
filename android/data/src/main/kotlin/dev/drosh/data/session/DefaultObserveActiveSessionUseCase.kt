@@ -2,18 +2,16 @@ package dev.drosh.data.session
 
 import dev.drosh.domain.session.ObserveActiveSessionUseCase
 import dev.drosh.domain.session.SessionSnapshot
-import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 
 class DefaultObserveActiveSessionUseCase @Inject constructor(
     private val sessionRepository: RoomSessionRepository,
 ) : ObserveActiveSessionUseCase {
 
-    override fun activeId(): Flow<String?> =
-        sessionRepository.observeActiveId()
+    override fun activeId(): Flow<String?> = sessionRepository.observeActiveId()
 
-    override fun activeSnapshot(): Flow<SessionSnapshot?> =
-        sessionRepository.observeActive()
+    override fun activeSnapshot(): Flow<SessionSnapshot?> = sessionRepository.observeActive()
 
     override suspend fun setActive(id: String) {
         sessionRepository.setActiveId(id)

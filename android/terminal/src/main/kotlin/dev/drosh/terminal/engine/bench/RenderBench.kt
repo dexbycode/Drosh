@@ -44,10 +44,13 @@ object RenderBench {
     /** The values behind [facts], so a change is noticed without formatting. */
     @Volatile
     private var atlasFill = -1
+
     @Volatile
     private var fontPx = -1f
+
     @Volatile
     private var cellWidth = -1f
+
     @Volatile
     private var cellHeight = -1f
 
@@ -138,8 +141,7 @@ object RenderBench {
      * Work, not the interval between frames: the interval contains idle time and
      * belongs to the display, while this is the part the renderer actually costs.
      */
-    fun averageFrameWorkMs(): Float =
-        stats.averagePump() + stats.averageBuild() + stats.averageUpload() + stats.averageDraw()
+    fun averageFrameWorkMs(): Float = stats.averagePump() + stats.averageBuild() + stats.averageUpload() + stats.averageDraw()
 
     /** The status line, for the diagnostics screen. */
     fun summary(): String = stats.summary()

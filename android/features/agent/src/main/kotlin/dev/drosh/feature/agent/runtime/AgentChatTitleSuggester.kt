@@ -1,15 +1,15 @@
 package dev.drosh.feature.agent.runtime
 
-import dev.drosh.feature.agent.provider.ProviderRegistry
 import dev.drosh.domain.agent.ChatTitle
 import dev.drosh.domain.agent.ChatTitleRequest
 import dev.drosh.domain.agent.ChatTitleSuggester
 import dev.drosh.domain.agent.LlmProviderRepository
 import dev.drosh.domain.agent.LlmStreamEvent
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
+import dev.drosh.feature.agent.provider.ProviderRegistry
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 
 /**
  * Asks the running model to name the conversation.

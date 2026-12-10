@@ -1,6 +1,5 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.feature.agent.tool.GuestPaths
 import dev.drosh.domain.agent.Tool
 import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.ToolResult
@@ -8,10 +7,11 @@ import dev.drosh.domain.agent.boolArg
 import dev.drosh.domain.agent.intArg
 import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
-import kotlinx.serialization.json.JsonObject
+import dev.drosh.feature.agent.tool.GuestPaths
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Search file contents by pattern.
@@ -119,7 +119,7 @@ class GrepTool @Inject constructor(
                     lines.forEachIndexed { index, line ->
                         if (matches.size < maxResults && regex.containsMatchIn(line)) {
                             val path = paths.toGuest(file)
-                            matches += "${path}:${index + 1}: ${line.trim().take(MAX_LINE_CHARS)}"
+                            matches += "$path:${index + 1}: ${line.trim().take(MAX_LINE_CHARS)}"
                         }
                     }
                 }
@@ -131,9 +131,12 @@ class GrepTool @Inject constructor(
         if (matches.isEmpty()) {
             return ToolResult.Success(
                 "No matches for \"$pattern\" in $relative" +
-                    if (filesSearched.isEmpty()) "" else
+                    if (filesSearched.isEmpty()) {
+                        ""
+                    } else {
                         " (${filesSearched.size} file(s) searched). " +
-                            "The pattern may not be present, or the path may not hold it.",
+                            "The pattern may not be present, or the path may not hold it."
+                    },
             )
         }
 
@@ -168,7 +171,11 @@ class GrepTool @Inject constructor(
             if (suffix.isEmpty()) return true
             return name.length > suffix.length &&
                 name.regionMatches(
-                    name.length - suffix.length, suffix, 0, suffix.length, ignoreCase = true,
+                    name.length - suffix.length,
+                    suffix,
+                    0,
+                    suffix.length,
+                    ignoreCase = true,
                 )
         }
 

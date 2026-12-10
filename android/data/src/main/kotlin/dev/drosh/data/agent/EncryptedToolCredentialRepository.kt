@@ -3,13 +3,13 @@ package dev.drosh.data.agent
 import android.content.SharedPreferences
 import dev.drosh.data.di.SecurityModule.SecretPref
 import dev.drosh.domain.agent.ToolCredentialRepository
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Tool service credentials, in the same encrypted store as the model provider key.
@@ -34,19 +34,18 @@ class EncryptedToolCredentialRepository @Inject constructor(
         prefs.getString(keyFor(serviceId), null)?.takeIf { it.isNotBlank() }
     }
 
-    override suspend fun setCredential(serviceId: String, apiKey: String) =
-        withContext(Dispatchers.IO) {
-            val trimmed = apiKey.trim()
-            if (trimmed.isEmpty()) {
-                // Blank clears rather than storing "". A stored empty string reads
-                // as "configured" in one place and "missing" in another, and the
-                // settings screen's own indicator is derived from this.
-                prefs.edit().remove(keyFor(serviceId)).apply()
-            } else {
-                prefs.edit().putString(keyFor(serviceId), trimmed).apply()
-            }
-            configured.value = readConfigured()
+    override suspend fun setCredential(serviceId: String, apiKey: String) = withContext(Dispatchers.IO) {
+        val trimmed = apiKey.trim()
+        if (trimmed.isEmpty()) {
+            // Blank clears rather than storing "". A stored empty string reads
+            // as "configured" in one place and "missing" in another, and the
+            // settings screen's own indicator is derived from this.
+            prefs.edit().remove(keyFor(serviceId)).apply()
+        } else {
+            prefs.edit().putString(keyFor(serviceId), trimmed).apply()
         }
+        configured.value = readConfigured()
+    }
 
     override suspend fun clearCredential(serviceId: String) = withContext(Dispatchers.IO) {
         prefs.edit().remove(keyFor(serviceId)).apply()

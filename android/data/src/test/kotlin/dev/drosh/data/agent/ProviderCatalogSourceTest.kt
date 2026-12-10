@@ -3,6 +3,7 @@ package dev.drosh.data.agent
 import dev.drosh.domain.agent.CatalogModel
 import dev.drosh.domain.agent.CatalogProvider
 import dev.drosh.domain.agent.ModelStatus
+import java.io.File
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -11,7 +12,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The catalog trim, asserted against a miniature of the real document.

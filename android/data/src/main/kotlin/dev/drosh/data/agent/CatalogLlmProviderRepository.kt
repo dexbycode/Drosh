@@ -13,6 +13,9 @@ import dev.drosh.domain.agent.LlmProviderRepository
 import dev.drosh.domain.agent.ModelStatus
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.ReasoningEffort
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +34,6 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Provider catalog, credential storage, and the user's per-model choices.
@@ -103,26 +103,23 @@ class CatalogLlmProviderRepository @Inject constructor(
     @Volatile
     private var snapshot: Snapshot? = null
 
-    override fun observeProviders(): Flow<List<LlmProvider>> =
-        combine(catalog.state, revision) { _, _ -> current() }
-            .flowOn(Dispatchers.IO)
+    override fun observeProviders(): Flow<List<LlmProvider>> = combine(catalog.state, revision) { _, _ -> current() }
+        .flowOn(Dispatchers.IO)
 
-    override fun observeCredentials(): Flow<Map<String, LlmCredential>> =
-        combine(catalog.state, revision) { state, _ -> knownIds(state) }
-            .map { ids -> readCredentials(ids) }
-            .flowOn(Dispatchers.IO)
+    override fun observeCredentials(): Flow<Map<String, LlmCredential>> = combine(catalog.state, revision) { state, _ -> knownIds(state) }
+        .map { ids -> readCredentials(ids) }
+        .flowOn(Dispatchers.IO)
 
     override fun provider(id: String): LlmProvider? {
         if (id == CUSTOM_PROVIDER_ID) return customProviderFromPrefs()
         return current().firstOrNull { it.id == id }
     }
 
-    override suspend fun credential(providerId: String): LlmCredential? =
-        withContext(Dispatchers.IO) {
-            prefs.getString(keyFor(providerId), null)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { LlmCredential(providerId = providerId, apiKey = it) }
-        }
+    override suspend fun credential(providerId: String): LlmCredential? = withContext(Dispatchers.IO) {
+        prefs.getString(keyFor(providerId), null)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { LlmCredential(providerId = providerId, apiKey = it) }
+    }
 
     override suspend fun setCredential(providerId: String, apiKey: String) = withContext(Dispatchers.IO) {
         val trimmed = apiKey.trim()
@@ -192,12 +189,11 @@ class CatalogLlmProviderRepository @Inject constructor(
             .map { LlmModel(id = it.id, label = it.label, outputTokenLimit = it.outputTokenLimit) }
     }
 
-    override suspend fun setSelectedModel(providerId: String, modelId: String) =
-        withContext(Dispatchers.IO) {
-            prefs.edit()
-                .putString(keyFor(SELECTED_MODEL_SUFFIX + providerId), modelId)
-                .apply()
-        }
+    override suspend fun setSelectedModel(providerId: String, modelId: String) = withContext(Dispatchers.IO) {
+        prefs.edit()
+            .putString(keyFor(SELECTED_MODEL_SUFFIX + providerId), modelId)
+            .apply()
+    }
 
     override suspend fun selectedModel(providerId: String): String? = withContext(Dispatchers.IO) {
         prefs.getString(keyFor(SELECTED_MODEL_SUFFIX + providerId), null)
@@ -240,13 +236,11 @@ class CatalogLlmProviderRepository @Inject constructor(
         revision.value += 1
     }
 
-    override suspend fun reasoningEffort(providerId: String, modelId: String): String? =
-        withContext(Dispatchers.IO) {
-            prefs.getString(effortKey(providerId, modelId), null)
-        }
+    override suspend fun reasoningEffort(providerId: String, modelId: String): String? = withContext(Dispatchers.IO) {
+        prefs.getString(effortKey(providerId, modelId), null)
+    }
 
-    override fun outputTokenLimit(providerId: String, modelId: String): Int? =
-        catalog.model(providerId, modelId)?.outputTokenLimit
+    override fun outputTokenLimit(providerId: String, modelId: String): Int? = catalog.model(providerId, modelId)?.outputTokenLimit
 
     // ── resolution ─────────────────────────────────────────────────────────
 
@@ -266,8 +260,7 @@ class CatalogLlmProviderRepository @Inject constructor(
     }
 
     /** Provider ids the catalog offers, for the credential flow to iterate. */
-    private fun knownIds(state: CatalogState): List<String> =
-        (state as? CatalogState.Ready)?.providers?.map { it.id }.orEmpty() + CUSTOM_PROVIDER_ID
+    private fun knownIds(state: CatalogState): List<String> = (state as? CatalogState.Ready)?.providers?.map { it.id }.orEmpty() + CUSTOM_PROVIDER_ID
 
     private fun toProvider(catalogProvider: CatalogProvider): LlmProvider {
         val fields = configFieldsFor(catalogProvider)
@@ -412,13 +405,12 @@ class CatalogLlmProviderRepository @Inject constructor(
 
     // ── storage helpers ────────────────────────────────────────────────────
 
-    private fun readCredentials(providerIds: List<String>): Map<String, LlmCredential> =
-        providerIds.mapNotNull { id ->
-            prefs.getString(keyFor(id), null)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { id to LlmCredential(id, it) }
-        }
-            .toMap()
+    private fun readCredentials(providerIds: List<String>): Map<String, LlmCredential> = providerIds.mapNotNull { id ->
+        prefs.getString(keyFor(id), null)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { id to LlmCredential(id, it) }
+    }
+        .toMap()
 
     private fun stored(storageKey: String): String? = prefs.getString(storageKey, null)
         ?.takeIf { it.isNotBlank() }

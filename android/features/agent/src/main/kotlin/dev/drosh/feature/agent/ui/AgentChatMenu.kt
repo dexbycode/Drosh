@@ -7,9 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.drosh.domain.agent.TerminalLine
+import dev.drosh.feature.agent.ui.components.AgentTerminalPane
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
-import dev.drosh.feature.agent.ui.components.AgentTerminalPane
 
 /**
  * The chat's terminal history, as a bottom sheet.

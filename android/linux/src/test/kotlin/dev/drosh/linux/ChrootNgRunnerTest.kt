@@ -1,10 +1,10 @@
 package dev.drosh.linux
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The argv chroot-ng is given.
@@ -17,8 +17,7 @@ import java.io.File
  */
 class ChrootNgRunnerTest {
 
-    private fun runner(rootfs: File, devicePaths: List<String> = emptyList()): ChrootNgRunner =
-        ChrootNgRunner(rootfs, stagedRuntime(), devicePaths)
+    private fun runner(rootfs: File, devicePaths: List<String> = emptyList()): ChrootNgRunner = ChrootNgRunner(rootfs, stagedRuntime(), devicePaths)
 
     /** The runtime the bootstrap stages, as a file that is there. */
     private fun stagedRuntime(): File {

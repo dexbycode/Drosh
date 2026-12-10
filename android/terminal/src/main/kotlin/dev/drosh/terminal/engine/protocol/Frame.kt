@@ -111,29 +111,22 @@ class Frame private constructor(
     fun attributes(index: Int): Int = buffer.getInt(offsetOf(index) + FrameFormat.CELL_ATTRIBUTES)
 
     /** 1 for a normal cell, 2 for a wide character, 0 for a spacer tail. */
-    fun width(index: Int): Int =
-        buffer.get(offsetOf(index) + FrameFormat.CELL_WIDTH).toInt() and 0xff
+    fun width(index: Int): Int = buffer.get(offsetOf(index) + FrameFormat.CELL_WIDTH).toInt() and 0xff
 
-    fun flags(index: Int): Int =
-        buffer.get(offsetOf(index) + FrameFormat.CELL_FLAGS).toInt() and 0xff
+    fun flags(index: Int): Int = buffer.get(offsetOf(index) + FrameFormat.CELL_FLAGS).toInt() and 0xff
 
-    fun isSelected(index: Int): Boolean =
-        flags(index) and FrameFormat.CELL_FLAG_SELECTED != 0
+    fun isSelected(index: Int): Boolean = flags(index) and FrameFormat.CELL_FLAG_SELECTED != 0
 
     /** True when the cell is part of the app's own selection. */
-    fun isAppSelected(index: Int): Boolean =
-        flags(index) and FrameFormat.CELL_FLAG_APP_SELECTED != 0
+    fun isAppSelected(index: Int): Boolean = flags(index) and FrameFormat.CELL_FLAG_APP_SELECTED != 0
 
     /** True when the cell is part of the search match. */
-    fun isHighlighted(index: Int): Boolean =
-        flags(index) and FrameFormat.CELL_FLAG_HIGHLIGHT != 0
+    fun isHighlighted(index: Int): Boolean = flags(index) and FrameFormat.CELL_FLAG_HIGHLIGHT != 0
 
     /** True when the cell is part of one of the search's other matches. */
-    fun isHighlightedAll(index: Int): Boolean =
-        flags(index) and FrameFormat.CELL_FLAG_HIGHLIGHT_ALL != 0
+    fun isHighlightedAll(index: Int): Boolean = flags(index) and FrameFormat.CELL_FLAG_HIGHLIGHT_ALL != 0
 
-    fun hasGrapheme(index: Int): Boolean =
-        flags(index) and FrameFormat.CELL_FLAG_GRAPHEME != 0
+    fun hasGrapheme(index: Int): Boolean = flags(index) and FrameFormat.CELL_FLAG_GRAPHEME != 0
 
     /**
      * Whether the captured row at [index] changed.

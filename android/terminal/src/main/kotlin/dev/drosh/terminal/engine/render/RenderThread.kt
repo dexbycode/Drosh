@@ -319,19 +319,21 @@ class RenderThread(
      * drawing nothing.
      */
     @Volatile
-    var onFrameShape: ((
-        columns: Int,
-        rows: Int,
-        cells: Int,
-        stepX: Float,
-        stepY: Float,
-        cursorColumn: Int,
-        cursorRow: Int,
-        cursorStyle: Int,
-        cursorVisible: Boolean,
-        cursorColor: Int,
-        cellColours: String,
-    ) -> Unit)? = null
+    var onFrameShape: (
+        (
+            columns: Int,
+            rows: Int,
+            cells: Int,
+            stepX: Float,
+            stepY: Float,
+            cursorColumn: Int,
+            cursorRow: Int,
+            cursorStyle: Int,
+            cursorVisible: Boolean,
+            cursorColor: Int,
+            cellColours: String,
+        ) -> Unit
+    )? = null
 
     /** True while the loop is running. */
     val isRunning: Boolean
@@ -716,10 +718,12 @@ class RenderThread(
             val sample = buildString {
                 for (i in 0 until minOf(4, it.cellCount)) {
                     append(' ')
-                    append("%06x/%06x".format(
-                        it.background(i) and 0xffffff,
-                        it.foreground(i) and 0xffffff,
-                    ))
+                    append(
+                        "%06x/%06x".format(
+                            it.background(i) and 0xffffff,
+                            it.foreground(i) and 0xffffff,
+                        ),
+                    )
                 }
             }
             report.invoke(
@@ -819,8 +823,7 @@ class RenderThread(
     }
 
     /** A direct buffer, in the frame's byte order. */
-    private fun newFrameBuffer(bytes: Int): java.nio.ByteBuffer =
-        java.nio.ByteBuffer.allocateDirect(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    private fun newFrameBuffer(bytes: Int): java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
 
     private fun drainCommands(): List<Command> = lock.withLock {
         if (pending.isEmpty()) return emptyList()

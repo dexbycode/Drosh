@@ -45,8 +45,7 @@ class ApkRepository : UpdateRepository {
         return null
     }
 
-    override suspend fun download(release: ComponentRelease): ByteArray? =
-        httpGetBytes(release.url)
+    override suspend fun download(release: ComponentRelease): ByteArray? = httpGetBytes(release.url)
 
     private suspend fun releases(): List<GhRelease>? {
         val body = httpGetText("https://api.github.com/repos/dexbycode/Drosh/releases?per_page=20")

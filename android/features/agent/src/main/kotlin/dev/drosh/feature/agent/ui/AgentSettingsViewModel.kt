@@ -3,7 +3,6 @@ package dev.drosh.feature.agent.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.drosh.domain.agent.CatalogProvider
 import dev.drosh.domain.agent.CatalogState
 import dev.drosh.domain.agent.LlmModel
 import dev.drosh.domain.agent.LlmProvider
@@ -11,11 +10,11 @@ import dev.drosh.domain.agent.LlmProviderRepository
 import dev.drosh.domain.agent.ProviderCatalogIds
 import dev.drosh.domain.agent.ToolCredentialRepository
 import dev.drosh.domain.agent.ToolService
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * Agent settings: the provider, its key, the model, and how hard it thinks.

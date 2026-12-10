@@ -5,15 +5,6 @@ import android.system.Os
 import android.util.Log
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.SetupPreferences
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
@@ -24,6 +15,15 @@ import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import org.tukaani.xz.XZInputStream
 
 // Inspired by: github.com/termux/termux-app (asset staging and rootfs layout)
@@ -244,13 +244,14 @@ class UbuntuBootstrap(private val context: Context) {
         } catch (e: Exception) {
             Log.e("UbuntuBootstrap", "Setup failed", e)
             onLog("✗ FAILED at [$lastFailedStep]: ${e::class.simpleName}: ${e.message ?: "Unknown error"}")
-            onState(UbuntuSetupState.Failed(
-                error = "${e::class.simpleName}: ${e.message ?: "Unknown error"}",
-                failedStep = lastFailedStep,
-            ))
+            onState(
+                UbuntuSetupState.Failed(
+                    error = "${e::class.simpleName}: ${e.message ?: "Unknown error"}",
+                    failedStep = lastFailedStep,
+                ),
+            )
         }
     }
-
 
     // One script does all guest configuration. It lives under
     // linux/src/main/assets/shell-scripts/setup/ and is streamed to the guest
@@ -271,8 +272,7 @@ class UbuntuBootstrap(private val context: Context) {
      * is the fallback every Ubuntu rootfs does have. HOME follows the same
      * directory so the shell never starts with a home that does not exist.
      */
-    private fun workDirIn(rootfs: String): String =
-        if (File(rootfs, "home").isDirectory) "/home" else "/root"
+    private fun workDirIn(rootfs: String): String = if (File(rootfs, "home").isDirectory) "/home" else "/root"
 
     /**
      * Runs a shell script inside the guest, streaming its output.
@@ -297,7 +297,10 @@ class UbuntuBootstrap(private val context: Context) {
             add("--rewrite")
             listOf("/data", "/storage", "/sdcard")
                 .filter { File(it).isDirectory }
-                .forEach { add("--bind"); add("$it:$it") }
+                .forEach {
+                    add("--bind")
+                    add("$it:$it")
+                }
             add("--work-dir")
             add(workDir)
             val environment = linkedMapOf(
@@ -307,7 +310,10 @@ class UbuntuBootstrap(private val context: Context) {
                 "TMPDIR" to "/tmp",
             )
             environment.putAll(envExtras)
-            environment.forEach { (name, value) -> add("-E"); add("$name=$value") }
+            environment.forEach { (name, value) ->
+                add("-E")
+                add("$name=$value")
+            }
             add(rootfs)
             add("/bin/bash")
             add("-s")
@@ -344,7 +350,6 @@ class UbuntuBootstrap(private val context: Context) {
         return pipeScriptInGuest(body, onLog, envExtras)
     }
 
-
     // ─── Guest command execution (for setup steps) ─────────────────
 
     /**
@@ -368,7 +373,10 @@ class UbuntuBootstrap(private val context: Context) {
             add("--rewrite")
             listOf("/data", "/storage", "/sdcard")
                 .filter { File(it).isDirectory }
-                .forEach { add("--bind"); add("$it:$it") }
+                .forEach {
+                    add("--bind")
+                    add("$it:$it")
+                }
             add("--work-dir")
             add(workDir)
             listOf(
@@ -376,7 +384,10 @@ class UbuntuBootstrap(private val context: Context) {
                 "HOME" to workDir,
                 "LANG" to "C.UTF-8",
                 "TMPDIR" to "/tmp",
-            ).forEach { (name, value) -> add("-E"); add("$name=$value") }
+            ).forEach { (name, value) ->
+                add("-E")
+                add("$name=$value")
+            }
             add(rootfs)
             add("/bin/bash")
             add("-c")
@@ -421,15 +432,13 @@ class UbuntuBootstrap(private val context: Context) {
         val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
         return ROOTFS_ARCH_MAP[abi] ?: throw IllegalStateException(
             "Unsupported ABI '$abi': Drosh's Ubuntu Server rootfs is arm64-only (arm64-v8a). " +
-                "This device cannot install the guest."
+                "This device cannot install the guest.",
         )
     }
 
-    private fun rootfsFileName(rootfsArch: String): String =
-        "ubuntu-$UBUNTU_VERSION-server-cloudimg-$rootfsArch-root.tar.xz"
+    private fun rootfsFileName(rootfsArch: String): String = "ubuntu-$UBUNTU_VERSION-server-cloudimg-$rootfsArch-root.tar.xz"
 
-    private fun releaseUrl(fileName: String): String =
-        "https://cloud-images.ubuntu.com/releases/$UBUNTU_VERSION/release/$fileName"
+    private fun releaseUrl(fileName: String): String = "https://cloud-images.ubuntu.com/releases/$UBUNTU_VERSION/release/$fileName"
 
     /**
      * Downloads the full Ubuntu Server root filesystem, verifies it against
@@ -477,10 +486,14 @@ class UbuntuBootstrap(private val context: Context) {
             val recordedTotal = meta.readTextOrNull()?.toLongOrNull() ?: -1L
             resumeFrom = when {
                 recordedTotal != head.totalBytes || head.totalBytes <= 0L -> {
-                    part.delete(); meta.delete(); 0L
+                    part.delete()
+                    meta.delete()
+                    0L
                 }
                 part.length() >= head.totalBytes -> {
-                    part.delete(); meta.delete(); 0L
+                    part.delete()
+                    meta.delete()
+                    0L
                 }
                 else -> part.length()
             }
@@ -656,11 +669,9 @@ class UbuntuBootstrap(private val context: Context) {
         }
     }
 
-    private fun partFile(rootfsArch: String): File =
-        File(tmpDir, rootfsFileName(rootfsArch) + ".part")
+    private fun partFile(rootfsArch: String): File = File(tmpDir, rootfsFileName(rootfsArch) + ".part")
 
-    private fun partMetaFile(rootfsArch: String): File =
-        File(tmpDir, rootfsFileName(rootfsArch) + ".part.total")
+    private fun partMetaFile(rootfsArch: String): File = File(tmpDir, rootfsFileName(rootfsArch) + ".part.total")
 
     private fun File.readTextOrNull(): String? = runCatching { readText() }.getOrNull()
 
@@ -681,6 +692,7 @@ class UbuntuBootstrap(private val context: Context) {
         private val onProgress: (RootfsDownloadProgress) -> Unit,
     ) {
         private val lock = Any()
+
         // Slots count only bytes fetched in this process; [initialBytes] is the
         // already-on-disk `.part` baseline and is never attributed to a slot,
         // so resetting a retried chunk cannot erase resumed bytes.
@@ -769,20 +781,19 @@ class UbuntuBootstrap(private val context: Context) {
             File(archive.parentFile, archive.name + ".total").delete()
             throw RuntimeException(
                 "Rootfs SHA-256 mismatch for $fileName: expected $expected, got $actual. " +
-                    "The download was deleted; nothing was extracted."
+                    "The download was deleted; nothing was extracted.",
             )
         }
     }
 
     /** The 64-hex digest for [fileName] in a SHA256SUMS file, if it is listed. */
-    private fun sha256For(manifest: String, fileName: String): String? =
-        manifest.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { line ->
-                line.substringAfterLast(' ').removePrefix("*").trim() == fileName
-            }
-            ?.substringBefore(' ')
-            ?.takeIf { it.matches(SHA256_PATTERN) }
+    private fun sha256For(manifest: String, fileName: String): String? = manifest.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { line ->
+            line.substringAfterLast(' ').removePrefix("*").trim() == fileName
+        }
+        ?.substringBefore(' ')
+        ?.takeIf { it.matches(SHA256_PATTERN) }
 
     private fun sha256Of(input: InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")

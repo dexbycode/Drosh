@@ -429,8 +429,6 @@ enum class TerminalMode {
     fun tomlName(): String = name.lowercase()
 
     companion object {
-        fun fromToml(value: String?): TerminalMode =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Stream
+        fun fromToml(value: String?): TerminalMode = entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Stream
     }
 }
-

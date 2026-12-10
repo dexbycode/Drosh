@@ -7,6 +7,11 @@ import dev.drosh.domain.font.FontStore
 import dev.drosh.domain.font.InstalledFont
 import dev.drosh.domain.font.StoreFont
 import dev.drosh.domain.font.TerminalFontCatalog
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,11 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The font shelf on disk and over the network.
@@ -68,8 +68,7 @@ class FileFontRepository @Inject constructor(
 
     override fun store(): List<StoreFont> = TerminalFontCatalog.fonts
 
-    override fun installedFont(id: String): InstalledFont? =
-        _installed.value.firstOrNull { it.id == id }
+    override fun installedFont(id: String): InstalledFont? = _installed.value.firstOrNull { it.id == id }
 
     private fun refreshInstalled() {
         val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".ttf") }
@@ -92,38 +91,37 @@ class FileFontRepository @Inject constructor(
 
     // ── downloading ───────────────────────────────────────────────────────────
 
-    override suspend fun download(font: StoreFont): Result<InstalledFont> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                dir.mkdirs()
-                val target = File(dir, "${font.id}.ttf")
-                // A partial download is written beside it and moved into place
-                // only once the bytes check out: a half a font left under the
-                // real name is a face the renderer fails to open at every start.
-                val partial = File(dir, "${font.id}.ttf.part")
-                try {
-                    partial.delete()
-                    fetch(font.url, partial)
-                    if (!isFontFile(partial)) {
-                        throw IOException("That download is not a font file")
-                    }
-                    if (!partial.renameTo(target)) {
-                        partial.copyTo(target, overwrite = true)
-                        partial.delete()
-                    }
-                } finally {
+    override suspend fun download(font: StoreFont): Result<InstalledFont> = withContext(Dispatchers.IO) {
+        runCatching {
+            dir.mkdirs()
+            val target = File(dir, "${font.id}.ttf")
+            // A partial download is written beside it and moved into place
+            // only once the bytes check out: a half a font left under the
+            // real name is a face the renderer fails to open at every start.
+            val partial = File(dir, "${font.id}.ttf.part")
+            try {
+                partial.delete()
+                fetch(font.url, partial)
+                if (!isFontFile(partial)) {
+                    throw IOException("That download is not a font file")
+                }
+                if (!partial.renameTo(target)) {
+                    partial.copyTo(target, overwrite = true)
                     partial.delete()
                 }
-                refreshInstalled()
-                InstalledFont(
-                    id = font.id,
-                    name = font.name,
-                    path = target.absolutePath,
-                    license = font.license,
-                    licenseUrl = font.licenseUrl,
-                )
+            } finally {
+                partial.delete()
             }
+            refreshInstalled()
+            InstalledFont(
+                id = font.id,
+                name = font.name,
+                path = target.absolutePath,
+                license = font.license,
+                licenseUrl = font.licenseUrl,
+            )
         }
+    }
 
     private fun fetch(url: String, target: File) {
         val request = Request.Builder().url(url).build()
@@ -150,7 +148,9 @@ class FileFontRepository @Inject constructor(
             if (input.read(head) != 4) return false
         }
         val tag = String(head, Charsets.US_ASCII)
-        return tag == "true" || tag == "OTTO" || tag == "ttcf" ||
+        return tag == "true" ||
+            tag == "OTTO" ||
+            tag == "ttcf" ||
             (head[0] == 0.toByte() && head[1] == 1.toByte() && head[2] == 0.toByte() && head[3] == 0.toByte())
     }
 

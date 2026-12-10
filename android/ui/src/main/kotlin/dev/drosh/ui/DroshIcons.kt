@@ -5,22 +5,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathData
 import androidx.compose.ui.unit.dp
-import compose.icons.lucideicons.ClipboardPaste
-import compose.icons.lucideicons.Volume2
-import compose.icons.lucideicons.ExternalLink
-import compose.icons.lucideicons.ChevronRight
-import compose.icons.lucideicons.Sun
-import compose.icons.lucideicons.Moon
-import compose.icons.lucideicons.Languages
-import compose.icons.lucideicons.Palette
-import compose.icons.lucideicons.Clock
-import compose.icons.lucideicons.ShieldCheck
-import compose.icons.lucideicons.Brain
-import compose.icons.lucideicons.Camera
-import compose.icons.lucideicons.File
-import compose.icons.lucideicons.Image
 import compose.icons.LucideIcons
 import compose.icons.lucideicons.ALargeSmall
+import compose.icons.lucideicons.Archive
 import compose.icons.lucideicons.ArrowBigDown
 import compose.icons.lucideicons.ArrowBigLeft
 import compose.icons.lucideicons.ArrowBigRight
@@ -30,56 +17,69 @@ import compose.icons.lucideicons.ArrowLeft
 import compose.icons.lucideicons.ArrowRight
 import compose.icons.lucideicons.ArrowUp
 import compose.icons.lucideicons.ArrowUpDown
+import compose.icons.lucideicons.Brain
+import compose.icons.lucideicons.Camera
 import compose.icons.lucideicons.Check
 import compose.icons.lucideicons.ChevronDown
+import compose.icons.lucideicons.ChevronRight
 import compose.icons.lucideicons.ChevronUp
 import compose.icons.lucideicons.CircleUser
 import compose.icons.lucideicons.CircleX
+import compose.icons.lucideicons.ClipboardPaste
+import compose.icons.lucideicons.Clock
 import compose.icons.lucideicons.Code
 import compose.icons.lucideicons.Copy
 import compose.icons.lucideicons.Download
 import compose.icons.lucideicons.EllipsisVertical
+import compose.icons.lucideicons.ExternalLink
+import compose.icons.lucideicons.Eye
+import compose.icons.lucideicons.EyeOff
+import compose.icons.lucideicons.File
 import compose.icons.lucideicons.Folder
 import compose.icons.lucideicons.FolderOpen
-import compose.icons.lucideicons.Archive
 import compose.icons.lucideicons.Gauge
 import compose.icons.lucideicons.Globe
+import compose.icons.lucideicons.Image
 import compose.icons.lucideicons.Info
 import compose.icons.lucideicons.Keyboard
 import compose.icons.lucideicons.KeyboardOff
+import compose.icons.lucideicons.Languages
+import compose.icons.lucideicons.ListChecks
 import compose.icons.lucideicons.Lock
-import compose.icons.lucideicons.Monitor
 import compose.icons.lucideicons.Maximize
 import compose.icons.lucideicons.Minimize
 import compose.icons.lucideicons.Minus
+import compose.icons.lucideicons.Monitor
+import compose.icons.lucideicons.Moon
+import compose.icons.lucideicons.Package
+import compose.icons.lucideicons.Palette
 import compose.icons.lucideicons.PanelBottom
 import compose.icons.lucideicons.PanelLeft
-import compose.icons.lucideicons.Package
 import compose.icons.lucideicons.Pencil
-import compose.icons.lucideicons.Play
 import compose.icons.lucideicons.Pin
+import compose.icons.lucideicons.Play
 import compose.icons.lucideicons.Plus
+import compose.icons.lucideicons.RotateCcw
 import compose.icons.lucideicons.RotateCw
 import compose.icons.lucideicons.Search
+import compose.icons.lucideicons.Send
 import compose.icons.lucideicons.Settings
 import compose.icons.lucideicons.Share
 import compose.icons.lucideicons.Shield
+import compose.icons.lucideicons.ShieldCheck
+import compose.icons.lucideicons.Smartphone
 import compose.icons.lucideicons.Square
 import compose.icons.lucideicons.SquarePlus
-import compose.icons.lucideicons.Smartphone
 import compose.icons.lucideicons.SquareTerminal
-import compose.icons.lucideicons.Terminal
+import compose.icons.lucideicons.Sun
 import compose.icons.lucideicons.Tablet
+import compose.icons.lucideicons.Terminal
 import compose.icons.lucideicons.Timer
 import compose.icons.lucideicons.Trash2
-import compose.icons.lucideicons.RotateCcw
 import compose.icons.lucideicons.Type
 import compose.icons.lucideicons.Undo
+import compose.icons.lucideicons.Volume2
 import compose.icons.lucideicons.X
-import compose.icons.lucideicons.EyeOff
-import compose.icons.lucideicons.Eye
-import compose.icons.lucideicons.Send
-import compose.icons.lucideicons.ListChecks
 
 object DroshIcons {
     val ALargeSmall: ImageVector get() = LucideIcons.ALargeSmall
@@ -106,6 +106,7 @@ object DroshIcons {
     val File: ImageVector get() = LucideIcons.File
     val Image: ImageVector get() = LucideIcons.Image
     val Cursor: ImageVector get() = CursorVector
+
     /** Four tiles: the session switcher. */
     val SessionGrid: ImageVector get() = GridVector
     val ShieldCheck: ImageVector get() = LucideIcons.ShieldCheck

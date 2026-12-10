@@ -1,7 +1,5 @@
 package dev.drosh.feature.agent.tool.impl
 
-import dev.drosh.feature.agent.tool.GuestPaths
-import dev.drosh.feature.agent.tool.diff.TextDiff
 import dev.drosh.domain.agent.ApprovalDecision
 import dev.drosh.domain.agent.ApprovalRequest
 import dev.drosh.domain.agent.Tool
@@ -9,9 +7,11 @@ import dev.drosh.domain.agent.ToolContext
 import dev.drosh.domain.agent.ToolResult
 import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
-import kotlinx.serialization.json.JsonObject
+import dev.drosh.feature.agent.tool.GuestPaths
+import dev.drosh.feature.agent.tool.diff.TextDiff
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Writes a file, after showing the user exactly what would change.

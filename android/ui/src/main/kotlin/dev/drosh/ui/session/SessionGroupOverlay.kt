@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -30,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +59,6 @@ import dev.drosh.theme.DroshBorderSubtle
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshSurfaceHigh
 import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
@@ -601,8 +598,7 @@ private fun MoveButton(
 
 /** A group's title: the user's name when there is one. */
 @Composable
-internal fun SessionGroup.displayTitle(memberCount: Int): String =
-    name.ifBlank { stringResource(R.string.session_screen_group_title, memberCount) }
+internal fun SessionGroup.displayTitle(memberCount: Int): String = name.ifBlank { stringResource(R.string.session_screen_group_title, memberCount) }
 
 /** Matches a single card's height so the grid keeps its rhythm. */
 private val GROUP_CARD_HEIGHT = 336.dp

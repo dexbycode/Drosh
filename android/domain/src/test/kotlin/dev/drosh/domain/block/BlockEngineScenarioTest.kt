@@ -23,14 +23,14 @@ class BlockEngineScenarioTest {
         //   previous prompt (zsh), echo of the typed command, ls output, new prompt.
         val previous = listOf(
             "",
-            "muhofy@drosh:~/Drosh$",  // previous prompt (no trailing space)
+            "muhofy@drosh:~/Drosh$", // previous prompt (no trailing space)
         )
         val current = listOf(
             "",
-            "muhofy@drosh:~/Drosh$",  // unchanged prompt
-            "muhofy@drosh:~/Drosh$ ls",  // echoed command line
-            "muhofy-projects",                // ls output
-            "root@drosh:~$",             // new prompt (different shell/identity)
+            "muhofy@drosh:~/Drosh$", // unchanged prompt
+            "muhofy@drosh:~/Drosh$ ls", // echoed command line
+            "muhofy-projects", // ls output
+            "root@drosh:~$", // new prompt (different shell/identity)
         )
 
         // Anchor on the previous prompt (which still exists in current at index 1).

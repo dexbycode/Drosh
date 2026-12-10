@@ -1,11 +1,5 @@
 package dev.drosh.feature.agent.provider
 
-import dev.drosh.feature.agent.stream.SseFrameReader
-import dev.drosh.feature.agent.stream.ToolCallBuffer
-import dev.drosh.feature.agent.stream.intFieldOrNull
-import dev.drosh.feature.agent.stream.reasoningText
-import dev.drosh.feature.agent.stream.stringField
-import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
 import dev.drosh.domain.agent.ChatAdapter
 import dev.drosh.domain.agent.FinishReason
 import dev.drosh.domain.agent.LlmCredential
@@ -16,6 +10,14 @@ import dev.drosh.domain.agent.LlmStreamEvent
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.TokenUsage
 import dev.drosh.domain.agent.ToolDefinition
+import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
+import dev.drosh.feature.agent.stream.SseFrameReader
+import dev.drosh.feature.agent.stream.ToolCallBuffer
+import dev.drosh.feature.agent.stream.intFieldOrNull
+import dev.drosh.feature.agent.stream.reasoningText
+import dev.drosh.feature.agent.stream.stringField
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -37,8 +39,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * OpenAI Chat Completions, as streamed by OpenRouter, OpenAI and other
@@ -233,7 +233,6 @@ class OpenAiCompatAdapter @Inject constructor(
 
         val reason = if (resolvedCalls.isNotEmpty()) FinishReason.TOOL_CALLS else finishReason
         emit(LlmStreamEvent.Finished(reason, usage))
-
     }
 
     // ── frame parsing ─────────────────────────────────────────────────────
@@ -354,15 +353,20 @@ class OpenAiCompatAdapter @Inject constructor(
             request.temperature?.let { put("temperature", it) }
             request.maxOutputTokens?.let { put("max_tokens", it) }
 
-            put("messages", buildJsonArray {
-                request.systemPrompt?.takeIf { it.isNotBlank() }?.let { system ->
-                    add(buildJsonObject {
-                        put("role", "system")
-                        put("content", system)
-                    })
-                }
-                request.messages.forEach { message -> add(encodeMessage(message)) }
-            })
+            put(
+                "messages",
+                buildJsonArray {
+                    request.systemPrompt?.takeIf { it.isNotBlank() }?.let { system ->
+                        add(
+                            buildJsonObject {
+                                put("role", "system")
+                                put("content", system)
+                            },
+                        )
+                    }
+                    request.messages.forEach { message -> add(encodeMessage(message)) }
+                },
+            )
 
             if (request.tools.isNotEmpty()) {
                 put("tools", buildJsonArray { request.tools.forEach { add(encodeTool(it)) } })
@@ -415,23 +419,30 @@ class OpenAiCompatAdapter @Inject constructor(
                 // an empty `{"type":"text","text":""}` is accepted by some
                 // gateways and rejected by others, and a turn with a
                 // screenshot and nothing written under it has no text to send.
-                put("content", buildJsonArray {
-                    message.text.takeIf { it.isNotBlank() }?.let { text ->
-                        add(buildJsonObject {
-                            put("type", "text")
-                            put("text", text)
-                        })
-                    }
-                    message.attachments.forEach { attachment ->
-                        add(buildJsonObject {
-                            put("type", "image_url")
-                            // The whole data URL, media type included: this
-                            // protocol takes one string and not the three
-                            // fields Anthropic wants.
-                            put("image_url", buildJsonObject { put("url", attachment.dataUrl) })
-                        })
-                    }
-                })
+                put(
+                    "content",
+                    buildJsonArray {
+                        message.text.takeIf { it.isNotBlank() }?.let { text ->
+                            add(
+                                buildJsonObject {
+                                    put("type", "text")
+                                    put("text", text)
+                                },
+                            )
+                        }
+                        message.attachments.forEach { attachment ->
+                            add(
+                                buildJsonObject {
+                                    put("type", "image_url")
+                                    // The whole data URL, media type included: this
+                                    // protocol takes one string and not the three
+                                    // fields Anthropic wants.
+                                    put("image_url", buildJsonObject { put("url", attachment.dataUrl) })
+                                },
+                            )
+                        }
+                    },
+                )
             }
         }
 
@@ -441,21 +452,26 @@ class OpenAiCompatAdapter @Inject constructor(
             // must still be present, as null.
             put("content", message.text.takeIf { it.isNotEmpty() })
             if (message.toolCalls.isNotEmpty()) {
-                put("tool_calls", buildJsonArray {
-                    message.toolCalls.forEach { toolCall ->
-                        add(buildJsonObject {
-                            put("id", toolCall.id)
-                            put("type", "function")
-                            put(
-                                "function",
+                put(
+                    "tool_calls",
+                    buildJsonArray {
+                        message.toolCalls.forEach { toolCall ->
+                            add(
                                 buildJsonObject {
-                                    put("name", toolCall.name)
-                                    put("arguments", toolCall.arguments.toString())
+                                    put("id", toolCall.id)
+                                    put("type", "function")
+                                    put(
+                                        "function",
+                                        buildJsonObject {
+                                            put("name", toolCall.name)
+                                            put("arguments", toolCall.arguments.toString())
+                                        },
+                                    )
                                 },
                             )
-                        })
-                    }
-                })
+                        }
+                    },
+                )
             }
         }
 
@@ -510,11 +526,9 @@ class OpenAiCompatAdapter @Inject constructor(
         return message?.takeIf { it.isNotBlank() } ?: "Provider returned HTTP $code"
     }
 
-    private fun isRetryable(code: Int): Boolean =
-        ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
+    private fun isRetryable(code: Int): Boolean = ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
 
-    private fun Throwable.isRetryable(): Boolean =
-        ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
+    private fun Throwable.isRetryable(): Boolean = ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
 
     private companion object {
         const val DONE_MARKER = "[DONE]"

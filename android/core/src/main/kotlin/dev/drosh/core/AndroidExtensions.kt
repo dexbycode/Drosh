@@ -14,7 +14,7 @@ val Context.isDebuggable: Boolean
 
 fun Context.copyToClipboard(label: CharSequence, text: CharSequence) {
     getSystemService<ClipboardManager>()?.setPrimaryClip(
-        ClipData.newPlainText(label, text)
+        ClipData.newPlainText(label, text),
     )
 }
 

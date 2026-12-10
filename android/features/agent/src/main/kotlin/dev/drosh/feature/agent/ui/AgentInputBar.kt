@@ -27,8 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.drosh.feature.agent.ui.components.LocalAgentGlass
+import dev.drosh.feature.agent.ui.components.glassSurface
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshOnPrimary
 import dev.drosh.theme.DroshPrimary
@@ -44,8 +46,6 @@ import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
-import dev.drosh.feature.agent.ui.components.LocalAgentGlass
-import dev.drosh.feature.agent.ui.components.glassSurface
 
 /**
  * The input, on its own.

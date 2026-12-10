@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,7 +34,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.geometry.Rect
 
 /**
  * The row's own colour for its text and its icons.
@@ -79,24 +79,23 @@ private val PILL_EDGE_STOPS = arrayOf(
  * Drawn at double width and clipped to the shape, which leaves exactly [width]
  * of it inside -- no inset arithmetic, and it works for any [Shape].
  */
-private fun Modifier.pillEdge(shape: Shape, width: Dp = PILL_EDGE_WIDTH): Modifier =
-    this
-        .clip(shape)
-        .drawWithCache {
-            val strokePx = width.toPx()
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val brush = Brush.linearGradient(
-                colorStops = PILL_EDGE_STOPS,
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
-            )
-            onDrawWithContent {
-                drawContent()
-                if (strokePx > 0f) {
-                    drawOutline(outline, brush, style = Stroke(width = strokePx * 2f))
-                }
+private fun Modifier.pillEdge(shape: Shape, width: Dp = PILL_EDGE_WIDTH): Modifier = this
+    .clip(shape)
+    .drawWithCache {
+        val strokePx = width.toPx()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val brush = Brush.linearGradient(
+            colorStops = PILL_EDGE_STOPS,
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
+        )
+        onDrawWithContent {
+            drawContent()
+            if (strokePx > 0f) {
+                drawOutline(outline, brush, style = Stroke(width = strokePx * 2f))
             }
         }
+    }
 
 /** The full capsule. Every pill in the row is one of these. */
 internal val PILL_SHAPE = RoundedCornerShape(percent = 50)

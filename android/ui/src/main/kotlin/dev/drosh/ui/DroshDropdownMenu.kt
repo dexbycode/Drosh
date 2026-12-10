@@ -10,22 +10,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextOverflow
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshOutline
 import dev.drosh.theme.DroshSurfaceVariant
@@ -138,12 +136,12 @@ fun DroshDropdownMenu(
     val itemMargin = if (slim) 4.dp else 0.dp
 
     DropdownMenu(
-        expanded         = expanded,
+        expanded = expanded,
         onDismissRequest = onDismissRequest,
-        offset           = offset,
-        shape            = if (slim) SLIM_MENU_SHAPE else MENU_SHAPE,
-        containerColor   = DroshSurfaceVariant,
-        modifier         = modifier
+        offset = offset,
+        shape = if (slim) SLIM_MENU_SHAPE else MENU_SHAPE,
+        containerColor = DroshSurfaceVariant,
+        modifier = modifier
             .background(DroshSurfaceVariant)
             .widthIn(
                 min = if (slim) SLIM_MENU_MIN_WIDTH else MIN_MENU_WIDTH,
@@ -154,9 +152,9 @@ fun DroshDropdownMenu(
     ) {
         if (!title.isNullOrBlank()) {
             Text(
-                text     = title,
-                style    = MaterialTheme.typography.labelMedium,
-                color    = DroshTextSecondary,
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = DroshTextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -167,7 +165,7 @@ fun DroshDropdownMenu(
             // pill with a margin, which already separates the two.
             if (!slim) {
                 HorizontalDivider(
-                    color    = DroshOutline.copy(alpha = 0.35f),
+                    color = DroshOutline.copy(alpha = 0.35f),
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -176,24 +174,24 @@ fun DroshDropdownMenu(
         items.forEachIndexed { index, item ->
             if (item.dividerBefore && index != 0) {
                 HorizontalDivider(
-                    color    = DroshOutline.copy(alpha = 0.35f),
+                    color = DroshOutline.copy(alpha = 0.35f),
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
 
             val textColor = when {
-                !item.enabled                               -> DroshTextSecondary.copy(alpha = 0.4f)
+                !item.enabled -> DroshTextSecondary.copy(alpha = 0.4f)
                 item.style == DroshMenuItemStyle.Destructive -> DroshError
-                else                                        -> DroshText
+                else -> DroshText
             }
             val iconTint = when {
-                !item.enabled                               -> DroshTextSecondary.copy(alpha = 0.3f)
+                !item.enabled -> DroshTextSecondary.copy(alpha = 0.3f)
                 item.style == DroshMenuItemStyle.Destructive -> DroshError.copy(alpha = 0.85f)
-                else                                        -> DroshTextSecondary
+                else -> DroshTextSecondary
             }
 
             Row(
-                modifier          = Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = itemMargin)
                     .clip(itemShape)
@@ -213,13 +211,13 @@ fun DroshDropdownMenu(
                     Icon(
                         imageVector = item.icon,
                         contentDescription = null,
-                        tint               = iconTint,
-                        modifier           = Modifier.size(iconSize),
+                        tint = iconTint,
+                        modifier = Modifier.size(iconSize),
                     )
                     Spacer(Modifier.width(iconGap))
                 }
                 Text(
-                    text  = item.label,
+                    text = item.label,
                     style = labelStyle,
                     color = textColor,
                 )

@@ -8,12 +8,12 @@ import dev.drosh.data.agent.AgentChatDao
 import dev.drosh.data.agent.AgentChatEntity
 import dev.drosh.data.agent.AgentMessageDao
 import dev.drosh.data.agent.AgentMessageEntity
+import dev.drosh.data.session.SessionDao
+import dev.drosh.data.session.SessionEntity
 import dev.drosh.data.ssh.SshHostDao
 import dev.drosh.data.ssh.SshHostEntity
 import dev.drosh.data.ssh.SshKeyDao
 import dev.drosh.data.ssh.SshKeyEntity
-import dev.drosh.data.session.SessionDao
-import dev.drosh.data.session.SessionEntity
 import dev.drosh.data.workspace.WorkspaceEntity
 
 /**

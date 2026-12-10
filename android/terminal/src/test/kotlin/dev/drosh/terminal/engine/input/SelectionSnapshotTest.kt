@@ -27,9 +27,14 @@ class SelectionSnapshotTest {
         bottomRight: Pair<Int, Int> = lastRow to lastColumn,
     ) = SelectionSnapshot.from(
         intArrayOf(
-            firstRow, firstColumn, lastRow, lastColumn,
-            topLeft.first, topLeft.second,
-            bottomRight.first, bottomRight.second,
+            firstRow,
+            firstColumn,
+            lastRow,
+            lastColumn,
+            topLeft.first,
+            topLeft.second,
+            bottomRight.first,
+            bottomRight.second,
         ),
     )
 
@@ -117,7 +122,10 @@ class SelectionSnapshotTest {
     @Test
     fun `the lines action falls back when both endpoints are off screen`() {
         val selection = snapshot(
-            0, 0, 10, 10,
+            0,
+            0,
+            10,
+            10,
             topLeft = -1 to -1,
             bottomRight = -1 to -1,
         )!!

@@ -26,8 +26,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshText
@@ -227,19 +227,18 @@ fun AgentSelectableText(
 
 /** Text with the selection painted behind it. */
 @Composable
-private fun IntRange?.toHighlightedString(source: String): AnnotatedString =
-    if (this == null) {
-        AnnotatedString(source)
-    } else {
-        buildAnnotatedString {
-            append(source)
-            addStyle(
-                style = SpanStyle(background = DroshPrimary.copy(alpha = 0.32f)),
-                start = first.coerceIn(0, source.length),
-                end = (last + 1).coerceIn(0, source.length),
-            )
-        }
+private fun IntRange?.toHighlightedString(source: String): AnnotatedString = if (this == null) {
+    AnnotatedString(source)
+} else {
+    buildAnnotatedString {
+        append(source)
+        addStyle(
+            style = SpanStyle(background = DroshPrimary.copy(alpha = 0.32f)),
+            start = first.coerceIn(0, source.length),
+            end = (last + 1).coerceIn(0, source.length),
+        )
     }
+}
 
 /**
  * The two grabbers at the ends of a selection.

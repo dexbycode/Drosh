@@ -4,15 +4,15 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
 import android.view.InputDevice
-import dev.drosh.domain.input.HardwareKeyboardPresence
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.drosh.domain.input.HardwareKeyboardPresence
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onStart
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Detects whether a hardware `KEYBOARD_TYPE_ALPHABETIC` input device is

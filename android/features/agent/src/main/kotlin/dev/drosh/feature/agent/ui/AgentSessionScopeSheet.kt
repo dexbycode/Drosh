@@ -140,12 +140,10 @@ data class AgentSessionScopeState(
          * never been through this sheet has never been scoped, and a chat that
          * has not been scoped is a chat the app-wide level still governs.
          */
-        fun isAllowed(state: AgentSessionScopeState, tool: SessionTool): Boolean =
-            tool.wireName in state.allowedTools
+        fun isAllowed(state: AgentSessionScopeState, tool: SessionTool): Boolean = tool.wireName in state.allowedTools
 
         /** The project behind [path], or null when it is the default. */
-        fun projectOf(state: AgentSessionScopeState, path: String): AgentWorkdirChoice? =
-            state.projects.firstOrNull { it.path == path }
+        fun projectOf(state: AgentSessionScopeState, path: String): AgentWorkdirChoice? = state.projects.firstOrNull { it.path == path }
     }
 }
 

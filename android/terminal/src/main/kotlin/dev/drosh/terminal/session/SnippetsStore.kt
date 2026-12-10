@@ -79,8 +79,7 @@ object SnippetsStore {
      * the layout — this only re-derives it for callers that cannot reach
      * the bootstrap, like the command-state provider.
      */
-    fun guestHomeDir(appContext: Context): File =
-        File(File(File(appContext.filesDir, "ubuntu"), "rootfs"), "home")
+    fun guestHomeDir(appContext: Context): File = File(File(File(appContext.filesDir, "ubuntu"), "rootfs"), "home")
 
     /**
      * Overwrites the whole file atomically (temp + rename, so a reader never

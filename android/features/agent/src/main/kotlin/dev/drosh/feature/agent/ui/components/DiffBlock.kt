@@ -1,8 +1,5 @@
 package dev.drosh.feature.agent.ui.components
 
-import dev.drosh.ui.components.SyntaxHighlighter
-import dev.drosh.ui.components.SyntaxLanguages
-import dev.drosh.ui.components.CodeColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +30,9 @@ import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
+import dev.drosh.ui.components.CodeColors
+import dev.drosh.ui.components.SyntaxHighlighter
+import dev.drosh.ui.components.SyntaxLanguages
 
 /**
  * Renders unified diff text, with the new lines syntax highlighted.

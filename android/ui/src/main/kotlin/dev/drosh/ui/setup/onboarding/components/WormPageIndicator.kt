@@ -58,7 +58,7 @@ fun WormPageIndicator(
         modifier = modifier
             .height(wormHeight)
             .width(
-                (dotPositions.lastIndex * (activeDotWidth.value + spacing.value) + activeDotWidth.value).dp
+                (dotPositions.lastIndex * (activeDotWidth.value + spacing.value) + activeDotWidth.value).dp,
             ),
     ) {
         Row(
@@ -79,7 +79,13 @@ fun WormPageIndicator(
                             shape = CircleShape,
                         )
                         .graphicsLayer {
-                            alpha = if (isCurrent) 1f else if (isActivePage && index != currentPage) 0.4f else 0.3f
+                            alpha = if (isCurrent) {
+                                1f
+                            } else if (isActivePage && index != currentPage) {
+                                0.4f
+                            } else {
+                                0.3f
+                            }
                         },
                 )
                 if (index < pageCount - 1) {

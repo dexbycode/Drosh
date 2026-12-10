@@ -1,5 +1,15 @@
 package dev.drosh.linux.backup
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,17 +19,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.LinkOption
 import timber.log.Timber
-import java.nio.file.attribute.PosixFilePermission
-import java.nio.file.attribute.PosixFilePermissions
-import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 
 /**
  * The rootfs archive engine: writer and reader, round-tripped.
@@ -569,8 +569,7 @@ class RootfsArchiveTest {
     }
 
     /** The raw `unix:mode`, file-type bits included, so setuid can be asserted. */
-    private fun unixMode(file: File): Int =
-        (Files.getAttribute(file.toPath(), "unix:mode") as Number).toInt()
+    private fun unixMode(file: File): Int = (Files.getAttribute(file.toPath(), "unix:mode") as Number).toInt()
 
     private fun permissionsFor(mode: Int): Set<PosixFilePermission> {
         val text = buildString(9) {
@@ -680,8 +679,7 @@ class RootfsArchiveTest {
         }
     }
 
-    private fun field(block: ByteArray, offset: Int, length: Int): String =
-        String(block, offset, length, Charsets.UTF_8).trimEnd('\u0000')
+    private fun field(block: ByteArray, offset: Int, length: Int): String = String(block, offset, length, Charsets.UTF_8).trimEnd('\u0000')
 
     private fun octal(block: ByteArray, offset: Int, length: Int): Long {
         var i = offset

@@ -1,9 +1,9 @@
 package dev.drosh.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -14,18 +14,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshError
+import dev.drosh.theme.DroshFontSet
+import dev.drosh.theme.DroshFonts
 import dev.drosh.theme.DroshOnPrimary
 import dev.drosh.theme.DroshOutline
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.ui.components.provideCodePalette
-import dev.drosh.ui.components.provideMarkdownTheme
-import dev.drosh.theme.DroshFontSet
-import dev.drosh.theme.DroshFonts
 import dev.drosh.theme.LocalFontSet
 import dev.drosh.theme.provideDroshColors
+import dev.drosh.ui.components.provideCodePalette
+import dev.drosh.ui.components.provideMarkdownTheme
 
 @Composable
 private fun schemeFor(dark: Boolean): ColorScheme = if (dark) {

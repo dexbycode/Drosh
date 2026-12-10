@@ -76,24 +76,23 @@ private val GLASS_PILL_SHAPE = RoundedCornerShape(percent = 50)
  * double width and clipped to the shape, which leaves exactly [width] inside.
  * Drawn after the content so nothing opaque in the control can cover it.
  */
-private fun Modifier.glassPillEdge(shape: Shape, width: Dp = 1.dp): Modifier =
-    this
-        .clip(shape)
-        .drawWithCache {
-            val strokePx = width.toPx()
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val brush = Brush.linearGradient(
-                colorStops = GLASS_EDGE_STOPS,
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
-            )
-            onDrawWithContent {
-                drawContent()
-                if (strokePx > 0f) {
-                    drawOutline(outline, brush, style = Stroke(width = strokePx * 2f))
-                }
+private fun Modifier.glassPillEdge(shape: Shape, width: Dp = 1.dp): Modifier = this
+    .clip(shape)
+    .drawWithCache {
+        val strokePx = width.toPx()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val brush = Brush.linearGradient(
+            colorStops = GLASS_EDGE_STOPS,
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
+        )
+        onDrawWithContent {
+            drawContent()
+            if (strokePx > 0f) {
+                drawOutline(outline, brush, style = Stroke(width = strokePx * 2f))
             }
         }
+    }
 
 /**
  * The search pill, now in the bottom bar.

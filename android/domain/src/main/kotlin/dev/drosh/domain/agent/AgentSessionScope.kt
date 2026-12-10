@@ -44,8 +44,7 @@ data class AgentSessionScope(
     fun revoke(key: String): AgentSessionScope = copy(revoked = revoked + key)
 
     /** Flip one key. What a single switch in a sheet does. */
-    fun toggle(key: String): AgentSessionScope =
-        if (isGranted(key)) revoke(key) else grant(key)
+    fun toggle(key: String): AgentSessionScope = if (isGranted(key)) revoke(key) else grant(key)
 
     /** Move the session to another working directory. */
     fun moveTo(path: String): AgentSessionScope = copy(workingDirectory = path)
@@ -109,17 +108,16 @@ object ToolPermissions {
      * sorts by it — the declaration order of a multibinding set is Hilt's, not
      * anyone's, and it is not stable across launches.
      */
-    fun schema(tools: List<Tool>, scope: AgentSessionScope): List<ToolPermission> =
-        tools
-            .sortedBy { it.name }
-            .map { tool ->
-                ToolPermission(
-                    key = tool.name,
-                    requiresApproval = tool.requiresApproval,
-                    granted = scope.isGranted(tool.name),
-                    description = tool.description,
-                )
-            }
+    fun schema(tools: List<Tool>, scope: AgentSessionScope): List<ToolPermission> = tools
+        .sortedBy { it.name }
+        .map { tool ->
+            ToolPermission(
+                key = tool.name,
+                requiresApproval = tool.requiresApproval,
+                granted = scope.isGranted(tool.name),
+                description = tool.description,
+            )
+        }
 
     /**
      * A scope over [tools] that has nothing revoked.
@@ -127,8 +125,7 @@ object ToolPermissions {
      * The shape a fresh session starts in: every tool in the registry is
      * available, and the approval layer decides which of them asks first.
      */
-    fun openScope(tools: List<Tool>, workingDirectory: String): AgentSessionScope =
-        AgentSessionScope(workingDirectory = workingDirectory)
+    fun openScope(tools: List<Tool>, workingDirectory: String): AgentSessionScope = AgentSessionScope(workingDirectory = workingDirectory)
 
     /**
      * Drop revoked keys that no longer exist.

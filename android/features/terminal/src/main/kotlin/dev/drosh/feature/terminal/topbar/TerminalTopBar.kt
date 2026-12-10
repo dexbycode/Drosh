@@ -1,24 +1,20 @@
 package dev.drosh.feature.terminal.topbar
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -35,34 +31,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.res.painterResource
-import dev.drosh.feature.terminal.R
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material3.ripple
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.drosh.ui.DroshIcons
-import dev.drosh.theme.DroshBackground
+import dev.drosh.feature.terminal.R
+import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.DroshDropdownMenu
+import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.DroshMenuDensity
 import dev.drosh.ui.DroshMenuItem
-import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.session.SessionSwitcherViewModel
 
 /**
@@ -141,8 +125,7 @@ private const val PILL_WIDTH_DP = 44
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun statusBarHeight(): Dp =
-    WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+private fun statusBarHeight(): Dp = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
 
 internal val BAR_ROW_HEIGHT = BAR_ROW_HEIGHT_DP.dp
 internal val PILL_WIDTH = PILL_WIDTH_DP.dp
@@ -313,96 +296,95 @@ fun TerminalTopBar(
         // one thing the terminal should not have.
 
         if (!buttonsHidden) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                // The row's whole travel. Collapsed that is 0 — flush with the
-                // top of the screen, inside the band the status bar left. Expanded
-                // it is the status bar's inset plus a gap, so the row sits below
-                // the clock rather than under it.
-                .offset(y = rowOffset)
-                .height(rowHeight)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start,
-        ) {
-            // ── Left: the session switcher ─────────────────────────────────
-            // Pinned to [rowHeight] so it cannot settle a different height from
-            // the pair on the other side. Two clusters in one Row share a centre
-            // only for as long as they are the same height; this makes it true by
-            // construction rather than by what happens to be inside them.
-            //
-            // No drawer button beside it: the grid is the app's navigation, and
-            // the name already opens it. The name is the active session with a
-            // chevron, not a count in a square — the row should say *which*
-            // terminal is on screen, and a count that has to be decoded is not
-            // a name.
             Row(
-                modifier = Modifier.height(rowHeight),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // The row's whole travel. Collapsed that is 0 — flush with the
+                    // top of the screen, inside the band the status bar left. Expanded
+                    // it is the status bar's inset plus a gap, so the row sits below
+                    // the clock rather than under it.
+                    .offset(y = rowOffset)
+                    .height(rowHeight)
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.Start,
             ) {
-                Box {
-                    GlassSurface(
-                        backdrop = backdrop,
-                        terminalBounds = terminalBounds,
-                        shape = SESSION_SWITCHER_SHAPE,
-                        modifier = Modifier
-                            .height(rowHeight)
-                            .widthIn(min = SESSION_SWITCHER_MIN_WIDTH, max = SESSION_SWITCHER_MAX_WIDTH),
-                        onClick = { onOpenSessionSheet() },
-                    ) {
-                        Row(
+                // ── Left: the session switcher ─────────────────────────────────
+                // Pinned to [rowHeight] so it cannot settle a different height from
+                // the pair on the other side. Two clusters in one Row share a centre
+                // only for as long as they are the same height; this makes it true by
+                // construction rather than by what happens to be inside them.
+                //
+                // No drawer button beside it: the grid is the app's navigation, and
+                // the name already opens it. The name is the active session with a
+                // chevron, not a count in a square — the row should say *which*
+                // terminal is on screen, and a count that has to be decoded is not
+                // a name.
+                Row(
+                    modifier = Modifier.height(rowHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box {
+                        GlassSurface(
+                            backdrop = backdrop,
+                            terminalBounds = terminalBounds,
+                            shape = SESSION_SWITCHER_SHAPE,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                .height(rowHeight)
+                                .widthIn(min = SESSION_SWITCHER_MIN_WIDTH, max = SESSION_SWITCHER_MAX_WIDTH),
+                            onClick = { onOpenSessionSheet() },
                         ) {
-                            Text(
-                                text = activeName ?: stringResource(R.string.topbar_sessions),
-                                color = PILL_CONTENT,
-                                fontFamily = LocalFontSet.current.sans,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Icon(
-                                imageVector = DroshIcons.ChevronDown,
-                                contentDescription = null,
-                                tint = PILL_CONTENT.copy(alpha = 0.7f),
-                                modifier = Modifier.size(14.dp),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = activeName ?: stringResource(R.string.topbar_sessions),
+                                    color = PILL_CONTENT,
+                                    fontFamily = LocalFontSet.current.sans,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Icon(
+                                    imageVector = DroshIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = PILL_CONTENT.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
                         }
                     }
+                }
 
+                Spacer(Modifier.weight(1f))
+
+                // ── Right: the overflow circle only ────────────────────────────
+                // The session square that used to sit here is gone: two doors to
+                // one list, side by side, was the row repeating itself.
+                Row(
+                    modifier = Modifier.height(rowHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GlassPillButton(
+                        backdrop = backdrop,
+                        terminalBounds = terminalBounds,
+                        icon = DroshIcons.EllipsisVertical,
+                        contentDescription = stringResource(R.string.topbar_more_actions),
+                        width = PILL_WIDTH,
+                        height = rowHeight,
+                        iconSize = pillIconSize,
+                        onClick = { moreExpanded = true },
+                    )
                 }
             }
-
-            Spacer(Modifier.weight(1f))
-
-            // ── Right: the overflow circle only ────────────────────────────
-            // The session square that used to sit here is gone: two doors to
-            // one list, side by side, was the row repeating itself.
-            Row(
-                modifier = Modifier.height(rowHeight),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GlassPillButton(
-                    backdrop = backdrop,
-                    terminalBounds = terminalBounds,
-                    icon = DroshIcons.EllipsisVertical,
-                    contentDescription = stringResource(R.string.topbar_more_actions),
-                    width = PILL_WIDTH,
-                    height = rowHeight,
-                    iconSize = pillIconSize,
-                    onClick = { moreExpanded = true },
-                )
-            }
-        }
         }
 
         // A tap anywhere brings the row back. The bar is an overlay, so the

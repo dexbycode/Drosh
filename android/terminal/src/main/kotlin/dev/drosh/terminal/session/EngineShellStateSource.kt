@@ -1,6 +1,5 @@
 package dev.drosh.terminal.session
 
-import dev.drosh.domain.block.ShellPhase
 import dev.drosh.domain.block.ShellState
 import dev.drosh.domain.block.ShellStateSource
 import java.net.URLDecoder

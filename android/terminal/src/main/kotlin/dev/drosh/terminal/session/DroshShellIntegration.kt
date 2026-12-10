@@ -15,7 +15,6 @@
 package dev.drosh.terminal.session
 
 import android.content.Context
-import dev.drosh.domain.terminal.ShellIntegrationLevel
 import java.io.File
 
 /**

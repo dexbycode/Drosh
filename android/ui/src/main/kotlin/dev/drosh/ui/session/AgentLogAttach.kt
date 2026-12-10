@@ -88,8 +88,7 @@ object AgentLogAttach {
             append("</system-reminder>\n")
         }
     }
-
-    }
+}
 
 /**
  * Log text on its way to the agent.

@@ -104,8 +104,7 @@ class EngineFindSource(private val pane: TerminalEngine) : TerminalFindSource {
      * string lowercased can change the number of characters, and a column
      * counted in the folded text would then not be a column of the line.
      */
-    private fun folded(text: String): IntArray =
-        text.codePoints().map { Character.toLowerCase(it) }.toArray()
+    private fun folded(text: String): IntArray = text.codePoints().map { Character.toLowerCase(it) }.toArray()
 
     private companion object {
         /**

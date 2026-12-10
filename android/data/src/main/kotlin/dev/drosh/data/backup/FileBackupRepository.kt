@@ -2,6 +2,11 @@ package dev.drosh.data.backup
 
 import android.content.Context
 import android.os.Build
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import dev.drosh.data.local.DroshDatabase
 import dev.drosh.data.settings.toml.SettingsPaths
 import dev.drosh.domain.backup.BACKUP_FORMAT_VERSION
@@ -17,18 +22,6 @@ import dev.drosh.domain.session.DeviceIdentityRepository
 import dev.drosh.linux.UbuntuBootstrap
 import dev.drosh.linux.backup.RootfsArchiveReader
 import dev.drosh.linux.backup.RootfsArchiveWriter
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
-import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -45,6 +38,13 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 /**
  * What the rootfs writer in `:terminal` reports about the tree it just packed.
@@ -291,22 +291,21 @@ class FileBackupRepository @Inject constructor(
 
     // ── inspecting ───────────────────────────────────────────────────────────
 
-    override suspend fun inspectArchive(file: File): BackupManifest? =
-        withContext(Dispatchers.IO) {
-            if (!file.isFile) return@withContext null
-            try {
-                file.inputStream().buffered().use { raw ->
-                    GZIPInputStream(raw).use { gzip ->
-                        ArchiveTarReader(gzip).use { reader -> readManifest(reader) }
-                    }
+    override suspend fun inspectArchive(file: File): BackupManifest? = withContext(Dispatchers.IO) {
+        if (!file.isFile) return@withContext null
+        try {
+            file.inputStream().buffered().use { raw ->
+                GZIPInputStream(raw).use { gzip ->
+                    ArchiveTarReader(gzip).use { reader -> readManifest(reader) }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Timber.w(e, "backup: ${file.name} could not be read as an archive")
-                null
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Timber.w(e, "backup: ${file.name} could not be read as an archive")
+            null
         }
+    }
 
     /**
      * Scans members until the manifest, reading nothing else's payload.
@@ -333,8 +332,7 @@ class FileBackupRepository @Inject constructor(
         }
     }
 
-    private fun isManifestMember(name: String): Boolean =
-        name == BACKUP_MANIFEST_NAME || name.endsWith("/$BACKUP_MANIFEST_NAME")
+    private fun isManifestMember(name: String): Boolean = name == BACKUP_MANIFEST_NAME || name.endsWith("/$BACKUP_MANIFEST_NAME")
 
     /**
      * A step's fraction of the whole job.
@@ -345,8 +343,7 @@ class FileBackupRepository @Inject constructor(
      * The step names are the UI's to translate: they are short and stable, and
      * `ui/backup` maps each one it knows to a phrase.
      */
-    private fun fraction(step: Int, total: Int): Float =
-        if (total <= 0 || step >= total) 1f else step.toFloat() / total
+    private fun fraction(step: Int, total: Int): Float = if (total <= 0 || step >= total) 1f else step.toFloat() / total
 
     // ── restoring ────────────────────────────────────────────────────────────
 
@@ -505,8 +502,7 @@ class FileBackupRepository @Inject constructor(
     }
 
     /** True when [memberName] belongs to this section's members. */
-    private fun BackupSection.ownsMember(memberName: String): Boolean =
-        memberName == archivePath || memberName.startsWith("$archivePath/")
+    private fun BackupSection.ownsMember(memberName: String): Boolean = memberName == archivePath || memberName.startsWith("$archivePath/")
 
     /**
      * Where an archive member is staged, canonically checked.
@@ -647,13 +643,11 @@ class FileBackupRepository @Inject constructor(
          * same object's second reference.
          */
         @Provides
-        fun provideDatabaseSnapshotter(database: DroshDatabase): DatabaseSnapshotter =
-            RoomDatabaseSnapshot(database)
+        fun provideDatabaseSnapshotter(database: DroshDatabase): DatabaseSnapshotter = RoomDatabaseSnapshot(database)
 
         @Provides
         @Singleton
-        fun provideBackupLocation(@ApplicationContext context: Context): BackupLocation =
-            DefaultBackupLocation(context)
+        fun provideBackupLocation(@ApplicationContext context: Context): BackupLocation = DefaultBackupLocation(context)
 
         @Provides
         @Singleton
@@ -662,7 +656,8 @@ class FileBackupRepository @Inject constructor(
             val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 info.longVersionCode.toInt()
             } else {
-                @Suppress("DEPRECATION") info.versionCode
+                @Suppress("DEPRECATION")
+                info.versionCode
             }
             return AppVersionInfo(code = code, name = info.versionName.orEmpty())
         }
@@ -684,6 +679,5 @@ class DefaultBackupLocation(context: Context) : BackupLocation {
 
     override fun archiveDir(): File = File(cacheDir, BACKUP_DIR_NAME)
 
-    override fun archiveFileName(): String =
-        "drosh-backup-" + SimpleDateFormat(FILE_STAMP, Locale.US).format(Date()) + ARCHIVE_SUFFIX
+    override fun archiveFileName(): String = "drosh-backup-" + SimpleDateFormat(FILE_STAMP, Locale.US).format(Date()) + ARCHIVE_SUFFIX
 }

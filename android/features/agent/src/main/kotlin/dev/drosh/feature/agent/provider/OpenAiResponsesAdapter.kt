@@ -1,10 +1,5 @@
 package dev.drosh.feature.agent.provider
 
-import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
-import dev.drosh.feature.agent.stream.SseFrameReader
-import dev.drosh.feature.agent.stream.ToolCallBuffer
-import dev.drosh.feature.agent.stream.intFieldOrNull
-import dev.drosh.feature.agent.stream.stringField
 import dev.drosh.domain.agent.ChatAdapter
 import dev.drosh.domain.agent.FinishReason
 import dev.drosh.domain.agent.LlmCredential
@@ -14,7 +9,13 @@ import dev.drosh.domain.agent.LlmRequest
 import dev.drosh.domain.agent.LlmStreamEvent
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.TokenUsage
-import dev.drosh.domain.agent.ToolDefinition
+import dev.drosh.feature.agent.di.AgentNetworkModule.AgentHttpClient
+import dev.drosh.feature.agent.stream.SseFrameReader
+import dev.drosh.feature.agent.stream.ToolCallBuffer
+import dev.drosh.feature.agent.stream.intFieldOrNull
+import dev.drosh.feature.agent.stream.stringField
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -32,8 +33,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * OpenAI's Responses API.
@@ -273,6 +272,7 @@ class OpenAiResponsesAdapter @Inject constructor(
         data class Text(val delta: String) : Frame
         data class Reasoning(val delta: String) : Frame
         data class ToolStart(val itemId: String, val callId: String?, val name: String?) : Frame
+
         /**
          * A fragment of a tool call's arguments.
          *
@@ -443,13 +443,15 @@ class OpenAiResponsesAdapter @Inject constructor(
                 "tools",
                 buildJsonArray {
                     request.tools.forEach { tool ->
-                        add(buildJsonObject {
-                            put("type", "function")
-                            put("name", tool.name)
-                            put("description", tool.description)
-                            put("parameters", tool.parameters)
-                            put("strict", false)
-                        })
+                        add(
+                            buildJsonObject {
+                                put("type", "function")
+                                put("name", tool.name)
+                                put("description", tool.description)
+                                put("parameters", tool.parameters)
+                                put("strict", false)
+                            },
+                        )
                     }
                 },
             )
@@ -488,20 +490,24 @@ class OpenAiResponsesAdapter @Inject constructor(
                             // send, and an empty `input_text` is what some
                             // gateways answer a 400 to.
                             message.text.takeIf { it.isNotBlank() }?.let { text ->
-                                add(buildJsonObject {
-                                    put("type", "input_text")
-                                    put("text", text)
-                                })
+                                add(
+                                    buildJsonObject {
+                                        put("type", "input_text")
+                                        put("text", text)
+                                    },
+                                )
                             }
                             message.attachments.forEach { attachment ->
-                                add(buildJsonObject {
-                                    put("type", "input_image")
-                                    // This protocol takes the data URL whole,
-                                    // under a key of its own naming rather than
-                                    // the nested `image_url` object the Chat
-                                    // Completions shape uses.
-                                    put("image_url", attachment.dataUrl)
-                                })
+                                add(
+                                    buildJsonObject {
+                                        put("type", "input_image")
+                                        // This protocol takes the data URL whole,
+                                        // under a key of its own naming rather than
+                                        // the nested `image_url` object the Chat
+                                        // Completions shape uses.
+                                        put("image_url", attachment.dataUrl)
+                                    },
+                                )
                             }
                         },
                     )
@@ -514,10 +520,12 @@ class OpenAiResponsesAdapter @Inject constructor(
                             put(
                                 "content",
                                 buildJsonArray {
-                                    add(buildJsonObject {
-                                        put("type", "output_text")
-                                        put("text", text)
-                                    })
+                                    add(
+                                        buildJsonObject {
+                                            put("type", "output_text")
+                                            put("text", text)
+                                        },
+                                    )
                                 },
                             )
                         }
@@ -569,11 +577,9 @@ class OpenAiResponsesAdapter @Inject constructor(
         return message?.takeIf { it.isNotBlank() } ?: "Provider returned HTTP $code"
     }
 
-    private fun isRetryable(code: Int): Boolean =
-        ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
+    private fun isRetryable(code: Int): Boolean = ProviderErrorClassifier.classify(code) == ProviderErrorClassifier.Decision.RETRY
 
-    private fun Throwable.isRetryable(): Boolean =
-        ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
+    private fun Throwable.isRetryable(): Boolean = ProviderErrorClassifier.classify(this) == ProviderErrorClassifier.Decision.RETRY
 
     private companion object {
         const val RESPONSES_PATH = "/responses"

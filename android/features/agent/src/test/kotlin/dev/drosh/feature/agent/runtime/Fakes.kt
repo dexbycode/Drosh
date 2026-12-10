@@ -9,8 +9,6 @@ import dev.drosh.domain.agent.ToolUpdate
 import dev.drosh.domain.agent.stringArg
 import dev.drosh.domain.agent.toolSchema
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
  * Test doubles for the loop.
@@ -132,7 +130,5 @@ internal class ExplodingTool(
 
     override fun summarize(input: JsonObject): String = name
 
-    override suspend fun execute(input: JsonObject, context: ToolContext): ToolResult =
-        throw IllegalStateException("tool exploded")
+    override suspend fun execute(input: JsonObject, context: ToolContext): ToolResult = throw IllegalStateException("tool exploded")
 }
-

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.drosh.core.toml.TomlDocument
 import dev.drosh.data.local.irisShellDataStore
 import dev.drosh.domain.settings.AutoLockTimeout
@@ -15,11 +16,14 @@ import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
 import dev.drosh.domain.settings.MotdMode
+import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
-import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.terminal.PanePresentation
-import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,10 +38,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
-import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * [SettingsStore] over `<rootfs home>/.drosh/settings.toml`, with an
@@ -191,8 +191,7 @@ class TomlSettingsStore @Inject constructor(
      * being away; a present one wins even if the backup is newer, because
      * the rootfs copy is the one outside edits land in.
      */
-    private fun readFile(): String? =
-        paths.primaryFile.readTextOrNull() ?: paths.backupFile.readTextOrNull()
+    private fun readFile(): String? = paths.primaryFile.readTextOrNull() ?: paths.backupFile.readTextOrNull()
 
     // ── loading ───────────────────────────────────────────────────────────────
 
@@ -358,9 +357,8 @@ class TomlSettingsStore @Inject constructor(
     }
 
     /** The primary file's modification time, or 0 when there is none. */
-    private fun readFileModified(): Long =
-        paths.primaryFile.lastModified().takeIf { it > 0 }
-            ?: paths.backupFile.lastModified()
+    private fun readFileModified(): Long = paths.primaryFile.lastModified().takeIf { it > 0 }
+        ?: paths.backupFile.lastModified()
 
     private fun writeAtomically(target: File, text: String): Boolean {
         val dir = target.parentFile ?: return false

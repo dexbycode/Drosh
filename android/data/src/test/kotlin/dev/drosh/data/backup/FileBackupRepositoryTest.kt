@@ -7,22 +7,6 @@ import dev.drosh.domain.backup.BackupProgress
 import dev.drosh.domain.backup.RestoreSelection
 import dev.drosh.domain.input.InputPreferencesRepository
 import dev.drosh.domain.session.DeviceIdentityRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -33,6 +17,22 @@ import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * The backup and restore round trip, end to end, against temp directories.
@@ -400,9 +400,11 @@ class FileBackupRepositoryTest {
         // No staging tree and no pre-restore copy is left behind either.
         val rootfsParent = paths.rootfsDir.parentFile!!
         assertFalse(File(rootfsParent, "rootfs.pre-restore").exists())
-        assertTrue(rootfsParent.listFiles()!!.none {
-            it.name.startsWith("rootfs.restore-staging")
-        })
+        assertTrue(
+            rootfsParent.listFiles()!!.none {
+                it.name.startsWith("rootfs.restore-staging")
+            },
+        )
     }
 
     @Test
@@ -443,9 +445,11 @@ class FileBackupRepositoryTest {
         val rootfsParent = paths.rootfsDir.parentFile!!
         assertEquals("keep-me\n", File(paths.rootfsDir, "etc/hostname").readText())
         assertFalse(File(rootfsParent, "rootfs.pre-restore").exists())
-        assertTrue(rootfsParent.listFiles()!!.none {
-            it.name.startsWith("rootfs.restore-staging")
-        })
+        assertTrue(
+            rootfsParent.listFiles()!!.none {
+                it.name.startsWith("rootfs.restore-staging")
+            },
+        )
         // And so are the app files the restore had already swapped into place
         // before the rootfs step failed.
         assertEquals(TAMPERED_SETTINGS, paths.appSettingsFile.readText())

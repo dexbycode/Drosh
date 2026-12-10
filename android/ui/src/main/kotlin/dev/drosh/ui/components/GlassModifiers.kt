@@ -88,4 +88,3 @@ fun Modifier.glassRow(shape: Shape, raised: Boolean = false): Modifier {
         .clip(shape)
         .background(fill)
 }
-

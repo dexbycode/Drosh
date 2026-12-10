@@ -16,7 +16,8 @@ data class AgentTodo(
 enum class AgentTodoStatus {
     PENDING,
     IN_PROGRESS,
-    COMPLETED;
+    COMPLETED,
+    ;
 
     companion object {
         fun parse(raw: String?): AgentTodoStatus = when (raw?.trim()?.lowercase()) {
@@ -114,6 +115,5 @@ object AgentTodoCodec {
         }
     }
 
-    private fun oneLine(value: String): String =
-        value.replace('\n', ' ').replace('\r', ' ').trim()
+    private fun oneLine(value: String): String = value.replace('\n', ' ').replace('\r', ' ').trim()
 }

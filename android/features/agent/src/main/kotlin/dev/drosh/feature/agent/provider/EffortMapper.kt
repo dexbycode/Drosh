@@ -3,6 +3,8 @@ package dev.drosh.feature.agent.provider
 import dev.drosh.domain.agent.LlmProvider
 import dev.drosh.domain.agent.ProviderKind
 import dev.drosh.domain.agent.ReasoningEffort
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -10,8 +12,6 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Translates a reasoning-effort choice into the fields its protocol expects.
@@ -62,7 +62,6 @@ class EffortMapper @Inject constructor() {
         effort: String,
         outputTokenLimit: Int?,
     ): Map<String, JsonElement> = when (provider.kind) {
-
         ProviderKind.OPENAI_COMPAT ->
             if (provider.npm == NPM_OPENROUTER) {
                 mapOf("reasoning" to buildJsonObject { put("effort", effort) })
@@ -165,8 +164,7 @@ class EffortMapper @Inject constructor() {
      *
      * Ported from `anthropicOpus45Effort()` (transform.ts line 1853).
      */
-    private fun opus45Budget(outputTokenLimit: Int): Int =
-        minOf(OPUS45_BUDGET_CAP, outputTokenLimit / 2 - 1)
+    private fun opus45Budget(outputTokenLimit: Int): Int = minOf(OPUS45_BUDGET_CAP, outputTokenLimit / 2 - 1)
 
     /**
      * True for Claude 4.7 and later, which use adaptive thinking.

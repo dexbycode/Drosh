@@ -60,7 +60,14 @@ object SyntaxLanguages {
             "transient", "try", "void", "volatile", "while", "record", "var", "yield",
         ),
         "javascript" to COMMON_JS + setOf(
-            "async", "await", "export", "from", "import", "let", "static", "yield",
+            "async",
+            "await",
+            "export",
+            "from",
+            "import",
+            "let",
+            "static",
+            "yield",
         ),
         "typescript" to COMMON_JS + setOf(
             "abstract", "any", "as", "async", "await", "declare", "enum", "export",
