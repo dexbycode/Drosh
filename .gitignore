@@ -120,3 +120,7 @@ android/terminal/src/main/jniLibs/
 # ai agents
 .opencode/
 .freebuff
+
+# Knowledge-graph output from the graphify skill. Local analysis artefact, not
+# source — it is regenerated on demand, never committed.
+graphify-out/
