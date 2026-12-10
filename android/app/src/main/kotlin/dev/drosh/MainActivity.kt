@@ -711,7 +711,14 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(firstCompleted) {
-            if (firstCompleted == true && triggerBootstrap.state == TriggerBootstrapUseCase.State.NotStarted) {
+            // Only an installed guest can be resumed without an account. If a
+            // stale completion flag covers an incomplete rootfs, the welcome
+            // form must supply the account rather than this check supplying
+            // the empty-password defaults.
+            if (firstCompleted == true &&
+                triggerBootstrap.isInstalled() &&
+                triggerBootstrap.state == TriggerBootstrapUseCase.State.NotStarted
+            ) {
                 triggerBootstrap.start()
             }
         }

@@ -36,6 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +58,9 @@ fun LiveLogCard(
 ) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    val toggleDescription = stringResource(
+        if (expanded) R.string.setup_log_collapse else R.string.setup_log_expand,
+    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -67,7 +73,8 @@ fun LiveLogCard(
                     color = SetupPalette.BorderSubtle,
                     shape = RoundedCornerShape(14.dp),
                 )
-                .clickable(onClick = onToggleOpen)
+                .clickable(onClick = onToggleOpen, role = Role.Button)
+                .semantics { contentDescription = toggleDescription }
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

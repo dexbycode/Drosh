@@ -55,9 +55,17 @@ class SetupForegroundService : LifecycleService() {
             BackgroundSetup.ACTION_CANCEL -> cancelSetup()
             else -> {
                 // A null intent means the system restarted us after process
-                // death. Resume: the `.part` file is still on disk and the
-                // bootstrap re-HEADs before choosing where to continue.
-                if (setupJob?.isActive != true) startSetup()
+                // death. The partial download is still on disk, but the
+                // account password was deliberately only in memory. Resume
+                // only when that value still exists (or the guest is already
+                // installed); otherwise leave setup for the welcome form
+                // instead of silently provisioning a default account.
+                val canResume = port.hasPendingPreferences || port.isInstalled()
+                if (setupJob?.isActive != true && (intent != null || canResume)) {
+                    startSetup()
+                } else if (intent == null && !canResume) {
+                    stopSelf(startId)
+                }
             }
         }
         // Setup owns no sessions, so a restart cannot sweep anything.
