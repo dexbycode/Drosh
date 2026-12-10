@@ -191,4 +191,29 @@ class ChrootNgRunnerTest {
         val shellIndex = command.argv.indexOf("/bin/zsh")
         assertEquals("--login", command.argv[shellIndex + 1])
     }
+
+    @Test
+    fun `a provisioned account owns the session identity and home`() {
+        val rootfs = rootfs()
+        File(rootfs, "home/dev").mkdirs()
+        val account = GuestSessionUser(name = "dev", uid = 1001, gid = 1002, home = "/home/dev")
+        val command = ChrootNgRunner(rootfs, stagedRuntime(), emptyList(), account)
+            .build(GuestSpec(shell = "/bin/bash"))
+
+        assertTrue("--fake-id=1001:1002" in command.argv)
+        assertTrue("--setuid-root" in command.argv)
+        assertTrue("--setgid-root" in command.argv)
+        assertFalse("--fake-id=0:0" in command.argv)
+        assertEquals("/home/dev", argAfter(command.argv, "--work-dir"))
+        assertTrue("HOME=/home/dev" in command.argv)
+    }
+
+    @Test
+    fun `a legacy rootfs keeps the old faked root identity`() {
+        val command = runner(rootfs()).build(GuestSpec())
+
+        assertTrue("--fake-id=0:0" in command.argv)
+        assertFalse("--setuid-root" in command.argv)
+        assertFalse("--setgid-root" in command.argv)
+    }
 }

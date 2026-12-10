@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.terminal.BootstrapProgress
 import dev.drosh.domain.terminal.ObserveBootstrapUseCase
 import dev.drosh.domain.terminal.RootfsDownloadProgress
+import dev.drosh.domain.terminal.SetupPreferences
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +21,10 @@ import kotlinx.coroutines.launch
 /**
  * State for the two onboarding screens.
  *
- * There are no choices to collect: [startBootstrap] streams the single setup
- * script into the guest — extract the rootfs, then configure it. This view
- * model only drives that pipeline and exposes what the setup screen renders:
+ * The welcome screen collects the one account the guest needs. The account
+ * stays in this view model only while onboarding is visible; [startBootstrap]
+ * hands it to the setup service, which streams the single setup script into
+ * the guest. This view model also exposes what the setup screen renders:
  * progress, live logs and the log-drawer toggle. The theme is a Settings
  * concern and is deliberately absent here.
  *
@@ -50,6 +52,14 @@ class SetupWizardViewModel @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = TriggerBootstrapUseCase.State.NotStarted,
         )
+
+    /**
+     * The account form, in memory only. In particular this is not a
+     * `SavedStateHandle` value: a password must not be written into Android's
+     * saved instance state or a durable preference.
+     */
+    private val _account = MutableStateFlow(SetupPreferences.defaults())
+    val account: StateFlow<SetupPreferences> = _account.asStateFlow()
 
     private val _liveLogs = MutableStateFlow<List<String>>(emptyList())
     val liveLogs: StateFlow<List<String>> = _liveLogs.asStateFlow()
@@ -89,16 +99,30 @@ class SetupWizardViewModel @Inject constructor(
         _isLogDrawerOpen.value = open
     }
 
+    fun setUserName(value: String) {
+        _account.value = _account.value.copy(userName = value)
+    }
+
+    fun setPassword(value: String) {
+        _account.value = _account.value.copy(password = value)
+    }
+
     fun startBootstrap() {
         viewModelScope.launch {
             try {
+                val preferences = _account.value
+                // The button is disabled for the same condition, but keep the
+                // boundary check here as well: a restored screen or a caller
+                // other than the form must never provision an empty password.
+                if (!preferences.isValid) return@launch
+
                 // The service de-duplicates a second start: an already-running
                 // job is not relaunched, so a recreated screen cannot double-
                 // download the same rootfs. Clear the old sample so the new
                 // attempt starts its bar from zero.
                 _rootfsDownload.value = null
                 if (triggerBootstrap.state != TriggerBootstrapUseCase.State.Running) {
-                    triggerBootstrap.start()
+                    triggerBootstrap.start(preferences)
                 }
                 _errorMessage.value = null
             } catch (e: Exception) {

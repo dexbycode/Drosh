@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * flows. The `:data` repository translates these into the `:domain` shape
  * (`BootstrapProgress` + log `Flow<String>`).
  *
+ * The account arrives through [prepare] rather than a persisted preference:
+ * the password must not outlive the install, so the port holds it in memory
+ * for this process and drops it once the guest is ready.
+ *
  * Contravariant design: the bootstrap instance is owned by `MainActivity`'s
  * DI graph (Hilt); the port is the thin facade over it.
  */
@@ -45,6 +49,19 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
     val rootfsDownload: SharedFlow<RootfsDownloadProgress> = _rootfsDownload.asSharedFlow()
 
     /**
+     * The account the next run should provision. Null after a successful
+     * install, and in a fresh process: the foreground service uses that to
+     * refuse a restart that would otherwise provision the default account
+     * because the human's password died with the process.
+     */
+    @Volatile
+    private var pendingPreferences: SetupPreferences? = null
+
+    /** True when this process still holds the account someone entered. */
+    val hasPendingPreferences: Boolean
+        get() = pendingPreferences != null
+
+    /**
      * Whether the guest's filesystem is actually installed — the rootfs and
      * its completion marker, not the first-launch flag. Lets the navigation
      * gate send a device with a stale flag but an incomplete guest back to
@@ -52,17 +69,33 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
      */
     fun isInstalled(): Boolean = bootstrap.isInstalled
 
+    /** Hands the account to the next [runBootstrap] call, in this process only. */
+    fun prepare(preferences: SetupPreferences) {
+        pendingPreferences = preferences
+    }
+
     /**
      * Drives the whole pipeline in the caller's coroutine, so a foreground
      * service (not an Activity) owns the lifetime and cancellation. Safe to call
      * more than once: an installed guest short-circuits to `Ready`.
      */
-    suspend fun runBootstrap(
-        preferences: SetupPreferences = SetupPreferences.defaults(),
-    ): UbuntuSetupState {
+    suspend fun runBootstrap(): UbuntuSetupState {
         if (bootstrap.isInstalled) {
             _state.value = UbuntuSetupState.Ready
+            pendingPreferences = null
             return UbuntuSetupState.Ready
+        }
+        val preferences = pendingPreferences
+        if (preferences == null || !preferences.isValid) {
+            // Never turn a missing in-memory password into an empty-password
+            // account. This is reachable after process death or a caller that
+            // skipped the form; the next welcome screen can collect it again.
+            val failure = UbuntuSetupState.Failed(
+                error = "The Linux account is unavailable. Return to welcome and enter it again.",
+                failedStep = "Configure",
+            )
+            _state.value = failure
+            return failure
         }
         _state.value = UbuntuSetupState.Idle
         bootstrap.install(
@@ -71,6 +104,13 @@ class BootstrapStatePort(private val bootstrap: UbuntuBootstrap) {
             onLog = { _logs.tryEmit(it) },
             onDownloadProgress = { _rootfsDownload.tryEmit(it) },
         )
-        return _state.value
+        val result = _state.value
+        // Ready means the password has been written to the guest's shadow by
+        // setup.sh; keeping it in the process would only enlarge the window it
+        // can be observed in. A failure keeps it, so Retry can finish the job.
+        if (result is UbuntuSetupState.Ready) {
+            pendingPreferences = null
+        }
+        return result
     }
 }
