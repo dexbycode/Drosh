@@ -2655,17 +2655,36 @@ class TerminalSessionCoordinator(
      * Null when the path is not a directory the guest can list — the caller
      * shows that as "no suggestions" rather than as an empty directory.
      */
-    suspend fun listGuestDirectories(path: String): List<String>? {
+    suspend fun listGuestDirectories(path: String): List<String>? =
+        listGuestEntries(path)
+            ?.filter { it.isDirectory }
+            ?.map { it.name }
+
+    /**
+     * One directory in the guest, files and folders alike.
+     *
+     * The same `ls -1p` the directory picker uses: the trailing slash is `-p`'s
+     * own mark, so whether an entry is a folder comes from the shell rather
+     * than from a second `stat` per line. Null means the listing failed — a
+     * path that does not exist, a guest that is not up — which is a different
+     * answer from "empty", and the sheet says so.
+     */
+    suspend fun listGuestEntries(path: String): List<GuestEntry>? {
         val dir = path.trim().takeIf { it.startsWith("/") } ?: return null
         val result = executeCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L)
         if (result !is ToolResult.Success) return null
         return result.output.lineSequence()
             .map { it.trim() }
-            .filter { it.endsWith("/") && it != "./" && it != "../" }
-            .map { it.removeSuffix("/") }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .sorted()
+            .filter { it.isNotEmpty() && it != "./" && it != "../" }
+            .map { line ->
+                val directory = line.endsWith("/")
+                GuestEntry(name = line.removeSuffix("/"), isDirectory = directory)
+            }
+            .filter { it.name.isNotEmpty() }
+            .distinctBy { it.name }
+            // Folders first, then by name, which is the order a file browser
+            // uses: the thing you are looking for is usually a folder.
+            .sortedWith(compareByDescending<GuestEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
             .toList()
     }
 
