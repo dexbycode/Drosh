@@ -17,8 +17,6 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -47,11 +45,11 @@ import kotlinx.coroutines.delay
  * Nothing above it can blur it, because there is nothing underneath to blur.
  *
  * So the glass is made the other way round: the terminal hands over a picture
- * of its top strip, and each pill draws *its slice* of that picture, magnified
- * and blurred, under a translucent scrim. What a user sees is the output behind
- * the bar, softened — which is the whole of what a frosted bar looks like. It
- * is not a live compositor effect, and this comment says so rather than
- * implying one.
+ * of its top strip, and each pill draws *its own slice of that picture at 1:1*,
+ * blurred under a flat translucent fill. One sample per capsule, taken where
+ * the capsule actually sits, so the softened output behind it lines up with
+ * the output around it. It is not a live compositor effect, and this comment
+ * says so rather than implying one.
  *
  * ## Why the sample is on a timer
  *
@@ -139,17 +137,14 @@ internal fun rememberTerminalSnapshot(
 }
 
 /**
- * One pill's glass: the terminal behind it, blurred, then a scrim.
+ * One pill's glass: the terminal behind it, blurred, under a flat fill.
  *
  * The slice is found from the pill's own position in the window, because the
  * strip is captured from the terminal's top edge and the pill floats over it
- * at wherever the row happens to be.
- *
- * The picture is drawn at twice the size of the region it takes from the strip.
- * A 1:1 crop blurred at a radius as large as the pill is an average — one
- * colour, no shapes — while a magnified crop keeps the output's structure and
- * lets the blur soften it into glass. That is the difference between a frosted
- * bar and a grey rectangle.
+ * at wherever the row happens to be. It is drawn 1:1 — the slice the pill
+ * covers is the slice it shows, blurred. No magnification: a blown-up crop
+ * only makes the text behind the bar larger and softer, which is exactly the
+ * smear this glass is not.
  */
 @Composable
 internal fun GlassFill(
@@ -181,58 +176,39 @@ internal fun GlassFill(
                 val width = size.width.roundToInt()
                 val height = size.height.roundToInt()
                 if (width <= 0 || height <= 0) return@Canvas
-                // Half the pill's size, drawn over all of it: see the note above.
-                val sourceWidth = (width / MAGNIFICATION).coerceAtLeast(1)
-                val sourceHeight = (height / MAGNIFICATION).coerceAtLeast(1)
-                val left = (position.x.roundToInt() + (width - sourceWidth) / 2)
+                // 1:1: the slice under this pill, at the pill's own size.
+                // Clamped to the strip, and drawn at the clamped size, so a
+                // pill hanging past the strip's edge shows fill there instead
+                // of a stretched edge.
+                val sourceWidth = width.coerceAtMost(snapshot.width).coerceAtLeast(1)
+                val sourceHeight = height.coerceAtMost(snapshot.height).coerceAtLeast(1)
+                val left = position.x.roundToInt()
                     .coerceIn(0, (snapshot.width - sourceWidth).coerceAtLeast(0))
-                val top = (position.y.roundToInt() + (height - sourceHeight) / 2)
+                val top = position.y.roundToInt()
                     .coerceIn(0, (snapshot.height - sourceHeight).coerceAtLeast(0))
                 drawImage(
                     image = snapshot,
                     srcOffset = IntOffset(left, top),
                     srcSize = IntSize(sourceWidth, sourceHeight),
                     dstOffset = IntOffset.Zero,
-                    dstSize = IntSize(width, height),
-                    // The terminal is dark in every theme; a glass that copied
-                    // it at full strength would be a hole, not a surface.
-                    alpha = GLASS_IMAGE_ALPHA,
+                    dstSize = IntSize(sourceWidth, sourceHeight),
                 )
             }
         }
-        // The scrim: the pill's own colour, a little stronger at the bottom so
-        // the row reads as a solid control rather than a window.
+        // The fill: the pill's own colour at one flat strength. The blur above
+        // does the softening; this only keeps the terminal's text from reading
+        // through at full strength. (The thin edge is [pillEdge]'s job, drawn
+        // by the pill over this.)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to PILL_SURFACE.copy(alpha = GLASS_SCRIM_TOP),
-                        1f to PILL_SURFACE.copy(alpha = GLASS_SCRIM_BOTTOM),
-                    ),
-                ),
-        )
-        // The catch of light along the top edge: what makes a flat tint read as
-        // a pane with thickness. Drawn last so nothing washes it out.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.10f),
-                        0.55f to Color.Transparent,
-                    ),
-                ),
+                .background(GLASS_FILL),
         )
     }
 }
 
-/** How much larger the picture behind a pill is drawn than the glass it fills. */
-private const val MAGNIFICATION = 2
+/** The flat fill's strength over the blurred slice. */
+private const val GLASS_FILL_ALPHA = 0.55f
 
-/** How strongly the terminal itself shows through the scrim. */
-private const val GLASS_IMAGE_ALPHA = 0.85f
-
-/** The scrim's own strength, top and bottom. */
-private const val GLASS_SCRIM_TOP = 0.42f
-private const val GLASS_SCRIM_BOTTOM = 0.66f
+/** The pill colour at [GLASS_FILL_ALPHA]: one fill, no gradient. */
+private val GLASS_FILL = PILL_SURFACE.copy(alpha = GLASS_FILL_ALPHA)

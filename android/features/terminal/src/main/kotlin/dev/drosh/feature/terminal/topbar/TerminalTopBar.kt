@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -27,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -74,16 +77,18 @@ import kotlinx.coroutines.delay
  * ## The layout
  *
  * ```
- * [grid] [ ● name · dir ··· 14:32 ▮] [keyboard] [⋮]
+ * [grid] name · dir ··· 14:32 ▮ [keyboard ⋮]
  * ```
  *
  * Four things a user reaches for while a shell is on screen, in the order they
  * are reached for. The grid is the app's navigation: sessions are chosen with
- * cards, and the grid is the one button that says so. The middle pill names the
+ * cards, and the grid is the one button that says so. The middle names the
  * session on screen and carries its start directory, the clock and the battery
  * — the three facts the status bar used to hold, which is why the row can
- * afford to be the only chrome over the terminal. The keyboard is the control a
- * terminal is used through; the overflow is everything else.
+ * afford to be the only chrome over the terminal. There is no surface under
+ * those words, only a shade that darkens the top edge behind them, so they
+ * stay readable over bright output without reading as a pill. The keyboard and
+ * the overflow share one capsule on the right: one surface, two actions.
  *
  * There is no sidebar button. Drosh's navigation is not a drawer: a hamburger
  * beside a terminal is a control that opens a list of screens the row does not
@@ -136,10 +141,17 @@ internal val PILL_WIDTH = PILL_WIDTH_DP.dp
  */
 val TOP_BAR_GLASS_STRIP: Dp = (BAR_ROW_HEIGHT_DP + BAR_TOP_OFFSET_DP + 40).dp
 
-/** The session pill's shape: a soft-cornered rectangle, because it holds a name. */
-private val SESSION_PILL_SHAPE = RoundedCornerShape(14.dp)
+/**
+ * The shade behind the middle words: dark at the row's top edge, gone by its
+ * bottom. Enough under the text to keep it readable over bright output,
+ * nothing you could call a surface.
+ */
+private val TEXT_SHADOW_GRADIENT = Brush.verticalGradient(
+    0f to Color.Black.copy(alpha = 0.45f),
+    1f to Color.Black.copy(alpha = 0f),
+)
 
-/** How wide the name pill may grow before the directory is dropped instead. */
+/** How wide the name may grow before the directory is dropped instead. */
 private const val NAME_PILL_MAX_DP = 260
 
 @Composable
@@ -281,109 +293,122 @@ fun TerminalTopBar(
                 )
 
                 // ── Middle: the session, its directory, the clock, the battery ─
-                Box(modifier = Modifier.weight(1f)) {
-                    GlassSurface(
-                        glass = glass,
-                        snapshot = snapshot,
-                        shape = SESSION_PILL_SHAPE,
-                        modifier = Modifier
-                            .height(rowHeight)
-                            .fillMaxWidth(),
-                        onClick = {
-                            keepAlive()
-                            onOpenSessionSheet()
-                        },
-                        // A hold on the name is the shortcut to the grid: two
-                        // doors to the switcher, and the near one is the one a
-                        // thumb is already on.
-                        onLongClick = {
-                            keepAlive()
-                            onOpenSessions()
-                        },
+                //
+                // No surface under these words — only the shade of
+                // [TEXT_SHADOW_GRADIENT] behind them. A tap opens the session's
+                // sheet; a hold on the name is the shortcut to the grid, two
+                // doors to the switcher and the near one is the one a thumb is
+                // already on.
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(rowHeight)
+                        .background(TEXT_SHADOW_GRADIENT)
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onLongClick = {
+                                keepAlive()
+                                onOpenSessions()
+                            },
+                            onClick = {
+                                keepAlive()
+                                onOpenSessionSheet()
+                            },
+                        )
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        Text(
+                            text = activeName ?: stringResource(R.string.topbar_sessions),
+                            color = PILL_CONTENT,
+                            fontFamily = LocalFontSet.current.sans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = NAME_PILL_MAX_DP.dp),
+                        )
+                        if (startDirectory.isNotBlank()) {
                             Text(
-                                text = activeName ?: stringResource(R.string.topbar_sessions),
-                                color = PILL_CONTENT,
-                                fontFamily = LocalFontSet.current.sans,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
+                                text = shortPath(startDirectory),
+                                color = PILL_CONTENT.copy(alpha = 0.52f),
+                                fontFamily = LocalFontSet.current.mono,
+                                fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = NAME_PILL_MAX_DP.dp),
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            if (startDirectory.isNotBlank()) {
-                                Text(
-                                    text = shortPath(startDirectory),
-                                    color = PILL_CONTENT.copy(alpha = 0.52f),
-                                    fontFamily = LocalFontSet.current.mono,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
+                        } else {
                             Spacer(Modifier.weight(1f))
-                            if (clock.isNotEmpty()) {
-                                Text(
-                                    text = clock,
-                                    color = PILL_CONTENT.copy(alpha = 0.82f),
-                                    fontFamily = LocalFontSet.current.sans,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                            if (level >= 0) {
-                                BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.82f))
-                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (clock.isNotEmpty()) {
+                            Text(
+                                text = clock,
+                                color = PILL_CONTENT.copy(alpha = 0.82f),
+                                fontFamily = LocalFontSet.current.sans,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        if (level >= 0) {
+                            BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.82f))
                         }
                     }
                 }
 
-                // ── Right: the keyboard, then everything else ─────────────────
+                // ── Right: keyboard and overflow, one capsule, two buttons ───
                 //
-                // The keyboard has a button of its own because it is the control
-                // a terminal is used through, and reaching it through a menu
-                // would be two taps for every time the user puts the phone down.
-                Box {
-                    GlassPillButton(
-                        glass = glass,
-                        snapshot = snapshot,
-                        icon = if (keyboardUp) DroshIcons.KeyboardOff else DroshIcons.Keyboard,
-                        contentDescription = stringResource(
-                            if (keyboardUp) R.string.topbar_hide_keyboard else R.string.topbar_show_keyboard,
-                        ),
-                        width = PILL_WIDTH,
-                        height = rowHeight,
-                        iconSize = 20.dp,
-                        onClick = {
-                            keepAlive()
-                            onToggleKeyboard()
-                        },
-                    )
-                }
-
-                GlassPillButton(
+                // One surface because the two controls are what a thumb reaches
+                // for in the same place: the keyboard it types through, and the
+                // menu behind it. Two halves because they are two actions, and
+                // each keeps its own label and its own ripple. The keyboard has
+                // a button of its own because it is the control a terminal is
+                // used through, and reaching it through a menu would be two taps
+                // for every time the user puts the phone down.
+                GlassSurface(
                     glass = glass,
                     snapshot = snapshot,
-                    icon = DroshIcons.EllipsisVertical,
-                    contentDescription = stringResource(R.string.topbar_more_actions),
-                    width = PILL_WIDTH,
-                    height = rowHeight,
-                    iconSize = 20.dp,
-                    onClick = {
-                        keepAlive()
-                        moreExpanded = true
-                    },
-                )
+                    shape = PILL_SHAPE,
+                    modifier = Modifier
+                        .width(PILL_WIDTH * 2)
+                        .height(rowHeight),
+                ) {
+                    Row(modifier = Modifier.fillMaxHeight()) {
+                        GlassHalfButton(
+                            icon = if (keyboardUp) DroshIcons.KeyboardOff else DroshIcons.Keyboard,
+                            contentDescription = stringResource(
+                                if (keyboardUp) R.string.topbar_hide_keyboard else R.string.topbar_show_keyboard,
+                            ),
+                            modifier = Modifier
+                                .width(PILL_WIDTH)
+                                .fillMaxHeight(),
+                            iconSize = 20.dp,
+                            onClick = {
+                                keepAlive()
+                                onToggleKeyboard()
+                            },
+                        )
+                        GlassHalfButton(
+                            icon = DroshIcons.EllipsisVertical,
+                            contentDescription = stringResource(R.string.topbar_more_actions),
+                            modifier = Modifier
+                                .width(PILL_WIDTH)
+                                .fillMaxHeight(),
+                            iconSize = 20.dp,
+                            onClick = {
+                                keepAlive()
+                                moreExpanded = true
+                            },
+                        )
+                    }
+                }
             }
 
             // Material's DropdownMenu anchors to the composable it is called on.
