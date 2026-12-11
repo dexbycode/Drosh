@@ -1,7 +1,14 @@
 package dev.drosh.feature.terminal.topbar
 
-import androidx.compose.animation.core.animateDpAsState
+import android.content.Context
+import android.os.BatteryManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -11,9 +18,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,15 +31,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,138 +54,113 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.drosh.domain.settings.TopBarMode
 import dev.drosh.feature.terminal.R
+import dev.drosh.terminal.session.TOP_BAR_REVEAL_MILLIS
+import dev.drosh.terminal.session.topBarCanHide
+import dev.drosh.terminal.session.topBarHidden
 import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.DroshDropdownMenu
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.DroshMenuDensity
 import dev.drosh.ui.DroshMenuItem
 import dev.drosh.ui.session.SessionSwitcherViewModel
+import kotlinx.coroutines.delay
 
 /**
- * The terminal's floating pill row.
+ * The terminal's floating row: the session, where it is, and the two controls
+ * that act on it.
  *
- * Two positions, and nothing else moves between them.
+ * ## The layout
  *
- *  - **Collapsed** — the viewport is up in the scrollback, or a TUI owns the
- *    terminal. The app is **fullscreen**, the pills are **flush with the top of
- *    the screen**, and the grid's top padding shrinks to the band the status bar
- *    vacated.
- *  - **Expanded** — at the live edge. The status bar is back, and the pills sit
- *    below it at `statusBarH + 10dp`.
+ * ```
+ * [grid] [ ● name · dir ··· 14:32 ▮] [keyboard] [⋮]
+ * ```
  *
- * The row is [BAR_ROW_HEIGHT] in both states. Only its offset moves: the row
- * shrinking to the status bar's height while collapsed read as a squashed control
- * that could not decide where it belonged, and fitting it inside a band was never
- * what putting it at the top of the screen required.
+ * Four things a user reaches for while a shell is on screen, in the order they
+ * are reached for. The grid is the app's navigation: sessions are chosen with
+ * cards, and the grid is the one button that says so. The middle pill names the
+ * session on screen and carries its start directory, the clock and the battery
+ * — the three facts the status bar used to hold, which is why the row can
+ * afford to be the only chrome over the terminal. The keyboard is the control a
+ * terminal is used through; the overflow is everything else.
  *
- * The terminal's grid does not move with it. The row floats over the output in
- * both states: a clearance that followed the row would push the first lines of
- * a session down by a bar's height for a control that is translucent and drawn
- * on top of them anyway.
+ * There is no sidebar button. Drosh's navigation is not a drawer: a hamburger
+ * beside a terminal is a control that opens a list of screens the row does not
+ * lead to anywhere.
+ *
+ * ## When it is there
+ *
+ * [mode] decides, and the rule is `topBarHidden` in the terminal module. Hidden
+ * in [TopBarMode.Reveal] until the top band is tapped; hidden in
+ * [TopBarMode.Hybrid] only while a full-screen program owns the screen; never
+ * hidden in [TopBarMode.Pinned]. A revealed row leaves again after
+ * [TOP_BAR_REVEAL_MILLIS] of no use, so it is a glance rather than a state the
+ * user has to undo.
+ *
+ * The band is a strip at the top of the screen and nothing else. A tap on the
+ * terminal below it belongs to the terminal: swallowing it would eat the first
+ * keystroke of someone returning to their prompt.
  */
 private const val BAR_ROW_HEIGHT_DP = 44
 private const val BAR_TOP_OFFSET_DP = 10
 private const val BAR_BOTTOM_OFFSET_DP = 6
+private const val PILL_WIDTH_DP = 44
 
-/**
- * Where the row's top edge sits once the app is fullscreen.
- *
- * Not zero. A row flush against y=0 reads as pinned to the edge of the screen
- * rather than as a control, and on a device with a cutout a few dp is the
- * difference between the row sitting in the band and sitting under the notch.
- * Small on purpose: the band is the status bar's, not the row's.
- */
-private const val COLLAPSED_ROW_OFFSET_DP = 6
-
-/**
- * How long the row and the terminal's padding take to travel.
- *
- * Just under the platform's own status-bar transition, so the last thing to
- * settle is the system's rather than two motions ending on top of each other.
- */
+/** How long the row takes to come in and leave. */
 private const val CHROME_ANIMATION_MILLIS = 220
 
 /**
- * How long they wait before starting on the way *in*.
+ * Where the row's top edge sits when the status bar is not in the way.
  *
- * Because the clock has to leave first. The status bar belongs to the system
- * window and is drawn above the app, so it has to be told to hide and that takes
- * its own time; moving the pills while the clock is still fading puts two things
- * in motion in the same 40dp, which is what read as the row going back and
- * forth.
+ * Not zero: a row flush with the screen edge reads as pinned to it rather than
+ * as a control, and on a cutout it sits under the notch.
  */
-private const val CHROME_COLLAPSE_DELAY_MILLIS = 70
+private const val ROW_TOP_OFFSET_DP = 6
 
-/**
- * A pill's width, equal to its height, so the buttons read as full circles.
- *
- * It was wider than tall — a stadium — which left the icon floating in an oval
- * with dead space at both ends. [BAR_ROW_HEIGHT] on both sides is the disc the
- * name of the thing implies.
- */
-private const val PILL_WIDTH_DP = 44
-
-/**
- * The system status bar's height, whether or not it is currently showing.
- *
- * Deliberately the visibility-agnostic inset. `statusBars` is zero the moment the
- * bar hides, and this row's state changes on scroll, so reading that one here
- * would fling the row downward exactly as it is meant to be moving up.
- *
- * One function for both the row and the terminal's padding: they are two halves
- * of the same movement and must agree about where the status bar ends.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun statusBarHeight(): Dp = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+private fun statusBarHeight(): Dp =
+    WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
 
 internal val BAR_ROW_HEIGHT = BAR_ROW_HEIGHT_DP.dp
 internal val PILL_WIDTH = PILL_WIDTH_DP.dp
 
 /**
- * The session switcher's shape and width band.
+ * How much of the terminal's top edge the glass samples.
  *
- * A soft-cornered rectangle rather than a capsule: the control holds a *name*,
- * and a name is not a button glyph. The band keeps a short name from looking
- * like a dot and a long one from taking the row from the overflow menu.
+ * Deeper than the row: the strip starts at the terminal's own top edge, and on
+ * a device with a tall cutout the row begins below the band the status bar
+ * leaves. Sampling the band too means a pill can never ask for a slice above
+ * the picture it was given.
  */
-private val SESSION_SWITCHER_SHAPE = RoundedCornerShape(14.dp)
-private val SESSION_SWITCHER_MIN_WIDTH = 96.dp
-private val SESSION_SWITCHER_MAX_WIDTH = 210.dp
-private val BAR_TOP_OFFSET = BAR_TOP_OFFSET_DP.dp
-private val BAR_BOTTOM_OFFSET = BAR_BOTTOM_OFFSET_DP.dp
+val TOP_BAR_GLASS_STRIP: Dp = (BAR_ROW_HEIGHT_DP + BAR_TOP_OFFSET_DP + 40).dp
 
-/** The row's offset once fullscreen. See COLLAPSED_ROW_OFFSET_DP. */
-private val COLLAPSED_ROW_OFFSET = COLLAPSED_ROW_OFFSET_DP.dp
+/** The session pill's shape: a soft-cornered rectangle, because it holds a name. */
+private val SESSION_PILL_SHAPE = RoundedCornerShape(14.dp)
 
-/**
- * How much of the terminal's top edge the top bar backdrop samples.
- *
- * The row's own offset plus its height, because that is where the pills sit once
- * they are floating over output. Nothing taller is reachable — a pill samples only
- * its own slice of the strip.
- */
-val TOP_BAR_BACKDROP_STRIP = BAR_TOP_OFFSET + BAR_ROW_HEIGHT
+/** How wide the name pill may grow before the directory is dropped instead. */
+private const val NAME_PILL_MAX_DP = 260
 
 @Composable
 fun TerminalTopBar(
-    /**
-     * Fullscreen: the viewport is up in the scrollback, or a TUI owns the
-     * terminal. The row goes to the very top of the screen, into the space the
-     * status bar vacated, and the grid pads itself to match.
-     */
-    chromeCollapsed: Boolean,
-    /** Strip sampled from the terminal, or null when there is nothing to sample. */
-    backdrop: ImageBitmap?,
-    /** Where the terminal sits in root space, so a pill can find its slice. */
-    terminalBounds: Rect?,
+    /** What the user asked the row to do. See [TopBarMode]. */
+    mode: TopBarMode,
+    /** The focused pane is showing a full-screen program's alternate buffer. */
+    tuiActive: Boolean,
+    /** Whether the pills are glass, and how far they blur. */
+    glass: GlassSpec,
+    /** The terminal's top strip, or null when there is nothing to sample. */
+    snapshot: ImageBitmap?,
+    /** The directory a new session starts in; "" hides it from the pill. */
+    startDirectory: String,
     viewModel: SessionSwitcherViewModel,
-    /**
-     * The terminal's own tools. They used to be a drawer's four tiles; a
-     * session grid is the navigation now, so they live on the menu that
-     * already floats over the output instead of behind a hamburger.
-     */
+    /** Opens the session grid. The grid is the app's navigation. */
+    onOpenSessions: () -> Unit,
+    /** Opens the active session's own sheet. */
+    onOpenSessionSheet: () -> Unit = {},
+    /** Raises or lowers the soft keyboard. */
+    onToggleKeyboard: () -> Unit = {},
     onOpenTools: (TerminalTool) -> Unit,
     onFindInOutput: () -> Unit,
     /** Scroll to the shell's previous prompt. */
@@ -180,243 +168,299 @@ fun TerminalTopBar(
     /** Scroll to the shell's next prompt. */
     onNextPrompt: () -> Unit = {},
     onRefresh: () -> Unit,
-    /**
-     * Opens the session grid.
-     *
-     * This slot used to open the agent screen. The grid is the control the
-     * row was missing: switching sessions is what the top of a terminal is
-     * for, and the name beside it opens the same grid by its recents.
-     */
-    onOpenSessions: () -> Unit,
-    /**
-     * Opens the active session's own sheet: its directory, its sleeps and its
-     * lifecycle. The name beside the chevron is the one control that says
-     * *which* terminal is on screen, so it is the one that answers questions
-     * about it.
-     */
-    onOpenSessionSheet: () -> Unit = {},
-    /** True while a second pane is open. */
-    isSplit: Boolean = false,
-    /** True when that second pane is floating rather than docked. */
-    isFloating: Boolean = false,
-    onToggleFloat: () -> Unit = {},
-    onCloseSplit: () -> Unit = {},
-    onCycleSplit: () -> Unit = {},
-    onSwapPanes: () -> Unit = {},
-    isSystemOverlay: Boolean = false,
-    canDrawOverlays: Boolean = true,
-    onToggleSystemOverlay: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // The name, and only the name: tapping it opens the session's own sheet,
-    // which carries the switcher's entry point. The dropdown that used to hang
-    // off this pill listed the same sessions the grid does, one screen early.
     val activeName by viewModel.activeName.collectAsStateWithLifecycle()
-
     val statusBarH = statusBarHeight()
 
-    // One spec for the row and the terminal's padding, so they cannot be caught
-    // disagreeing.
-    val chromeTween = tween<Dp>(
-        durationMillis = CHROME_ANIMATION_MILLIS,
-        delayMillis = if (chromeCollapsed) CHROME_COLLAPSE_DELAY_MILLIS else 0,
-    )
+    // ── Is the row there? ─────────────────────────────────────────────────────
+    //
+    // `revealed` is the tap's answer and lives no longer than the mode allows.
+    // `touches` counts the uses of the row so the timer restarts on each: a
+    // user reading the menu must not have it vanish mid-reach.
+    var revealed by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
 
-    // The row's **offset**, and nothing else. Its height is fixed at 44dp in both
-    // states: the row shrinking to the status bar's height is what made it read as
-    // squashed, and fitting it inside a band was never what that bought.
+    val canHide = topBarCanHide(mode, tuiActive)
+    val hidden = topBarHidden(mode, tuiActive, revealed)
+
+    // A mode change or a program taking the screen starts from the mode's own
+    // answer, not from the last tap's.
+    LaunchedEffect(mode, tuiActive) { revealed = false }
+
+    LaunchedEffect(hidden, touches, canHide) {
+        if (hidden || !canHide) return@LaunchedEffect
+        delay(TOP_BAR_REVEAL_MILLIS)
+        revealed = false
+    }
+
+    fun keepAlive() {
+        touches++
+    }
+
+    // ── The clock and the battery ─────────────────────────────────────────────
+    val context = LocalContext.current
+    var clock by remember { mutableStateOf("") }
+    var level by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(context) {
+        val format = android.text.format.DateFormat.getTimeFormat(context)
+        val battery = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        while (true) {
+            clock = format.format(java.util.Date())
+            level = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            // Every fifteen seconds: the minute needs no more, and the level
+            // changes slower than that. A per-second tick would recompose the
+            // row sixty times for a clock that shows minutes.
+            delay(15_000L)
+        }
+    }
+
+    // ── The keyboard's own state ──────────────────────────────────────────────
     //
-    // Collapsed: the app goes true fullscreen (the real status bar is gone, no
-    // inset reserved by the system at all), so the row sits a few dp from the top
-    // of the screen, inside the band the status bar vacated. Not flush at y=0 --
-    // see COLLAPSED_ROW_OFFSET.
-    // Expanded: the real status bar is back, so the row sits below it.
-    // Where the row is.
-    //
-    // Immersive — the user is reading the scrollback, or a full-screen program
-    // owns the terminal — the row takes the status bar's place: the system bar
-    // is gone in that state, and the row sits a few dp from the top edge.
-    //
-    // At the live edge the row floats: it is drawn over the terminal, below
-    // the system status bar, and the terminal uses the whole screen.
-    val rowOffset by animateDpAsState(
-        targetValue = if (chromeCollapsed) COLLAPSED_ROW_OFFSET else statusBarH + BAR_TOP_OFFSET,
-        animationSpec = chromeTween,
-        label = "chromeRowOffset",
-    )
+    // Read from the window insets rather than kept in a flag of ours: the user
+    // can lower the keyboard with the system back gesture, and a button that
+    // still said "hide" after that would be lying about the screen.
+    val density = LocalDensity.current
+    val keyboardUp = WindowInsets.ime.getBottom(density) > 0
 
     val rowHeight = BAR_ROW_HEIGHT
 
-    /** The icon's size, matching every lucide glyph in the row. */
-    val pillIconSize = 22.dp
-
-    /*
-     * THE BUTTONS, HIDDEN
-     *
-     * The row can be taken out of the way: the overflow menu has an entry for
-     * it, and the row's buttons go away until the screen is tapped again. What
-     * is left is the terminal — which is what the row was drawn over in the
-     * first place.
-     */
-    var buttonsHidden by remember { mutableStateOf(false) }
-
-    Box(
-        modifier = if (buttonsHidden) {
-            // The whole screen, so a tap anywhere brings the row back. The bar
-            // is an overlay: it is drawn over the terminal, and a tap on the
-            // terminal is a tap the terminal never sees.
-            modifier.fillMaxSize()
-        } else {
-            modifier
-                .fillMaxWidth()
-                .height(BAR_TOP_OFFSET + BAR_ROW_HEIGHT + BAR_BOTTOM_OFFSET)
-        },
-    ) {
-        var moreExpanded by remember { mutableStateOf(false) }
-
+    Box(modifier = modifier.fillMaxWidth()) {
         /*
-         * THE BAND ABOVE THE ROW
+         * THE BAND
          *
-         * When the chrome is up — the viewport is in the scrollback, or a TUI
-         * owns the terminal — the row sits below the system status bar, and
-         * the band between them is Drosh's own background. Not the terminal's:
-         * a terminal with a light theme would put a light band there, and the
-         * status bar's clock would sit on it.
-         *
-         * When the chrome is collapsed the terminal reaches the top edge and
-         * the band is not drawn at all — there is nothing between the status
-         * bar and the output.
+         * The strip that calls the row in, drawn only while the row can be
+         * away. It is the status bar's band plus the row's own height: high
+         * enough to be a target a thumb finds, low enough that the terminal
+         * under it is still the terminal's.
          */
-        // No band above the row.
-        //
-        // The band was the app's own background between the system status bar
-        // and the row, so the clock would not sit on the terminal's background.
-        // But the terminal now fills the screen — the row floats over it — and
-        // a band is a strip of nothing at the top of the output, which is the
-        // one thing the terminal should not have.
+        if (canHide && hidden) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(statusBarH + BAR_ROW_HEIGHT)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { revealed = true },
+            )
+        }
 
-        if (!buttonsHidden) {
+        AnimatedVisibility(
+            visible = !hidden,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(CHROME_ANIMATION_MILLIS)) { -it / 3 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(CHROME_ANIMATION_MILLIS)) { -it / 3 },
+        ) {
+            val rowOffset = if (canHide) ROW_TOP_OFFSET_DP.dp else statusBarH + BAR_TOP_OFFSET_DP.dp
+            var moreExpanded by remember { mutableStateOf(false) }
+
+            Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // The row's whole travel. Collapsed that is 0 — flush with the
-                    // top of the screen, inside the band the status bar left. Expanded
-                    // it is the status bar's inset plus a gap, so the row sits below
-                    // the clock rather than under it.
                     .offset(y = rowOffset)
                     .height(rowHeight)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // ── Left: the session switcher ─────────────────────────────────
-                // Pinned to [rowHeight] so it cannot settle a different height from
-                // the pair on the other side. Two clusters in one Row share a centre
-                // only for as long as they are the same height; this makes it true by
-                // construction rather than by what happens to be inside them.
-                //
-                // No drawer button beside it: the grid is the app's navigation, and
-                // the name already opens it. The name is the active session with a
-                // chevron, not a count in a square — the row should say *which*
-                // terminal is on screen, and a count that has to be decoded is not
-                // a name.
-                Row(
-                    modifier = Modifier.height(rowHeight),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box {
-                        GlassSurface(
-                            backdrop = backdrop,
-                            terminalBounds = terminalBounds,
-                            shape = SESSION_SWITCHER_SHAPE,
+                // ── Left: the session grid ───────────────────────────────────
+                GlassPillButton(
+                    glass = glass,
+                    snapshot = snapshot,
+                    icon = DroshIcons.SessionGrid,
+                    contentDescription = stringResource(R.string.topbar_open_sessions),
+                    width = PILL_WIDTH,
+                    height = rowHeight,
+                    iconSize = 20.dp,
+                    onClick = {
+                        keepAlive()
+                        onOpenSessions()
+                    },
+                )
+
+                // ── Middle: the session, its directory, the clock, the battery ─
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassSurface(
+                        glass = glass,
+                        snapshot = snapshot,
+                        shape = SESSION_PILL_SHAPE,
+                        modifier = Modifier
+                            .height(rowHeight)
+                            .fillMaxWidth(),
+                        onClick = {
+                            keepAlive()
+                            onOpenSessionSheet()
+                        },
+                        // A hold on the name is the shortcut to the grid: two
+                        // doors to the switcher, and the near one is the one a
+                        // thumb is already on.
+                        onLongClick = {
+                            keepAlive()
+                            onOpenSessions()
+                        },
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .height(rowHeight)
-                                .widthIn(min = SESSION_SWITCHER_MIN_WIDTH, max = SESSION_SWITCHER_MAX_WIDTH),
-                            onClick = { onOpenSessionSheet() },
+                                .fillMaxWidth()
+                                .padding(horizontal = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
+                            Text(
+                                text = activeName ?: stringResource(R.string.topbar_sessions),
+                                color = PILL_CONTENT,
+                                fontFamily = LocalFontSet.current.sans,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = NAME_PILL_MAX_DP.dp),
+                            )
+                            if (startDirectory.isNotBlank()) {
                                 Text(
-                                    text = activeName ?: stringResource(R.string.topbar_sessions),
-                                    color = PILL_CONTENT,
-                                    fontFamily = LocalFontSet.current.sans,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
+                                    text = shortPath(startDirectory),
+                                    color = PILL_CONTENT.copy(alpha = 0.52f),
+                                    fontFamily = LocalFontSet.current.mono,
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
-                                Icon(
-                                    imageVector = DroshIcons.ChevronDown,
-                                    contentDescription = null,
-                                    tint = PILL_CONTENT.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(14.dp),
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (clock.isNotEmpty()) {
+                                Text(
+                                    text = clock,
+                                    color = PILL_CONTENT.copy(alpha = 0.82f),
+                                    fontFamily = LocalFontSet.current.sans,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
                                 )
+                            }
+                            if (level >= 0) {
+                                BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.82f))
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
-
-                // ── Right: the overflow circle only ────────────────────────────
-                // The session square that used to sit here is gone: two doors to
-                // one list, side by side, was the row repeating itself.
-                Row(
-                    modifier = Modifier.height(rowHeight),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                // ── Right: the keyboard, then everything else ─────────────────
+                //
+                // The keyboard has a button of its own because it is the control
+                // a terminal is used through, and reaching it through a menu
+                // would be two taps for every time the user puts the phone down.
+                Box {
                     GlassPillButton(
-                        backdrop = backdrop,
-                        terminalBounds = terminalBounds,
-                        icon = DroshIcons.EllipsisVertical,
-                        contentDescription = stringResource(R.string.topbar_more_actions),
+                        glass = glass,
+                        snapshot = snapshot,
+                        icon = if (keyboardUp) DroshIcons.KeyboardOff else DroshIcons.Keyboard,
+                        contentDescription = stringResource(
+                            if (keyboardUp) R.string.topbar_hide_keyboard else R.string.topbar_show_keyboard,
+                        ),
                         width = PILL_WIDTH,
                         height = rowHeight,
-                        iconSize = pillIconSize,
-                        onClick = { moreExpanded = true },
+                        iconSize = 20.dp,
+                        onClick = {
+                            keepAlive()
+                            onToggleKeyboard()
+                        },
                     )
                 }
+
+                GlassPillButton(
+                    glass = glass,
+                    snapshot = snapshot,
+                    icon = DroshIcons.EllipsisVertical,
+                    contentDescription = stringResource(R.string.topbar_more_actions),
+                    width = PILL_WIDTH,
+                    height = rowHeight,
+                    iconSize = 20.dp,
+                    onClick = {
+                        keepAlive()
+                        moreExpanded = true
+                    },
+                )
+            }
+
+            // Material's DropdownMenu anchors to the composable it is called on.
+            // This one is called in the row's own Box, which is full width, so
+            // it would open under the left edge instead of under the button
+            // that opened it. A zero-width box aligned to the end puts the
+            // anchor where the thumb already is.
+            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                MoreActionsDropdown(
+                    expanded = moreExpanded,
+                    onDismiss = { moreExpanded = false },
+                    sessionName = activeName,
+                    onFindInOutput = {
+                        keepAlive()
+                        onFindInOutput()
+                    },
+                    onPreviousPrompt = onPreviousPrompt,
+                    onNextPrompt = onNextPrompt,
+                    onRefresh = onRefresh,
+                    onOpenTools = onOpenTools,
+                )
+            }
             }
         }
+    }
+}
 
-        // A tap anywhere brings the row back. The bar is an overlay, so the
-        // tap is taken while the buttons are away — which is exactly when it
-        // is wanted — and given back to the terminal the moment they are.
-        if (buttonsHidden) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { buttonsHidden = false },
-            )
-        }
+/**
+ * A path, shortened for a pill.
+ *
+ * The home directory becomes `~` and the middle of a deep path is dropped: the
+ * end of a path is the part that says where the user is, and a pill that shows
+ * `/ho…/pro` answers nothing.
+ */
+private fun shortPath(path: String): String {
+    val home = Regex("^/home/[^/]+")
+    val trimmed = home.replace(path, "~").trimEnd('/').ifEmpty { "/" }
+    if (trimmed.length <= 28) return trimmed
+    val head = trimmed.substringBefore('/')
+    val tail = trimmed.substringAfterLast('/')
+    return "$head/…/$tail"
+}
 
-        // Material's DropdownMenu anchors to the position of the composable it is
-        // called on. This one sat directly in the full-width bar Box, so it
-        // opened at the far left. A zero-width box aligned to the end puts the
-        // anchor under the overflow button on the right without the menu
-        // inheriting a width from its parent.
-        Box(modifier = Modifier.align(Alignment.TopEnd)) {
-            MoreActionsDropdown(
-                expanded = moreExpanded,
-                onDismiss = { moreExpanded = false },
-                sessionName = activeName,
-                onFindInOutput = onFindInOutput,
-                onPreviousPrompt = onPreviousPrompt,
-                onNextPrompt = onNextPrompt,
-                onRefresh = onRefresh,
-                onToggleButtons = { buttonsHidden = !buttonsHidden },
-                onOpenTools = onOpenTools,
+/**
+ * The battery, as a small drawn battery.
+ *
+ * Drawn rather than an icon: a set of five icons for five levels cannot say
+ * "43%" without choosing a bucket, and this is the one place the row shows a
+ * number that is not text.
+ */
+@Composable
+private fun BatteryGlyph(level: Int, tint: Color) {
+    val fill = (level.coerceIn(0, 100) / 100f)
+    Canvas(modifier = Modifier.size(width = 20.dp, height = 11.dp)) {
+        val bodyWidth = size.width - 3.dp.toPx()
+        val stroke = 1.1.dp.toPx()
+        drawRoundRect(
+            color = tint.copy(alpha = 0.55f),
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(bodyWidth - stroke, size.height - stroke),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+            style = Stroke(width = stroke),
+        )
+        // The nub, at the end the phone charges from.
+        drawRoundRect(
+            color = tint.copy(alpha = 0.55f),
+            topLeft = Offset(bodyWidth + stroke / 2, size.height * 0.30f),
+            size = Size(2.dp.toPx(), size.height * 0.40f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
+        )
+        if (fill > 0f) {
+            val inset = stroke * 2f
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(inset, inset),
+                size = Size((bodyWidth - inset * 2f) * fill, size.height - inset * 2f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
             )
         }
     }
@@ -425,17 +469,10 @@ fun TerminalTopBar(
 /**
  * The overflow menu.
  *
- * Entries about the output and about the terminal itself: refresh it, find
- * in it, jump through its history, hide its row — and the four tools that act
- * on the screen in front of you. Nothing here chooses a session; the grid
- * does that.
- *
- * The session's name is the menu's title: these actions act on that terminal, and
- * a menu that does not say which one is a menu the user has to remember the
- * context of. An empty name means no title — the same rule the session card's
- * menu uses. This deliberately asks for the default compact card: the menu must
- * have the same corners, item shapes, colours and ripple as the card menu, and
- * only DroshDropdownMenu decides what those are.
+ * Entries about the output and about the terminal itself. Nothing here chooses
+ * a session; the grid does that. The session's name is the menu's title: these
+ * actions act on that terminal, and a menu that does not say which one is a
+ * menu the user has to remember the context of.
  */
 @Composable
 private fun MoreActionsDropdown(
@@ -444,7 +481,6 @@ private fun MoreActionsDropdown(
     sessionName: String?,
     onFindInOutput: () -> Unit,
     onRefresh: () -> Unit,
-    onToggleButtons: () -> Unit,
     onPreviousPrompt: () -> Unit,
     onNextPrompt: () -> Unit,
     onOpenTools: (TerminalTool) -> Unit,
@@ -453,45 +489,30 @@ private fun MoreActionsDropdown(
         expanded = expanded,
         onDismissRequest = onDismiss,
         title = sessionName.orEmpty(),
-        // No density or colour overrides: the session card's menu and this one
-        // are the same card, so they ship the same shape and press feedback.
         // Further below the button than the default: the menu is a card, not a
-        // tooltip hanging off the icon, and it should clear the row entirely
-        // rather than crowd the button that opened it.
+        // tooltip hanging off the icon, and it should clear the row entirely.
         offset = DpOffset(0.dp, 14.dp),
-        // The slim card: the row's menu floats over output the user is reading,
-        // so it takes as little of it as it can while a finger still gets a
-        // full-height target. It is also the density the row's button was
-        // designed for — the compact card sat there as a wide block of surface.
         density = DroshMenuDensity.Slim,
         items = buildList {
-            // Three sections, in the order the actions are reached for.
-            //
-            // ── Finding what is on screen ─────────────────────────────────
-            // The split actions are not here. A control for a second pane
-            // that sits in a menu for the first one is a control the user has
-            // to reason their way to; the panes' own controls sit with them.
             add(DroshMenuItem(label = stringResource(R.string.topbar_find), icon = DroshIcons.Search, id = MENU_FIND))
             add(DroshMenuItem(label = stringResource(R.string.topbar_refresh), icon = DroshIcons.RotateCw, id = MENU_REFRESH))
-            // ── Moving through the history ────────────────────────────────
-            // The prompts: the shell reports them, and they are the only way
-            // back to a command that scrolled out of the history. A rule
-            // above them keeps "jump to a prompt" distinct from "look at
-            // what is here", which are different jobs on the same menu.
-            add(DroshMenuItem(label = stringResource(R.string.topbar_previous_prompt), icon = DroshIcons.ArrowUp, id = MENU_PREVIOUS_PROMPT, dividerBefore = true))
+            add(
+                DroshMenuItem(
+                    label = stringResource(R.string.topbar_previous_prompt),
+                    icon = DroshIcons.ArrowUp,
+                    id = MENU_PREVIOUS_PROMPT,
+                    dividerBefore = true,
+                ),
+            )
             add(DroshMenuItem(label = stringResource(R.string.topbar_next_prompt), icon = DroshIcons.ArrowDown, id = MENU_NEXT_PROMPT))
-            // ── The row itself ────────────────────────────────────────────
-            // The row's buttons, out of the way: the terminal is what the
-            // user is looking at, and a tap brings them back. The rule above
-            // it separates the one control that acts on the chrome from the
-            // ones that act on the output.
-            add(DroshMenuItem(label = stringResource(R.string.topbar_shrink_buttons), icon = DroshIcons.EyeOff, id = MENU_SHRINK, dividerBefore = true))
-            // ── The terminal's tools ─────────────────────────────────────
-            // The four things the drawer used to hide. None of them is about
-            // choosing a terminal, which is why none of them is in the grid;
-            // they are about the screen in front of you, which is what this
-            // menu is for.
-            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_processes), icon = DroshIcons.Terminal, id = MENU_PROCESSES, dividerBefore = true))
+            add(
+                DroshMenuItem(
+                    label = stringResource(R.string.topbar_tool_processes),
+                    icon = DroshIcons.Terminal,
+                    id = MENU_PROCESSES,
+                    dividerBefore = true,
+                ),
+            )
             add(DroshMenuItem(label = stringResource(R.string.topbar_tool_resources), icon = DroshIcons.Gauge, id = MENU_RESOURCES))
             add(DroshMenuItem(label = stringResource(R.string.topbar_tool_keyboard), icon = DroshIcons.Keyboard, id = MENU_KEYBOARD))
             add(DroshMenuItem(label = stringResource(R.string.topbar_tool_settings), icon = DroshIcons.Settings, id = MENU_SETTINGS))
@@ -503,7 +524,6 @@ private fun MoreActionsDropdown(
                 MENU_FIND -> onFindInOutput()
                 MENU_PREVIOUS_PROMPT -> onPreviousPrompt()
                 MENU_NEXT_PROMPT -> onNextPrompt()
-                MENU_SHRINK -> onToggleButtons()
                 MENU_PROCESSES -> onOpenTools(TerminalTool.Processes)
                 MENU_RESOURCES -> onOpenTools(TerminalTool.Resources)
                 MENU_KEYBOARD -> onOpenTools(TerminalTool.Keyboard)
@@ -518,18 +538,12 @@ private const val MENU_REFRESH = "refresh"
 private const val MENU_FIND = "find"
 private const val MENU_PREVIOUS_PROMPT = "prev_prompt"
 private const val MENU_NEXT_PROMPT = "next_prompt"
-private const val MENU_SHRINK = "shrink"
 private const val MENU_PROCESSES = "processes"
 private const val MENU_RESOURCES = "resources"
 private const val MENU_KEYBOARD = "keyboard"
 private const val MENU_SETTINGS = "settings"
-private const val MENU_ALL_SESSIONS = "all_sessions"
 
 /**
  * The terminal's own tools, reached from the overflow menu.
- *
- * These are the four entries the dashboard drawer carried. They are not about
- * which session is on screen — the grid owns that — so they belong to the
- * terminal's own menu, where they act on the terminal the menu titles.
  */
 enum class TerminalTool { Processes, Resources, Keyboard, Settings }

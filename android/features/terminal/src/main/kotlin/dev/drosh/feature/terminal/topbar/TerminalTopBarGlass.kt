@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -121,8 +121,8 @@ private const val PILL_PRESS_ANIMATION_MILLIS = 200
  */
 @Composable
 internal fun GlassPillButton(
-    backdrop: ImageBitmap?,
-    terminalBounds: Rect?,
+    glass: GlassSpec,
+    snapshot: ImageBitmap?,
     drawableRes: Int? = null,
     icon: ImageVector? = null,
     contentDescription: String,
@@ -136,9 +136,11 @@ internal fun GlassPillButton(
     ownSurface: Boolean = true,
     /** The button's clip. A full circle for every pill in the row. */
     shape: RoundedCornerShape = PILL_SHAPE,
+    /** A second action behind a hold: the row is short of room for a fourth button. */
+    onLongClick: (() -> Unit)? = null,
 ) {
     GlassPillBody(
-        contentDescription, onClick, width, height, iconSize, backdrop, terminalBounds, ownSurface, shape,
+        contentDescription, onClick, width, height, iconSize, glass, snapshot, ownSurface, shape, onLongClick,
     ) { tint ->
         when {
             content != null -> content()
@@ -167,19 +169,21 @@ private fun GlassPillBody(
     width: Dp = PILL_WIDTH,
     height: Dp = BAR_ROW_HEIGHT,
     iconSize: Dp = 22.dp,
-    backdrop: ImageBitmap?,
-    terminalBounds: Rect?,
+    glass: GlassSpec,
+    snapshot: ImageBitmap?,
     ownSurface: Boolean,
     shape: RoundedCornerShape,
+    onLongClick: (() -> Unit)?,
     content: @Composable (Color) -> Unit,
 ) {
     GlassSurface(
-        backdrop = backdrop,
-        terminalBounds = terminalBounds,
+        glass = glass,
+        snapshot = snapshot,
         shape = shape,
         modifier = Modifier.width(width).height(height),
         ownSurface = ownSurface,
         onClick = onClick,
+        onLongClick = onLongClick,
     ) {
         Box(
             modifier = Modifier.size(iconSize),
@@ -189,20 +193,26 @@ private fun GlassPillBody(
 }
 
 /**
- * One pill: opaque fill, gradient edge, then content.
+ * One pill: glass, gradient edge, then content.
  *
- * Shared by the buttons and the session-name pill so they cannot drift apart.
+ * Shared by the buttons and the session pill so they cannot drift apart.
  * Clip comes before the ripple on purpose -- a bounded ripple is a rectangle, and
  * it is the clip ahead of it that keeps it inside the shape.
+ *
+ * [glass] and [snapshot] are the terminal behind the pill; see [GlassFill].
+ * With the glass off, or below API 31 where a blur is not available, the pill
+ * is the flat fill that [PILL_SURFACE] has always been — the same pill, less
+ * depth, and still readable over any output.
  */
 @Composable
 internal fun GlassSurface(
-    @Suppress("UNUSED_PARAMETER") backdrop: ImageBitmap?,
-    @Suppress("UNUSED_PARAMETER") terminalBounds: Rect?,
+    glass: GlassSpec,
+    snapshot: ImageBitmap?,
     shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
     ownSurface: Boolean = true,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -217,21 +227,39 @@ internal fun GlassSurface(
         modifier = modifier
             .graphicsLayer(scaleX = pressScale, scaleY = pressScale)
             .clip(shape)
-            .then(if (ownSurface) Modifier.background(PILL_SURFACE) else Modifier)
             .then(
-                if (onClick != null) {
-                    Modifier.clickable(
+                when {
+                    onClick != null && onLongClick != null -> Modifier.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(bounded = true),
+                        onLongClick = onLongClick,
+                        onClick = onClick,
+                    )
+                    onClick != null -> Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = ripple(bounded = true),
                         onClick = onClick,
                     )
-                } else {
-                    Modifier
+                    else -> Modifier
                 },
             ),
         contentAlignment = Alignment.Center,
     ) {
         if (ownSurface) {
+            if (glass.enabled) {
+                GlassFill(
+                    spec = glass,
+                    snapshot = snapshot,
+                    shape = shape,
+                    modifier = Modifier.matchParentSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(PILL_SURFACE),
+                )
+            }
             Box(
                 modifier = Modifier
                     .matchParentSize()
