@@ -1,12 +1,9 @@
 package dev.drosh.feature.terminal.topbar
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.height
@@ -16,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +25,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -108,16 +103,12 @@ internal val PILL_SHAPE = RoundedCornerShape(percent = 50)
  */
 internal val SESSION_BUTTON_SHAPE = RoundedCornerShape(14.dp)
 
-/** How far a pill shrinks while it is held, and how long the shrink takes. */
-private const val PILL_PRESSED_SCALE = 0.92f
-private const val PILL_PRESS_ANIMATION_MILLIS = 200
 
 /**
  * The row's pill button.
  *
- * An opaque shape with a gradient edge and a short scale-down while held. Both
- * the shrink and the ripple come from [GlassSurface]'s interaction source, so
- * every button in the row answers a press the same way.
+ * An opaque shape with a gradient edge. A press is answered by the ripple
+ * alone; the button does not shrink under the thumb.
  */
 @Composable
 internal fun GlassPillButton(
@@ -159,6 +150,37 @@ internal fun GlassPillButton(
                 modifier = Modifier.size(iconSize),
             )
         }
+    }
+}
+
+/**
+ * One half of the shared right-hand capsule: an icon that answers only its
+ * own half of the surface. Both halves sit inside one [GlassSurface], so there
+ * is one ground, one blur and one edge — and two actions, each with its own
+ * ripple and its own label.
+ */
+@Composable
+internal fun GlassHalfButton(
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 20.dp,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = ripple(bounded = true),
+            onClick = onClick,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = PILL_CONTENT,
+            modifier = Modifier.size(iconSize),
+        )
     }
 }
 
@@ -216,16 +238,9 @@ internal fun GlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) PILL_PRESSED_SCALE else 1f,
-        animationSpec = tween(PILL_PRESS_ANIMATION_MILLIS),
-        label = "pillPressScale",
-    )
 
     Box(
         modifier = modifier
-            .graphicsLayer(scaleX = pressScale, scaleY = pressScale)
             .clip(shape)
             .then(
                 when {

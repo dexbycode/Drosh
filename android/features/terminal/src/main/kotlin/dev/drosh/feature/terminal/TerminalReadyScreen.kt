@@ -847,8 +847,7 @@ internal fun ReadyScreen(
 
     // ── The glass ─────────────────────────────────────────────────────────────
     //
-    // The pills draw the terminal's top strip, magnified and blurred, under
-    // their own tint. Only while the setting is on: a capture draws the whole
+    // The pills draw the terminal's top strip, blurred at 1:1, under a flat fill. Only while the setting is on: a capture draws the whole
     // terminal view, and paying that for a bitmap nobody draws is the one thing
     // this gate is for. The block engine has no view to sample and returns
     // null, which leaves the pills on their flat fill.
@@ -1282,10 +1281,6 @@ internal fun ReadyScreen(
                     listEntries = { path -> terminalManager.listGuestEntries(path) },
                     onUpdate = terminalViewModel::updateSettings,
                     onDismiss = { sessionSheetOpen = false },
-                    onSwitchSessions = {
-                        sessionSheetOpen = false
-                        sessionsGridOpen = true
-                    },
                     onRestart = {
                         sessionSheetOpen = false
                         restartSession()

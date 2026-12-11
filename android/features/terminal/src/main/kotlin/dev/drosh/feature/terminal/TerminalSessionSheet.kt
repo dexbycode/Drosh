@@ -1,5 +1,8 @@
 package dev.drosh.feature.terminal
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,13 +13,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,51 +54,43 @@ import dev.drosh.ui.R
 import dev.drosh.ui.settings.SettingsSegmented
 
 /**
- * The session's own sheet: what it is, where it starts, and what the two
+ * The nearest session's sheet: what it is, where it starts, and what the two
  * sleeps do.
  *
- * ## Why it exists next to the Settings screen
+ * A sheet rather than a screen because its facts are session facts and the
+ * moment a person wants them is while looking at a session. Its keys are the
+ * same keys the Settings screen edits, through the same store, so the two
+ * cannot disagree.
  *
- * The working directory and the sleep policy are session facts, and the moment
- * a person wants them is the moment they are looking at a session — not while
- * browsing a settings list three screens away. The same keys are edited here
- * and there, through the same store, so the file stays the one place the truth
- * lives and the two screens cannot disagree.
+ * The working directory saves itself when the field loses focus — there is
+ * no Save button — and it is the directory the *next* session starts in;
+ * handed to the launcher as `--work-dir` at start. A running shell moves with
+ * `cd`.
  *
- * ## Why the folder is a second layer
- *
- * The picker used to be an inline list under the field, inside this sheet: the
- * field stayed above it, two ways of naming one path in one column, and the
- * sleeps pushed off the bottom. A folder is now chosen in [GuestFileSheet],
- * which opens over this one and returns a path to it. The sheet keeps one
- * level and the browser keeps its own.
- *
- * ## Why the working directory does not move the running shell
- *
- * It is handed to the launcher as `--work-dir` when a session starts. A running
- * shell moves with `cd`; rewriting the setting under it would change where the
- * *next* session starts while pretending to have changed this one.
+ * No "switch": the grid button in the top bar is that door.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalSessionSheet(
     sessionName: String,
     settings: TerminalSettings,
-    /** The guest's listing, for the folder browser. */
     listEntries: suspend (String) -> List<GuestEntry>?,
     onUpdate: ((DroshSettings) -> DroshSettings) -> Unit,
     onDismiss: () -> Unit,
-    onSwitchSessions: () -> Unit,
     onRestart: () -> Unit,
     onClose: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    // The browser, over this sheet. Its own layer so a pick cannot be mistaken
-    // for a save: the path is written when it is chosen, and the field above
-    // shows the result.
     var explorerOpen by remember { mutableStateOf(false) }
     var directory by remember(settings.workingDirectory) { mutableStateOf(settings.workingDirectory) }
+    var hadFocus by remember { mutableStateOf(false) }
+
+    fun saveDirectory() {
+        val trimmed = directory.trim()
+        if (trimmed != settings.workingDirectory) {
+            onUpdate { it.copy(terminal = it.terminal.copy(workingDirectory = trimmed)) }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -105,7 +105,6 @@ fun TerminalSessionSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // ── The session ───────────────────────────────────────────────────
             Text(
                 text = sessionName.ifBlank {
                     stringResource(R.string.terminal_session_sheet_title)
@@ -114,14 +113,34 @@ fun TerminalSessionSheet(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 19.sp,
             )
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_start) + " · " +
-                    directory.ifBlank { stringResource(R.string.terminal_session_sheet_home) },
-                color = DroshTextMuted,
-                fontSize = 12.sp,
-            )
 
-            // ── Where it starts ───────────────────────────────────────────────
+            // One line of facts: start directory (or Home), scrollback size.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val dir = directory.ifBlank { stringResource(R.string.terminal_session_sheet_home) }
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_start) + ": " + dir,
+                    color = DroshTextMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_lines, settings.scrollbackLines),
+                    color = DroshTextMuted,
+                    fontSize = 12.sp,
+                )
+            }
+
+            // Start directory — saves itself when the focus leaves the field.
+            Text(
+                text = stringResource(R.string.terminal_session_sheet_cwd),
+                color = DroshTextSecondary,
+                fontSize = 13.sp,
+            )
             OutlinedTextField(
                 value = directory,
                 onValueChange = { directory = it },
@@ -144,8 +163,6 @@ fun TerminalSessionSheet(
                     unfocusedTextColor = DroshText,
                 ),
                 trailingIcon = {
-                    // The browser is a button on the field, not a sentence
-                    // under it: the thing being chosen is the field's value.
                     IconButton(onClick = { explorerOpen = true }) {
                         Icon(
                             imageVector = DroshIcons.FolderOpen,
@@ -155,103 +172,97 @@ fun TerminalSessionSheet(
                         )
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(
-                    onClick = {
-                        onUpdate {
-                            it.copy(terminal = it.terminal.copy(workingDirectory = directory.trim()))
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { state ->
+                        if (state.isFocused) {
+                            hadFocus = true
+                        } else if (hadFocus) {
+                            hadFocus = false
+                            saveDirectory()
                         }
                     },
-                ) {
-                    Text(
-                        text = stringResource(R.string.terminal_session_sheet_save),
-                        color = DroshPrimary,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                    )
-                }
+            )
+
+            Spacer(Modifier.height(2.dp))
+
+            // Sleep — one card, two labelled rows.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(DroshTrack)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_cpu),
+                    color = DroshTextSecondary,
+                    fontSize = 13.sp,
+                )
+                SettingsSegmented(
+                    options = listOf(
+                        CpuSleep.System to stringResource(R.string.settings_cpu_sleep_system),
+                        CpuSleep.KeepRunning to stringResource(R.string.settings_cpu_sleep_keep),
+                    ),
+                    selected = settings.cpuSleep,
+                    onSelect = { policy ->
+                        onUpdate { it.copy(terminal = it.terminal.copy(cpuSleep = policy)) }
+                    },
+                )
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_screen),
+                    color = DroshTextSecondary,
+                    fontSize = 13.sp,
+                )
+                SettingsSegmented(
+                    options = listOf(
+                        ScreenSleep.System to stringResource(R.string.settings_screen_sleep_system),
+                        ScreenSleep.KeepAwake to stringResource(R.string.settings_screen_sleep_keep),
+                        ScreenSleep.Veil to stringResource(R.string.settings_screen_sleep_veil),
+                    ),
+                    selected = settings.screenSleep,
+                    onSelect = { policy ->
+                        onUpdate { it.copy(terminal = it.terminal.copy(screenSleep = policy)) }
+                    },
+                )
             }
 
             Spacer(Modifier.height(2.dp))
 
-            // ── The sleeps ────────────────────────────────────────────────────
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_cpu),
-                color = DroshTextSecondary,
-                fontSize = 13.sp,
-            )
-            SettingsSegmented(
-                options = listOf(
-                    CpuSleep.System to stringResource(R.string.settings_cpu_sleep_system),
-                    CpuSleep.KeepRunning to stringResource(R.string.settings_cpu_sleep_keep),
-                ),
-                selected = settings.cpuSleep,
-                onSelect = { policy ->
-                    onUpdate { it.copy(terminal = it.terminal.copy(cpuSleep = policy)) }
-                },
-            )
-
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_screen),
-                color = DroshTextSecondary,
-                fontSize = 13.sp,
-            )
-            SettingsSegmented(
-                options = listOf(
-                    ScreenSleep.System to stringResource(R.string.settings_screen_sleep_system),
-                    ScreenSleep.KeepAwake to stringResource(R.string.settings_screen_sleep_keep),
-                    ScreenSleep.Veil to stringResource(R.string.settings_screen_sleep_veil),
-                ),
-                selected = settings.screenSleep,
-                onSelect = { policy ->
-                    onUpdate { it.copy(terminal = it.terminal.copy(screenSleep = policy)) }
-                },
-            )
-
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_scrollback) + ": " +
-                    stringResource(R.string.terminal_session_sheet_lines, settings.scrollbackLines),
-                color = DroshTextMuted,
-                fontSize = 12.sp,
-            )
-
-            Spacer(Modifier.height(2.dp))
-
-            // ── What to do with it ────────────────────────────────────────────
-            //
-            // Closing is last and in the app's error colour: it is the one
-            // action here that ends something, and it must not sit where the
-            // thumb lands while reaching for "restart".
-            Row(
+            OutlinedButton(
+                onClick = onRestart,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, DroshTrack),
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                TextButton(onClick = onSwitchSessions) {
-                    Text(
-                        text = stringResource(R.string.terminal_session_sheet_switch),
-                        color = DroshPrimary,
-                        fontSize = 14.sp,
-                    )
-                }
-                TextButton(onClick = onRestart) {
-                    Text(
-                        text = stringResource(R.string.terminal_session_sheet_restart),
-                        color = DroshTextSecondary,
-                        fontSize = 14.sp,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClose) {
-                    Text(
-                        text = stringResource(R.string.terminal_session_sheet_close),
-                        color = DroshError,
-                        fontSize = 14.sp,
-                    )
-                }
+                Icon(
+                    imageVector = DroshIcons.RotateCw,
+                    contentDescription = null,
+                    tint = DroshTextSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_restart),
+                    color = DroshTextSecondary,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+
+            Button(
+                onClick = onClose,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                border = BorderStroke(1.dp, DroshError),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_close),
+                    color = DroshError,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }
@@ -264,6 +275,7 @@ fun TerminalSessionSheet(
             onChoose = { path ->
                 directory = path
                 explorerOpen = false
+                saveDirectory()
             },
         )
     }
