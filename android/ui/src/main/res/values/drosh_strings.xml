@@ -115,6 +115,15 @@
     <string name="settings_screen_sleep_veil">Dim after 30 s</string>
     <string name="terminal_veil_hint">Touch to wake the screen</string>
     <string name="terminal_session_sheet_title">Session</string>
+    <string name="terminal_files_title">Files</string>
+    <string name="terminal_files_up">Up</string>
+    <string name="terminal_files_browse">Browse folders</string>
+    <string name="terminal_files_empty">This folder is empty</string>
+    <string name="terminal_files_unavailable">The guest did not answer</string>
+    <string name="terminal_files_cancel">Cancel</string>
+    <string name="terminal_files_use">Use this folder</string>
+    <string name="terminal_session_sheet_start">Starts in</string>
+    <string name="terminal_session_sheet_home">Home</string>
     <string name="terminal_session_sheet_close">Close session</string>
     <string name="terminal_session_sheet_restart">Restart</string>
     <string name="terminal_session_sheet_switch">Switch session</string>

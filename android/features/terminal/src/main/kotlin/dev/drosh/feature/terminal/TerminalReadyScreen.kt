@@ -1279,7 +1279,7 @@ internal fun ReadyScreen(
                 TerminalSessionSheet(
                     sessionName = sheetSessionName.orEmpty(),
                     settings = appearance.terminal,
-                    listDirectories = { path -> terminalManager.listGuestDirectories(path) },
+                    listEntries = { path -> terminalManager.listGuestEntries(path) },
                     onUpdate = terminalViewModel::updateSettings,
                     onDismiss = { sessionSheetOpen = false },
                     onSwitchSessions = {
