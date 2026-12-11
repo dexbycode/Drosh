@@ -1,5 +1,8 @@
 <resources>
     <string name="topbar_more_actions">Daha fazla</string>
+  <string name="topbar_open_sessions">Oturumlar</string>
+  <string name="topbar_show_keyboard">Klavyeyi göster</string>
+  <string name="topbar_hide_keyboard">Klavyeyi gizle</string>
     <string name="topbar_refresh">Terminali yenile</string>
     <string name="topbar_find">Çıktıda ara</string>
     <string name="topbar_previous_prompt">Önceki komut</string>

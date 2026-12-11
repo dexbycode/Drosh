@@ -7,8 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalSettings
+import dev.drosh.domain.settings.TopBarMode
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
+import kotlin.math.roundToInt
 
 /**
  * The terminal's typography and behaviour: what a glyph looks like, how much
@@ -29,13 +31,13 @@ fun TerminalTypographySection(settings: DroshSettings, onUpdate: OnSettingsUpdat
 
     SettingsGroupColumn(
         label = stringResource(R.string.settings_section_terminal),
-        items = 7,
+        items = 6,
     ) { index, cap ->
         when (index) {
             // How much history the terminal holds. Below the typography:
             // it is the row a user comes to when the app is using too much
             // memory, and the row they leave at ten thousand until then.
-            6 -> SettingsSelectRow(
+            5 -> SettingsSelectRow(
                 cap = cap,
                 title = stringResource(R.string.settings_scrollback),
                 icon = DroshIcons.Archive,
@@ -56,7 +58,7 @@ fun TerminalTypographySection(settings: DroshSettings, onUpdate: OnSettingsUpdat
             // Spacing above weight: the row that changes how every line
             // sits comes before the ones that change how a few characters
             // are drawn.
-            5 -> SettingsTile(
+            4 -> SettingsTile(
                 cap = cap,
                 stacked = true,
                 title = stringResource(R.string.settings_line_height),
@@ -129,25 +131,14 @@ fun TerminalTypographySection(settings: DroshSettings, onUpdate: OnSettingsUpdat
                 )
             }
 
-            3 -> SettingsTile(
-                cap = cap,
-                title = stringResource(R.string.settings_immersive),
-                icon = DroshIcons.Maximize,
-                supporting = stringResource(R.string.settings_immersive_desc),
-            ) {
-                SettingsSwitch(
-                    checked = settings.terminal.immersive,
-                    onCheckedChange = { on ->
-                        onUpdate { it.copy(terminal = it.terminal.copy(immersive = on)) }
-                    },
-                )
-            }
-
             // The bell is a terminal behaviour, not a look: it is the
             // flash a program asks for and the notification that follows
             // when nobody is watching. It lives here because this is the
             // screen someone opens to quiet the terminal down.
-            else -> SettingsTile(
+            //
+            // The row itself — whether the pills stay, leave or wait to be
+            // called, and whether they are glass — is its own group below.
+            3 -> SettingsTile(
                 cap = cap,
                 title = stringResource(R.string.settings_bell),
                 icon = DroshIcons.Bell,
@@ -158,6 +149,95 @@ fun TerminalTypographySection(settings: DroshSettings, onUpdate: OnSettingsUpdat
                     onCheckedChange = { on ->
                         onUpdate { it.copy(input = it.input.copy(bellEnabled = on)) }
                     },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The row over the terminal: when it is there, and what it is made of.
+ *
+ * Its own group because its two questions are about the chrome rather than
+ * about the terminal: one is where a control lives, the other is what it looks
+ * like. Both are answered while looking at the terminal they belong to, which
+ * is why they are not on the Appearance screen.
+ */
+@Composable
+fun TerminalTopBarSection(settings: DroshSettings, onUpdate: OnSettingsUpdate) {
+    Spacer(Modifier.height(GROUP_GAP))
+
+    SettingsGroupColumn(
+        label = stringResource(R.string.settings_section_top_bar),
+        items = 3,
+    ) { index, cap ->
+        when (index) {
+            0 -> SettingsSelectRow(
+                cap = cap,
+                title = stringResource(R.string.settings_top_bar_mode),
+                icon = DroshIcons.PanelBottom,
+                supporting = stringResource(
+                    when (settings.terminal.topBarMode) {
+                        TopBarMode.Reveal -> R.string.settings_top_bar_mode_reveal_desc
+                        TopBarMode.Hybrid -> R.string.settings_top_bar_mode_hybrid_desc
+                        TopBarMode.Pinned -> R.string.settings_top_bar_mode_pinned_desc
+                    },
+                ),
+                options = listOf(
+                    TopBarMode.Reveal to stringResource(R.string.settings_top_bar_mode_reveal),
+                    TopBarMode.Hybrid to stringResource(R.string.settings_top_bar_mode_hybrid),
+                    TopBarMode.Pinned to stringResource(R.string.settings_top_bar_mode_pinned),
+                ),
+                selected = settings.terminal.topBarMode,
+                onSelect = { mode ->
+                    onUpdate { it.copy(terminal = it.terminal.copy(topBarMode = mode)) }
+                },
+            )
+
+            1 -> SettingsTile(
+                cap = cap,
+                title = stringResource(R.string.settings_top_bar_glass),
+                icon = DroshIcons.Eye,
+                supporting = stringResource(R.string.settings_top_bar_glass_desc),
+            ) {
+                SettingsSwitch(
+                    checked = settings.terminal.glassTopBar,
+                    onCheckedChange = { on ->
+                        onUpdate { it.copy(terminal = it.terminal.copy(glassTopBar = on)) }
+                    },
+                )
+            }
+
+            // Below the switch it belongs to: a blur strength with the glass
+            // turned off would be a slider that changes nothing.
+            else -> SettingsTile(
+                cap = cap,
+                stacked = true,
+                title = stringResource(R.string.settings_top_bar_glass_blur),
+                icon = DroshIcons.Maximize,
+                supporting = stringResource(R.string.settings_top_bar_glass_blur_desc),
+                value = stringResource(
+                    R.string.settings_top_bar_glass_blur_value,
+                    settings.terminal.glassBlurDp,
+                ),
+            ) {
+                SettingsSlider(
+                    value = settings.terminal.glassBlurDp.toFloat(),
+                    onValueChange = { value ->
+                        onUpdate {
+                            it.copy(
+                                terminal = it.terminal.copy(
+                                    glassBlurDp = value.roundToInt().coerceIn(
+                                        TerminalSettings.MIN_GLASS_BLUR_DP,
+                                        TerminalSettings.MAX_GLASS_BLUR_DP,
+                                    ),
+                                ),
+                            )
+                        }
+                    },
+                    valueRange = TerminalSettings.MIN_GLASS_BLUR_DP.toFloat()..
+                        TerminalSettings.MAX_GLASS_BLUR_DP.toFloat(),
+                    steps = TerminalSettings.MAX_GLASS_BLUR_DP - 1,
                 )
             }
         }

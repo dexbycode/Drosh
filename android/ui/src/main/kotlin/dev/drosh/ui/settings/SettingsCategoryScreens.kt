@@ -217,6 +217,11 @@ fun TerminalCategory(
         // half of the Appearance screen, where nobody thought to look for a
         // line height.
         TerminalTypographySection(settings = settings, onUpdate = onUpdate)
+
+        // The chrome's own rows: when the row is there and what it is made of.
+        // Below the terminal's behaviour, because the row is the last thing
+        // over the terminal rather than part of it.
+        TerminalTopBarSection(settings = settings, onUpdate = onUpdate)
     }
 }
 
