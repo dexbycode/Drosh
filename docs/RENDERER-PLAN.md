@@ -394,11 +394,18 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 - Create: `native/src/renderer/thread.rs`, `message.rs`, `health.rs`
 
 **Interfaces:**
-- Produces: `pub enum Message { Resize(Options), Font, Palette(Palette), Cursor(CursorStyle), Draw, Shutdown }`, `RenderThread::spawn(device) -> RenderThread`, `RenderThread::post(&self, msg: Message)`, `RenderThread::join(self)`.
+- Produces: `pub enum Message { Resize(Options), Rebuild, State(State), Draw, Shutdown }`, `RenderThread::spawn<T: Target>(target) -> io::Result<RenderThread>`, `post(&self, Message) -> bool`, `health(&self) -> Health`, `join(self)`.
+- Produces: `pub trait Target { resize, rebuild, set_state, draw -> DrawResult, present }`, `pub struct Mailbox` (`push`, `pop`, `dropped`), `pub struct Health` (`frames`, `draws`, `errors`, `dropped`, `uploads`, `last_frame_nanos`).
 
-- [ ] **Step 1: Write the failing test** — a posted `Message::Draw` on a recording backend runs exactly one draw; a `Shutdown` ends the loop and joins; a full mailbox drops the oldest `Draw` rather than blocking the UI thread.
-- [ ] **Step 2–4:** implement with `Mutex<VecDeque<Message>>` + `Condvar`, one draw per wake.
-- [ ] **Step 5: Commit.**
+**Decisions:**
+- `Font`, `Palette` and `Cursor` folded into `Rebuild` and `State(State)`: the renderer takes one settings value, so one message carries the colour, the cursor and the bell. Two messages for one picture is a torn frame waiting to happen.
+- The thread draws into a `Target`, not into a `Backend`: drawing a frame needs the grid and the backend together, and the thread is the only place that pair exists. Task 13's JNI layer supplies the target.
+- The mailbox is plain data with its own rules, so folding and dropping are tested without spawning a thread: two `Draw`s in a row wake the thread once, a full mailbox drops the oldest `Draw`, a `Shutdown` is never dropped.
+- A failed frame is counted, logged and forgotten; the loop keeps going, because a terminal that stops drawing is gone.
+
+- [x] **Step 1: Write the failing test** — a posted `Message::Draw` runs exactly one draw and one present; a `Shutdown` ends the loop and joins; messages are done in the order they were posted; a failed draw does not stop the thread; a full mailbox drops the oldest `Draw` rather than blocking the UI thread.
+- [x] **Step 2–4:** implement with `Mutex<Mailbox>` + `Condvar`, one draw per wake, counters in atomics.
+- [x] **Step 5: Commit.**
 
 ---
 
