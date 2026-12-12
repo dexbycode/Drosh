@@ -313,19 +313,29 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 
 ### Task 9: EGL and the GL device
 
+**Decisions (approved 2026-12-12):**
+- Rust owns the EGL context and the render thread. Kotlin passes a `Surface` and lifecycle events; it never touches GL.
+- A transparent background works from the first commit: config asks for alpha 8, the draw enables blending, and Kotlin sets the view format to TRANSLUCENT.
+- Pacing is `eglSwapInterval(1)` now. `AChoreographer` replaces it in Task 12 if profiling asks for it.
+
 **Files:**
-- Create: `native/src/renderer/gl/mod.rs`, `egl.rs`, `device.rs`, `target.rs`
+- Create: `native/src/renderer/gl/mod.rs`, `config.rs`, `egl.rs`, `device.rs`, `target.rs`
 - Modify: `native/src/renderer/mod.rs`, `native/Cargo.toml`
 
 **Interfaces:**
 - Consumes: `Backend`, `Options` (Task 1).
-- Produces: `pub struct Gl;` `impl Backend for Gl`, `GlDevice::new(window: *mut ANativeWindow, opts: Options) -> Result<GlDevice, GlError>`, `GlTarget` with `swap(&mut self)`, `size(&self) -> Options`.
+- Produces:
+  - `pub struct GlConfig { red, green, blue, alpha, depth, stencil, es_major, es_minor: u8, transparent: bool }` with `terminal()`, `with_transparent(bool)`, `uses_es3()`
+  - `pub struct GlBackend` with `impl Backend`, `new(GlConfig) -> Result<Self, GlError>`, `unsafe attach(*mut c_void)`, `detach()`, `gl() -> &glow::Context`, `driver() -> &DriverInfo`
+  - `pub struct DriverInfo { version, renderer, vendor: String }`
+  - `pub enum GlError { Load, Egl(egl::Error, &'static str), Config, Context, Surface, Gl(String) }`
 
-- [ ] **Step 1: Add the dependencies** — `glow = "0.18"`, `khronos-egl = "6.0"`, `ndk = "0.9"`, all under `[target.'cfg(target_os = "android")'.dependencies]`.
-- [ ] **Step 2: Write the device test** — a `#[cfg(test)]` test that only checks the config the code asks for (a `GlConfig` value: ES3, RGBA8, no depth), so the choice is pinned on the host.
-- [ ] **Step 3: Implement** — `eglGetPlatformDisplay(EGL_PLATFORM_ANDROID_KHR)`, config with `EGL_OPENGL_ES3_BIT`, context with `EGL_CONTEXT_CLIENT_VERSION = 3`, `glow::Context::from_loader_function(eglGetProcAddress)`, `eglSwapBuffers`, `eglSwapInterval(1)`.
-- [ ] **Step 4: Verify on a device** — black screen, no GL error in logcat, 60 fps. Record the result in the commit message; this step cannot pass on the host.
-- [ ] **Step 5: Commit.**
+- [x] **Step 1: Add the dependencies** — `glow = "0.18"`, `khronos-egl = "6.0"` (dynamic), `libloading = "0.8"`, all under `[target.'cfg(target_os = "android")'.dependencies]`.
+- [x] **Step 2: Write the failing host test** — `GlConfig::terminal()` asks for ES 3.0, alpha 8, depth 0 and stencil 0; `with_transparent(false)` sets alpha 0; a config with no alpha does not claim transparency. No EGL call, so it runs on the host.
+- [x] **Step 3: Implement `config.rs`, then `egl.rs`, `device.rs`, `target.rs`** — dynamic `libEGL.so`, `EGL_PLATFORM_ANDROID_KHR` display, ES3 config with `EGL_OPENGL_ES3_BIT`, context at client version 3, `glow::Context::from_loader_function(eglGetProcAddress)`, `eglSwapInterval(1)`, `eglSwapBuffers`. Every step names itself in its `GlError`, so a black screen says which call refused.
+- [x] **Step 4: Type-check for the target** — `cd native && cargo check --target aarch64-linux-android --no-default-features` must pass; this is the only check this machine can do for Android code.
+- [ ] **Step 5: Verify on a device** — black screen, `driver()` in logcat, 60 fps. **Not done: no device here.**
+- [x] **Step 6: Commit.**
 
 ---
 

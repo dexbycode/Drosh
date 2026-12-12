@@ -18,6 +18,7 @@ pub mod backend;
 pub mod cell;
 pub mod cells;
 pub mod damage;
+pub mod gl;
 pub mod size;
 // The rest reads the engine's render state, so it only exists with the engine.
 // The cell rules and the preview rasterizer are the parts the tests build, and
@@ -37,6 +38,7 @@ pub mod wire;
 pub use frame::FrameSource;
 
 pub use backend::{Backend, Options};
+pub use gl::GlConfig;
 
 /// What went wrong while producing a frame.
 #[derive(Debug)]
