@@ -31,6 +31,9 @@
 //! and font bytes, and gives back glyph ids, advances and coverage masks. The
 //! renderer decides where the glyphs land on the grid.
 
+pub mod atlas;
+pub mod shaper;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
