@@ -20,6 +20,7 @@
 
 use std::ffi::c_void;
 use std::fmt;
+use std::sync::Arc;
 
 use glow::HasContext as _;
 use khronos_egl as egl;
@@ -46,6 +47,10 @@ pub enum GlError {
     Egl(egl::Error, &'static str),
     /// The surface could not be made, and this is why.
     Surface(&'static str),
+    /// A GL call refused, and this is what it said. Always a message the
+    /// driver wrote: a shader's compile log, a link log, or a name it does not
+    /// have.
+    Gl(String),
 }
 
 impl fmt::Display for GlError {
@@ -56,6 +61,7 @@ impl fmt::Display for GlError {
             Self::Config => write!(formatter, "no EGL config for an OpenGL ES 3 window surface"),
             Self::Egl(error, call) => write!(formatter, "{call} failed: {error:?}"),
             Self::Surface(reason) => write!(formatter, "the window surface could not be made: {reason}"),
+            Self::Gl(message) => write!(formatter, "{message}"),
         }
     }
 }
@@ -97,7 +103,10 @@ impl DriverInfo {
 /// The OpenGL ES backend the renderer draws through.
 pub struct GlBackend {
     egl: Egl,
-    gl: glow::Context,
+    // Shared with every pipeline, buffer and texture: each of them has to delete
+    // its own name in `Drop`, which needs the function table to outlive this
+    // struct. One table, many owners.
+    gl: Arc<glow::Context>,
     driver: DriverInfo,
     target: Option<GlTarget>,
     options: Options,
@@ -116,7 +125,9 @@ impl GlBackend {
         let egl = Egl::new(config)?;
         // `from_loader_function` reads into `egl`, so the table is filled before
         // `egl` is moved into the struct.
-        let gl = unsafe { glow::Context::from_loader_function(|name| egl.proc_address(name)) };
+        let gl = Arc::new(unsafe {
+            glow::Context::from_loader_function(|name| egl.proc_address(name))
+        });
         let driver = DriverInfo::read(&gl);
         log::info!(
             "drosh-native: GL up: {} / {} / {}",
@@ -153,6 +164,15 @@ impl GlBackend {
     /// The GL function table, for the pipelines.
     pub fn gl(&self) -> &glow::Context {
         &self.gl
+    }
+
+    /// The GL function table as the GPU objects hold it.
+    ///
+    /// A pipeline, a buffer or a texture deletes itself when it is dropped, and
+    /// that has to work after the backend is gone: the renderer's own handles go
+    /// before the context in a shutdown, but not always.
+    pub fn gl_handle(&self) -> Arc<glow::Context> {
+        Arc::clone(&self.gl)
     }
 
     /// What the driver said about itself.

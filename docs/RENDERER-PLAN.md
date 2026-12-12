@@ -342,17 +342,24 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 ### Task 10: Pipelines and shaders
 
 **Files:**
-- Create: `native/src/renderer/gl/{pipeline,buffer,texture,sampler,shaders}.rs`, `native/src/renderer/shaders/glsl/{common.glsl,cell_bg.f.glsl,cell_text.v.glsl,cell_text.f.glsl,image.v.glsl,image.f.glsl,full_screen.v.glsl,bg_color.f.glsl}`
+- Create: `native/src/renderer/gl/{pipeline,buffer,texture,sampler,shaders}.rs`, `native/src/renderer/shaders/glsl/{common.glsl,cell_bg.v.glsl,cell_bg.f.glsl,cell_text.v.glsl,cell_text.f.glsl,image.v.glsl,image.f.glsl,cursor.v.glsl,cursor.f.glsl,full_screen.v.glsl,bg_color.f.glsl}`
 - Delete (Kotlin, after Task 13): `render/Shaders.kt`
 
 **Interfaces:**
-- Produces: `pub struct Pipeline { program: glow::Program, uniforms: Uniforms }` with `Pipeline::new(&glow::Context, &str, &str) -> Result<Pipeline, GlError>`, `pub struct Texture { .. }` with `upload(&mut self, data: &[u8], rect: Rect)`.
+- Produces: `pub struct Pipeline { program: glow::Program, uniforms: Vec<(&'static str, glow::UniformLocation)> }` with `Pipeline::new(&Arc<glow::Context>, &ProgramSource) -> Result<Pipeline, GlError>`, `bind()`, `apply(&Uniforms)`, `set_vec4(name, [f32; 4])`, `set_float(name, f32)`; `pub struct Texture` with `new(&Arc<glow::Context>, w, h, Format)`, `upload(&mut self, rect: Rect, data: &[u8])`, `bind()`; `pub struct Buffer`/`VertexArray` with `Drop`; `pub struct Sampler` with `atlas()`/`picture()`.
+- Produces (host): `uniforms_for(&Attributes) -> Uniforms`, `ProgramSource` and the five pass constants, `assemble(&str) -> String`.
 
-- [ ] **Step 1: Move the GLSL out of `Shaders.kt` into the `.glsl` files**, split by pass, with `include_str!`. Keep the GLES precision lines.
-- [ ] **Step 2: Write the failing test** — a pure function `uniforms_for(&Attributes) -> Uniforms` is checked for the cell-size and grid-size values; shader compilation itself is device-only.
-- [ ] **Step 3: Implement** compile-with-log, uniform lookup, VAO/VBO RAII with `Drop`, texture parameters `GL_NEAREST` for the grayscale atlas and `GL_LINEAR` for images.
-- [ ] **Step 4: Verify on a device** — the shaders compile on the target GPU; log the driver string.
-- [ ] **Step 5: Commit.**
+**Decisions:**
+- `#version 300 es` and the shared helpers are put in front of every stage by `assemble()`, because GLSL ES 3.0 has no `#include` and `#version` must be the first line. The `.glsl` files are bodies, with their precision lines.
+- Every GL object holds an `Arc<glow::Context>` so it can delete itself in `Drop`; `GlBackend` hands one out with `gl_handle()`.
+- A pass lists the uniforms it cannot draw without; `Pipeline::new` refuses to start if one is missing, so a renamed uniform is a startup log line and not a picture drawn with a zero in it.
+- Filtering is a sampler, not a texture property, and it follows the Kotlin renderer: `LINEAR` for the glyph atlas, `NEAREST` for pictures.
+
+- [x] **Step 1: Move the GLSL out of `Shaders.kt` into the `.glsl` files**, split by pass, with `include_str!`. Keep the GLES precision lines. The signed grid row is decoded by one helper in `common.glsl`, used by both vertex stages that read a cell.
+- [x] **Step 2: Write the failing test** — `uniforms_for(&Attributes) -> Uniforms` is checked for the cell size, the projection and the atlas values; the sources are checked for one `#version` (from the assembly), a float precision in every fragment stage, and every required uniform named in its stage. Shader compilation itself is device-only.
+- [x] **Step 3: Implement** compile-with-log, uniform lookup, VAO/VBO RAII with `Drop`, and the samplers (`LINEAR` for the grayscale atlas, `NEAREST` for pictures).
+- [ ] **Step 4: Verify on a device** — the shaders compile on the target GPU; log the driver string. **Not done: no device here.**
+- [x] **Step 5: Commit.**
 
 ---
 
