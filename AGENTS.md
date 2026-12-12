@@ -1,5 +1,41 @@
 # Drosh agent notes
 
+## Branch and pull-request rules
+
+These are not preferences. An agent that skips them leaves work nobody can find
+or a `main` nobody can trust.
+
+- **`main` is the only long-lived branch.** There is no `dev`, no `develop`, no
+  release branch. Everything lands on `main` through a pull request.
+- **One task, one branch, one PR.** Branch off current `main`, keep the branch
+  alive for a day or two at most, open the PR early (draft is fine), and delete
+  the branch when it merges. A branch that has been open for a week is a merge
+  conflict waiting to happen and a review nobody can do.
+- **Name the branch `type/short-slug`**, matching the commit type:
+  `feat/terminal-split`, `fix/session-name`, `ci/workflow-redesign`,
+  `docs/onboarding`, `chore/repo-cleanup`.
+- **Never push directly to `main`.** No exceptions for "small fixes", docs, or
+  CI files. A one-line change still goes through a PR so CI sees it.
+- **Never force-push a branch someone else may be working on.** On your own
+  branch, `--force-with-lease` only, and never over a commit you did not write.
+- **The PR body says what changed, why, and what was verified.** Name the
+  commands you ran and their results. "Builds" is not verification.
+- **Merge only when CI is green.** If a job fails for a reason outside the
+  branch, say so in the PR and link the run — do not merge past a red gate
+  without recording why.
+- **Squash-merge by default**, so `main` stays one commit per change and a
+  revert is one click. Keep a merge commit only for an integration branch that
+  carries many unrelated commits.
+- **Delete the branch after merge**, on the remote and locally. Stale branches
+  hide the real state of the repository.
+- **Never commit generated or machine-local files**: agent chat logs,
+  `graphify-out/`, screenshots, local SDK paths (`local.properties`), keystores
+  or secrets. If one is already tracked, removing it is its own `chore(repo)`
+  commit.
+- **Long invisible work is not a branch.** If a change cannot land in a day or
+  two, split it: land the seam, the tests, and the behaviour as separate PRs
+  behind it. A three-week branch is the failure mode this rule exists to stop.
+
 ## Build and verify
 
 - Android’s Gradle root is `android/`, not the repository root. Use its wrapper: `cd android && ./gradlew <task>`.

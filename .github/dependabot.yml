@@ -4,13 +4,31 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      actions-all:
+        patterns:
+          - "*"
 
   - package-ecosystem: "gradle"
     directory: "/android"
     schedule:
       interval: "weekly"
+    groups:
+      gradle-patch:
+        update-types:
+          - "patch"
+      gradle-minor:
+        update-types:
+          - "minor"
 
   - package-ecosystem: "cargo"
     directory: "/native"
     schedule:
       interval: "weekly"
+    groups:
+      cargo-patch:
+        update-types:
+          - "patch"
+      cargo-minor:
+        update-types:
+          - "minor"

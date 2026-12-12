@@ -170,18 +170,23 @@ duplicate file names; it runs in the unit-test workflow before Gradle.
 
 ### 4.2 Rust
 
-| Crate | Responsibility | Rule |
-|---|---|---|
-| `drosh-session` | behaviour | no Android, no JNI, unit-tested with `cargo test` |
-| `drosh-pty` | PTY + the child process (D8) | must not know about the grid |
-| `drosh-bridge` | struct/byte marshalling | no JNI, plain Rust |
-| `drosh-font` | raster, shaping | must not pull the VT engine in |
-| `drosh-jni` | `extern "C"` + handle validation, `JNI_OnLoad`, logging | no business logic; `ffi/*.rs` ≤ 120 lines |
+One Cargo crate, `drosh-native` (library `libdrosh`), organised by module
+under `native/src/`. The responsibilities below are real modules of that one
+crate; they are not separate crates, and Cargo workspace boundaries do not
+enforce them — review and the JNI-parity checker do.
 
-The table is enforced by Cargo, not by review: a crate can only call what its
-manifest declares, so "the bridge must not see JNI" is a missing dependency
-rather than a comment. `ffi/*.rs` stays boring by keeping the behaviour in
-`drosh-session`.
+| Module | Responsibility | Rule |
+|---|---|---|
+| `session` | session behaviour | pure Rust, unit-tested with `cargo test` |
+| `pty` | PTY + the child process (D8) | must not know about the grid |
+| `renderer` | frames, cells, wire marshalling | no JNI |
+| `font` | raster, shaping | must not pull the VT engine in |
+| `rootfs` + `distro` | guest download, digest check, extraction, distro manifests | no JNI |
+| `jni` | `extern "C"` + handle validation, `JNI_OnLoad`, logging | no business logic; boundary files stay boring |
+
+The boundary rule that actually holds is the narrow one: everything under
+`src/jni/` is entry points only, and every Kotlin `external fun` has a
+matching Rust export (checked by `tools/check-jni-symbols.py` in CI).
 
 ---
 
