@@ -176,6 +176,11 @@ internal fun ReadyScreen(
     val tuiActive by terminalManager.focusedPaneAltBuffer
         .collectAsStateWithLifecycle()
 
+    // The focused shell's live directory, for the top bar's second line. An
+    // empty answer falls back to where the session was told to start.
+    val focusedDirectory by terminalManager.focusedSessionDirectory
+        .collectAsStateWithLifecycle()
+
     // The CPU half of the sleep policy.
     //
     // With the app in the background Android may freeze it, and a long build in
@@ -1230,7 +1235,7 @@ internal fun ReadyScreen(
                 tuiActive = tuiActive,
                 glass = glass,
                 snapshot = snapshot,
-                startDirectory = appearance.terminal.workingDirectory,
+                startDirectory = focusedDirectory.ifBlank { appearance.terminal.workingDirectory },
                 viewModel = sessionSwitcherViewModel,
                 onToggleKeyboard = { toggleKeyboard() },
                 onOpenTools = { tool ->

@@ -1321,6 +1321,22 @@ class TerminalSessionCoordinator(
     }
 
     /**
+     * Republishes the focused pane's directory from the engine's shell state.
+     *
+     * A JNI read on a path the engine tracks itself, so it is only done for
+     * the focused pane, by the watch that already runs for it. Published
+     * only when it changed: a directory changes once per `cd`, and writing
+     * the same value every poll would recompose the top bar for nothing.
+     */
+    private fun publishFocusedDirectory(pane: TerminalEngine) {
+        if (enginePanes[focusedPane.value] !== pane) return
+        val directory = pane.shellSession()?.shellState()?.workingDirectory.orEmpty()
+        if (directory != _focusedSessionDirectory.value) {
+            _focusedSessionDirectory.value = directory
+        }
+    }
+
+    /**
      * Watches the focused engine pane and republishes what the chrome shows.
      *
      * The engine's view has no scroll callback — the vendored view has
@@ -1353,6 +1369,12 @@ class TerminalSessionCoordinator(
                     // mode read on the engine's own state, so it is read with
                     // the scroll.
                     publishAltBufferState()
+                    // The focused shell's directory, for the top bar's second
+                    // line. Read here with the scroll: the engine reports it
+                    // through `shellState()`, and a `cd` has no callback to
+                    // ride on, so the same poll that watches the viewport
+                    // watches the directory.
+                    publishFocusedDirectory(pane)
                     // The transcript is a JNI read of up to four thousand lines,
                     // so it is never done on the main thread: polling it there
                     // is what stalled the UI on a busy session.
@@ -1646,6 +1668,19 @@ class TerminalSessionCoordinator(
      */
     private val _sessionTitles = MutableStateFlow<Map<String, String>>(emptyMap())
     val sessionTitles: StateFlow<Map<String, String>> = _sessionTitles.asStateFlow()
+
+    /**
+     * The focused pane-session's current directory, as the shell reports it.
+     *
+     * The top bar's second line is a live fact about the terminal, not the
+     * setting it started in: a `cd` moves the shell, and the line has to
+     * follow. The engine's marks are read in [startEngineWatch], beside the
+     * scroll — a poll, like that one, because the engine has no directory
+     * callback. Empty while there is no focused session or no directory yet:
+     * the bar then shows nothing on that line instead of a stale path.
+     */
+    private val _focusedSessionDirectory = MutableStateFlow("")
+    val focusedSessionDirectory: StateFlow<String> = _focusedSessionDirectory.asStateFlow()
 
     /**
      * The icon names the programs asked for, by session id (`OSC 1`).
