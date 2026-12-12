@@ -28,7 +28,7 @@ use khronos_egl as egl;
 use super::config::GlConfig;
 use super::egl::Egl;
 use super::target::GlTarget;
-use crate::renderer::backend::{Backend, Options};
+use crate::renderer::backend::{Backend, Options, Pass, PassReport};
 
 /// What went wrong while bringing up GL.
 ///
@@ -209,6 +209,16 @@ impl Backend for GlBackend {
             Some(target) => self.egl.swap(target),
             None => Ok(()),
         }
+    }
+
+    /// The passes are not wired to GL yet.
+    ///
+    /// Task 10 built the programs, the buffers, the textures and the samplers;
+    /// binding them to these passes is the next piece of work, and it needs a
+    /// device to see. Until then this refuses loudly: a backend that silently
+    /// drew nothing would be a black screen with no line in logcat saying why.
+    fn draw(&mut self, pass: Pass<'_>) -> Result<PassReport, Self::Error> {
+        Err(GlError::Gl(format!("the GL {} pass is not wired up yet", pass.name())))
     }
 }
 

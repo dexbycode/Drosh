@@ -371,11 +371,20 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 
 **Interfaces:**
 - Consumes: Tasks 2–8, 10.
-- Produces: `pub struct Renderer<B: Backend> { state: State, cells: Cells, atlas: GrayAtlas, color: ColorAtlas, runs: RunCache, backend: B }` with `Renderer::draw(&mut self) -> Result<DrawResult, B::Error>`; `pub struct DrawResult { pub rows: u32, pub glyphs: u32, pub uploaded_bytes: usize }`.
+- Produces: `pub struct Renderer<B: Backend> { state: State, cells: Cells, damage: Damage, rebuild_all: bool, content_dirty: bool, backend: B }` with `Renderer::draw(&mut self, &impl GridSource, &mut impl SpriteWriter) -> Result<DrawResult, B::Error>`; `pub struct DrawResult { pub rows, glyphs, uploaded_bytes, draw_calls }`; `pub struct State { surface, cursor, color_glyphs, bell_alpha }`.
+- Produces (seam): `Backend::draw(&mut self, Pass<'_>) -> Result<PassReport, Self::Error>`, with `Pass::{Surface, Images{layer}, Backgrounds{cells, damage}, Text{cells, upload}, ColorGlyphs, Cursor{cursor}, Bell{alpha}}` and `ImageLayer::{BelowBackground, BelowText, AboveText}`.
 
-- [ ] **Step 1: Write the failing test** — with a `RecordingBackend`, an empty damage set produces zero draw calls; a cursor-only damage produces exactly one cursor pass and no text pass.
-- [ ] **Step 2–4:** implement the pass order backgrounds → text → colour glyphs → cursor → images, and make the test pass.
-- [ ] **Step 5: Commit.**
+**Decisions:**
+- A backend is asked for a **pass**, not a frame: the order is the generic layer's, the drawing is the backend's. That is what makes the order testable with a backend that records passes.
+- Content damage is separate from row damage. A blinking bar or underline cursor marks its row for the background pass and nothing else, so the glyphs are not rebuilt for a picture that cannot have changed. A block cursor swaps the cell's colours, so its row is marked as content.
+- A frame with no damage and no rebuild draws nothing at all, surface included: a clear followed by the same picture is the white flash on every keystroke.
+- The first frame builds every row, because there is nothing to reuse.
+- The pictures keep Ghostty's three layers: below the backgrounds, below the text, above the text.
+
+- [x] **Step 1: Write the failing test** — with a `RecordingBackend`, a frame with no damage draws nothing; a cursor-only frame draws one cursor pass and no text pass; a full frame draws the passes in order; damage does not outlive its frame.
+- [x] **Step 2–4:** implement the pass order surface → pictures(1) → backgrounds → pictures(2) → text → pictures(3) → colour glyphs → cursor → bell, and make the tests pass.
+- [ ] **Step 5: Wire the passes to GL.** `GlBackend::draw` refuses with "the GL *pass* is not wired up yet", so a device run fails loudly rather than drawing nothing. **Open: needs a device to check.**
+- [x] **Step 6: Commit.**
 
 ---
 
