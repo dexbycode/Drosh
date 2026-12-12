@@ -1,0 +1,411 @@
+# Rust Renderer Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Move the whole terminal renderer out of Kotlin and into `native/`, so the renderer is one language, one font pipeline and one set of rules — the shape Ghostty has, with Rust in place of Zig.
+
+**Architecture:** A `Backend` trait is the graphics API seam (Ghostty's `GenericRenderer(OpenGL)`); a generic `Renderer<B>` holds the state, the atlas and the shaper and draws through the trait. The first backend is OpenGL ES 3.0 on EGL, owned entirely by Rust. Kotlin keeps only the `Surface` lifecycle and input, and calls `draw()`.
+
+**Tech Stack:** Rust 2021, `glow` 0.18, `khronos-egl` 6.0, `ndk` 0.9, `ab_glyph` (pinned, already present), `harfrust` (pinned, already present), JNI 0.21.
+
+**Spec:** This plan is the spec. The design review that precedes it is the conversation record; the enforced boundaries are `docs/ARCHITECTURE.md`.
+
+## Global Constraints
+
+- Crate root is `native/`. Build and test with `cd native && cargo test --no-default-features`.
+- Host tests must not need the engine. Anything touching `ghostty`, `pty` or JNI stays behind `#[cfg(feature = "engine")]`.
+- No new dependency in a task whose tests run on the host.
+- Rasterisation is `ab_glyph` (`=0.2.32`). Shaping is `harfrust` (`=0.16.0`). Do not add `harfbuzz_rs`, `swash` or `rustybuzz`.
+- No file over 700 lines (`docs/ARCHITECTURE.md`).
+- `unsafe` appears only in `native/src/renderer/gl/` and `native/src/jni/`.
+- Comments in English, and they say *why*, not *what* — the standard set by `native/src/renderer/cell.rs`.
+- Test names are sentences that state the rule, e.g. `a_full_atlas_refuses_the_next_glyph`.
+- Nothing is deleted from `android/terminal` until the Rust path draws the same picture on a device.
+
+## Review Focus
+
+- Two atlas rectangles overlap, or one lands outside the texture: a letter draws with a piece of another letter in it, or the upload reads garbage. No crash. The packer's tests must pin both.
+- A damaged row is missed, so a stale line stays on screen until something else touches it.
+- The cursor blinks but its row is not marked dirty, so the cursor appears frozen.
+- A glyph larger than the atlas is reserved, giving a rectangle clipped at the texture edge.
+- A frame with no damage still uploads and draws, which is the battery cost this whole design exists to remove.
+
+---
+
+### Task 1: The backend seam
+
+**Files:**
+- Create: `native/src/renderer/backend.rs`
+- Modify: `native/src/renderer/mod.rs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces:
+  - `pub struct Options { pub width: u32, pub height: u32, pub scale: f32 }`
+  - `pub trait Backend { type Error; fn resize(&mut self, opts: Options) -> Result<(), Self::Error>; fn present(&mut self) -> Result<(), Self::Error>; }`
+  - `pub struct NullBackend` (test only, `#[cfg(test)]`)
+
+- [x] **Step 1: Write the failing test**
+
+In `backend.rs`, a `#[cfg(test)] mod tests` with:
+
+```rust
+#[test]
+fn a_backend_reports_the_size_it_was_asked_for() {
+    let mut backend = NullBackend::default();
+    backend.resize(Options { width: 1080, height: 2400, scale: 2.75 }).unwrap();
+    assert_eq!(backend.options().width, 1080);
+    assert_eq!(backend.options().scale, 2.75);
+}
+```
+
+- [x] **Step 2: Run it and see it fail**
+
+Run: `cd native && cargo test --no-default-features a_backend_reports_the_size`
+Expected: FAIL — `unresolved import renderer::backend`.
+
+- [x] **Step 3: Write `backend.rs` and register the module**
+
+`Options` derives `Debug, Clone, Copy, PartialEq`. `NullBackend` stores `Options` and counts `present` calls. Add `pub mod backend;` to `renderer/mod.rs` next to the other engine-free modules.
+
+- [x] **Step 4: Run the test**
+
+Run: `cd native && cargo test --no-default-features a_backend_reports_the_size`
+Expected: PASS.
+
+- [x] **Step 5: Commit**
+
+```bash
+git add native/src/renderer/backend.rs native/src/renderer/mod.rs
+git commit -m "feat(native): add the renderer's backend seam"
+```
+
+---
+
+### Task 2: Row damage
+
+**Files:**
+- Create: `native/src/renderer/damage.rs`
+- Modify: `native/src/renderer/mod.rs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces:
+  - `pub struct Damage { rows: Vec<u64>, height: u32 }`
+  - `Damage::new(height: u32)`, `resize(&mut self, height: u32)`, `mark(&mut self, row: u32)`, `mark_all(&mut self)`, `clear(&mut self)`, `is_set(&self, row: u32) -> bool`, `is_empty(&self) -> bool`, `rows(&self) -> impl Iterator<Item = u32> + '_`, `count(&self) -> usize`
+
+- [x] **Step 1: Write the failing tests**
+
+```rust
+#[test]
+fn a_marked_row_is_the_only_row_reported() { /* mark(3); collect == vec![3] */ }
+#[test]
+fn marking_the_same_row_twice_reports_it_once() { /* mark(3) twice; count() == 1 */ }
+#[test]
+fn a_row_outside_the_grid_is_ignored() { /* mark(99) on height 24; is_empty() */ }
+#[test]
+fn clearing_leaves_nothing_to_draw() { /* mark_all; clear; is_empty() */ }
+#[test]
+fn a_shrunk_grid_forgets_the_rows_it_lost() { /* height 24 -> 10 after mark(20); is_empty() */ }
+```
+
+- [x] **Step 2: Run them and see them fail**
+
+Run: `cd native && cargo test --no-default-features damage`
+Expected: FAIL — module not found.
+
+- [x] **Step 3: Implement `Damage`**
+
+One `u64` per 64 rows, `mark` sets the bit, `rows()` walks the words with `trailing_zeros`. `resize` truncates or grows, and rows past the new height are dropped so a shrunken grid cannot report rows that no longer exist.
+
+- [x] **Step 4: Run the tests**
+
+Run: `cd native && cargo test --no-default-features damage`
+Expected: PASS, five tests.
+
+- [x] **Step 5: Commit**
+
+```bash
+git add native/src/renderer/damage.rs native/src/renderer/mod.rs
+git commit -m "feat(native): add row damage tracking"
+```
+
+---
+
+### Task 3: The atlas packer
+
+**Files:**
+- Create: `native/src/font/atlas/mod.rs`, `native/src/font/atlas/skyline.rs`
+- Modify: `native/src/font/mod.rs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces:
+  - `pub struct Skyline { width: u32, height: u32 }`
+  - `Skyline::new(width: u32, height: u32)`, `reset(&mut self)`, `used_bottom(&self) -> u32`, `reserve(&mut self, width: u32, height: u32) -> Option<Rect>`
+  - `pub struct Rect { pub x: u32, pub y: u32, pub width: u32, pub height: u32 }`
+
+- [x] **Step 1: Port the eight tests from `SkylineTest.kt`**
+
+Same names, same assertions, in `skyline.rs`: origin placement, refusal of an oversized glyph, a full atlas, the notch beside a deeper glyph, a wide glyph stacking on a narrow one, 500 deterministic reservations with a pairwise-overlap check, reset, and the empty reservation. Convert the LCG to `u64` with wrapping arithmetic so the sequence matches the Kotlin test.
+
+- [x] **Step 2: Run them and see them fail**
+
+Run: `cd native && cargo test --no-default-features skyline`
+Expected: FAIL — module not found.
+
+- [x] **Step 3: Implement the packer**
+
+Port `Skyline.kt` rule for rule: spans sorted by `x` that tile the row, lowest-top placement with a narrowest-span tie-break, shrink of the span that was taken over, `merge()` joining equal rows, and `used_bottom`. Keep the Kotlin doc comment's reasoning about why a skyline replaced shelves.
+
+- [x] **Step 4: Run the tests**
+
+Run: `cd native && cargo test --no-default-features skyline`
+Expected: PASS, eight tests.
+
+- [x] **Step 5: Commit**
+
+```bash
+git add native/src/font/atlas native/src/font/mod.rs
+git commit -m "feat(native): port the atlas skyline packer"
+```
+
+---
+
+### Task 4: The grayscale atlas layer
+
+**Files:**
+- Create: `native/src/font/atlas/gray.rs`
+- Modify: `native/src/font/atlas/mod.rs`
+
+**Interfaces:**
+- Consumes: `Skyline`, `Rect` (Task 3); `crate::font::GlyphMask` (exists, `font/mod.rs:74`).
+- Produces:
+  - `pub struct GrayAtlas` with `new(size: u32)`, `reset(&mut self)`, `upload(&mut self) -> Rect` (texture size), `dirty_rows(&self) -> Option<Range<u32>>`, `clear_dirty(&mut self)`, `pixels(&self) -> &[u8]`
+  - `GrayAtlas::glyph(&mut self, glyph_id: u32, mask: &GlyphMask) -> Option<Rect>`
+
+- [x] **Step 1: Write the failing tests**
+
+```rust
+#[test]
+fn a_glyph_is_placed_once_and_looked_up_after() { /* same glyph_id => same Rect, pixels non-zero */ }
+#[test]
+fn a_failed_reservation_is_not_cached() { /* atlas 8x8, mask 16x16 => None, second call None */ }
+#[test]
+fn the_dirty_range_covers_the_rows_that_changed() { /* first glyph => dirty_rows == Some(0..mask_h) */ }
+#[test]
+fn clearing_the_dirty_range_leaves_no_upload() { /* clear_dirty => dirty_rows == None */ }
+```
+
+- [x] **Step 2: Run them and see them fail**
+
+Run: `cd native && cargo test --no-default-features gray`
+Expected: FAIL.
+
+- [x] **Step 3: Implement the layer**
+
+`HashMap<u32, Rect>` for glyph id to slot; `reserve` on the skyline; copy the mask into the pixel buffer at the slot; track the highest written row for the dirty range. This is the GPU-upload unit: one buffer, one range.
+
+- [x] **Step 4: Run the tests**
+
+Run: `cd native && cargo test --no-default-features gray`
+Expected: PASS, four tests.
+
+- [x] **Step 5: Commit**
+
+```bash
+git add native/src/font/atlas/gray.rs native/src/font/atlas/mod.rs
+git commit -m "feat(native): add the grayscale glyph atlas"
+```
+
+---
+
+### Task 5: The colour atlas layer
+
+**Files:**
+- Create: `native/src/font/atlas/color.rs`
+- Modify: `native/src/font/atlas/mod.rs`
+
+**Interfaces:**
+- Consumes: `Skyline`, `Rect` (Task 3).
+- Produces:
+  - `pub struct ColorGlyph { pub rect: Rect, pub width: f32, pub height: f32, pub bearing_x: f32, pub bearing_y: f32 }`
+  - `pub struct ColorAtlas` with the same lifecycle as `GrayAtlas`, keyed by `(codepoint, span)`.
+
+- [x] **Step 1: Write the failing tests** — a colour glyph is placed once, a wider glyph gets its own slot, a failed reservation is retried rather than cached as `None`.
+
+- [x] **Step 2: Run them and see them fail** — `cd native && cargo test --no-default-features color`.
+
+- [x] **Step 3: Implement it** — RGBA8 buffer, RGBA skyline, key `(codepoint, span)` from `ColorAtlas.kt:113`.
+
+- [x] **Step 4: Run the tests** — PASS.
+
+- [x] **Step 5: Commit.**
+
+---
+
+### Task 6: Cell records
+
+**Files:**
+- Create: `native/src/renderer/cells.rs`
+- Modify: `native/src/renderer/mod.rs`
+
+**Interfaces:**
+- Consumes: `Damage` (Task 2), `crate::renderer::cell::{CellColors, colors}` (exists).
+- Produces:
+  - `pub const BACKGROUND_BYTES: usize = 20;` `pub const SPRITE_BYTES: usize = 24;` `pub const TRANSPARENT: u32 = 0;`
+  - `pub struct Cells` with `new(columns: u32, rows: u32)`, `resize(&impl GridSource)`, `build_backgrounds(&impl GridSource, &Damage)`, `build_sprites(&Damage, &mut impl SpriteWriter, rebuild_all: bool)`, `backgrounds() -> &[u8]`, `sprites() -> &[u8]`, `sprite_upload() -> Range<usize>`, `sprite_count() -> u32`, `sprites_rebuilt() -> bool`
+  - `pub struct CellRecord { background, underline, strikethrough, overline: u32 }`
+  - `pub trait GridSource { fn columns(&self) -> u32; fn rows(&self) -> u32; fn overscan_above(&self) -> u32; fn first_row_y(&self) -> i32; fn background(&self, index: u32) -> CellRecord; }`
+  - `pub trait SpriteWriter { fn write(&mut self, out: &mut [u8], index: u32, column: u32, grid_row: i32) -> u32; }`
+
+- [x] **Step 1: Write the failing tests** — a row is packed at `row * columns * CELL`, an unchanged row is not rewritten, a resized grid rebuilds every row, a cursor row is packed with the cursor bit.
+
+- [x] **Step 2: Run them and see them fail.**
+
+- [x] **Step 3: Implement** — port `Cells.kt` (`buildBackgroundRow`, `buildSprites`, `rebuildFrom`, `writeRow`), with `GridSource` in place of the JNI `Frame`.
+
+- [x] **Step 4: Run the tests** — PASS.
+
+- [x] **Step 5: Commit.**
+
+---
+
+### Task 7: Size and metrics
+
+**Files:**
+- Create: `native/src/renderer/size.rs`
+- Modify: `native/src/renderer/mod.rs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces:
+  - `pub struct CellMetrics { pub width: f32, pub height: f32 }`
+  - `pub struct SizeInfo` with `new(width: u32, height: u32, cell: CellMetrics)`, `columns() -> u32`, `rows() -> u32`, `is_empty() -> bool`, `step_x()/step_y() -> f32`, `padding_right()/padding_bottom() -> f32`, `projection() -> [f32; 4]`, `with_cell(CellMetrics) -> Self`, `with_zoom_cell(CellMetrics) -> Self`, `with_surface(width, height) -> Self`, `same_grid_as(&SizeInfo) -> bool`
+
+- [x] **Step 1: Write the failing tests** — a viewport divides into whole cells with the remainder as padding, a smaller viewport gives fewer rows, a zero viewport gives an empty grid rather than a division by zero, a cell larger than the surface gives one column, a pinch keeps the grid shape, a surface change drops the sub-row shift.
+- [x] **Step 2–4:** implement, run, pass.
+- [x] **Step 5: Commit.**
+
+---
+
+### Task 8: The shaper run cache
+
+**Files:**
+- Create: `native/src/font/shaper/mod.rs`, `native/src/font/shaper/run.rs`, `native/src/font/shaper/cache.rs`
+- Modify: `native/src/font/mod.rs`
+
+**Interfaces:**
+- Consumes: `crate::font::ShapedGlyph` (exists).
+- Produces:
+  - `pub struct Run { pub start: u32, pub end: u32, pub codepoints: Vec<u32> }` with `length()`, `text()`, `is_shapable()`
+  - `pub fn split(codepoints: &[u32], styles: Option<&[u32]>, cursor: i32) -> Vec<Run>`
+  - `pub fn is_emoji(codepoint: u32) -> bool`, `pub fn can_shape(&[u32]) -> bool`, `pub fn is_trigger(u32) -> bool`, `pub fn run_length(from: u32, limit: u32, joinable: impl FnMut(u32) -> bool) -> u32`, `pub const MAX_CELLS: usize = 32`
+  - `pub struct RunKey { pub text: String, pub size_bits: u32 }` with `new(text, size_px)`
+  - `pub struct ShapedRun { pub glyphs: Vec<ShapedGlyph>, pub width: f32 }` with `from_glyphs(Vec<ShapedGlyph>)`, `empty(cells, advance)`
+  - `pub struct RunCache` with `new(cap)`, `get(&RunKey) -> Option<&ShapedRun>`, `get_or_shape(RunKey, impl FnOnce(&RunKey) -> Vec<ShapedGlyph>) -> &ShapedRun`, `len()`, `is_empty()`, `clear()`
+
+- [x] **Step 1: Write the failing tests** — the same key shapes once (counted through the closure), a different size is a different run, the cache evicts the least recently used past the cap, a blank splits a row, the cursor splits the run around it, `fl`/`st` are broken on purpose, the emoji ranges are sorted and answer by block.
+- [x] **Step 2–4:** implement, run, pass.
+- [x] **Step 5: Commit.**
+
+---
+
+### Task 9: EGL and the GL device
+
+**Files:**
+- Create: `native/src/renderer/gl/mod.rs`, `egl.rs`, `device.rs`, `target.rs`
+- Modify: `native/src/renderer/mod.rs`, `native/Cargo.toml`
+
+**Interfaces:**
+- Consumes: `Backend`, `Options` (Task 1).
+- Produces: `pub struct Gl;` `impl Backend for Gl`, `GlDevice::new(window: *mut ANativeWindow, opts: Options) -> Result<GlDevice, GlError>`, `GlTarget` with `swap(&mut self)`, `size(&self) -> Options`.
+
+- [ ] **Step 1: Add the dependencies** — `glow = "0.18"`, `khronos-egl = "6.0"`, `ndk = "0.9"`, all under `[target.'cfg(target_os = "android")'.dependencies]`.
+- [ ] **Step 2: Write the device test** — a `#[cfg(test)]` test that only checks the config the code asks for (a `GlConfig` value: ES3, RGBA8, no depth), so the choice is pinned on the host.
+- [ ] **Step 3: Implement** — `eglGetPlatformDisplay(EGL_PLATFORM_ANDROID_KHR)`, config with `EGL_OPENGL_ES3_BIT`, context with `EGL_CONTEXT_CLIENT_VERSION = 3`, `glow::Context::from_loader_function(eglGetProcAddress)`, `eglSwapBuffers`, `eglSwapInterval(1)`.
+- [ ] **Step 4: Verify on a device** — black screen, no GL error in logcat, 60 fps. Record the result in the commit message; this step cannot pass on the host.
+- [ ] **Step 5: Commit.**
+
+---
+
+### Task 10: Pipelines and shaders
+
+**Files:**
+- Create: `native/src/renderer/gl/{pipeline,buffer,texture,sampler,shaders}.rs`, `native/src/renderer/shaders/glsl/{common.glsl,cell_bg.f.glsl,cell_text.v.glsl,cell_text.f.glsl,image.v.glsl,image.f.glsl,full_screen.v.glsl,bg_color.f.glsl}`
+- Delete (Kotlin, after Task 13): `render/Shaders.kt`
+
+**Interfaces:**
+- Produces: `pub struct Pipeline { program: glow::Program, uniforms: Uniforms }` with `Pipeline::new(&glow::Context, &str, &str) -> Result<Pipeline, GlError>`, `pub struct Texture { .. }` with `upload(&mut self, data: &[u8], rect: Rect)`.
+
+- [ ] **Step 1: Move the GLSL out of `Shaders.kt` into the `.glsl` files**, split by pass, with `include_str!`. Keep the GLES precision lines.
+- [ ] **Step 2: Write the failing test** — a pure function `uniforms_for(&Attributes) -> Uniforms` is checked for the cell-size and grid-size values; shader compilation itself is device-only.
+- [ ] **Step 3: Implement** compile-with-log, uniform lookup, VAO/VBO RAII with `Drop`, texture parameters `GL_NEAREST` for the grayscale atlas and `GL_LINEAR` for images.
+- [ ] **Step 4: Verify on a device** — the shaders compile on the target GPU; log the driver string.
+- [ ] **Step 5: Commit.**
+
+---
+
+### Task 11: Draw order
+
+**Files:**
+- Create: `native/src/renderer/generic/{mod,draw,cursor,image}.rs`
+- Port from: `render/FrameRenderer.kt` (`draw`, `drawBackgrounds`, `drawForegrounds`, `drawCursor`, `drawBellFlash`, `drawImages`, `ligatureRunAt`, `isShapable`)
+
+**Interfaces:**
+- Consumes: Tasks 2–8, 10.
+- Produces: `pub struct Renderer<B: Backend> { state: State, cells: Cells, atlas: GrayAtlas, color: ColorAtlas, runs: RunCache, backend: B }` with `Renderer::draw(&mut self) -> Result<DrawResult, B::Error>`; `pub struct DrawResult { pub rows: u32, pub glyphs: u32, pub uploaded_bytes: usize }`.
+
+- [ ] **Step 1: Write the failing test** — with a `RecordingBackend`, an empty damage set produces zero draw calls; a cursor-only damage produces exactly one cursor pass and no text pass.
+- [ ] **Step 2–4:** implement the pass order backgrounds → text → colour glyphs → cursor → images, and make the test pass.
+- [ ] **Step 5: Commit.**
+
+---
+
+### Task 12: The render thread
+
+**Files:**
+- Create: `native/src/renderer/thread.rs`, `message.rs`, `health.rs`
+
+**Interfaces:**
+- Produces: `pub enum Message { Resize(Options), Font, Palette(Palette), Cursor(CursorStyle), Draw, Shutdown }`, `RenderThread::spawn(device) -> RenderThread`, `RenderThread::post(&self, msg: Message)`, `RenderThread::join(self)`.
+
+- [ ] **Step 1: Write the failing test** — a posted `Message::Draw` on a recording backend runs exactly one draw; a `Shutdown` ends the loop and joins; a full mailbox drops the oldest `Draw` rather than blocking the UI thread.
+- [ ] **Step 2–4:** implement with `Mutex<VecDeque<Message>>` + `Condvar`, one draw per wake.
+- [ ] **Step 5: Commit.**
+
+---
+
+### Task 13: The JNI surface
+
+**Files:**
+- Create: `native/src/jni/renderer.rs`
+- Modify: `native/src/jni/mod.rs`, `android/terminal/.../NativeRenderer.kt`
+
+**Interfaces:**
+- Produces the eight functions named in the design review: `nativeRendererCreate`, `Resize`, `Draw`, `SetFont`, `SetPalette`, `SetCursor`, `SurfaceLost`, `Destroy`.
+
+- [ ] **Step 1: Write the declaration check** — `tools/check-jni-symbols.py` must pass with the new declarations.
+- [ ] **Step 2: Implement** with `catch_unwind` on every entry point and `ANativeWindow_fromSurface`.
+- [ ] **Step 3: Verify on a device** — the terminal draws through the new path behind a build flag.
+- [ ] **Step 4: Commit.**
+
+---
+
+### Task 14: Remove the Kotlin renderer
+
+**Files:**
+- Delete: `render/{FrameRenderer,RenderThread,Shaders,Cells,EglCore,ScreenBackgroundPass,RenderClock,FrameReport}.kt`, `font/{TextAtlas,ColorAtlas,Skyline,RunSplitter,LigaturePolicy,Emoji,GlyphMask,GlyphMetrics}.kt`, `gl/*`, `protocol/*`, `native/NativeFont.kt`
+- Modify: `TerminalSurface.kt`, `docs/ARCHITECTURE.md`
+
+- [ ] **Step 1:** delete only after the device check in Task 13 passes on a real terminal session.
+- [ ] **Step 2:** update `docs/ARCHITECTURE.md`'s renderer section and module map.
+- [ ] **Step 3:** `cd android && ./gradlew :terminal:test spotlessCheck` and `cd native && cargo test --no-default-features`.
+- [ ] **Step 4: Commit.**
+
+## Self-Review
+
+- **Coverage:** every Kotlin file listed in the review's migration table has a task that owns it (Tasks 2–8, 11–14). `FrameReport` folds into `health.rs` (Task 12), `RenderClock` into `thread.rs` (Task 12), `SizeInfo` into Task 7.
+- **Order:** Tasks 1–8 are host-testable and need no device; 9–14 need a phone. Nothing depends on a later task.
+- **Types:** `Rect`, `Options`, `Damage`, `Cells`, `GridSource`, `RunKey`, `DrawResult`, `Message` are defined once, in the task that first needs them, and referenced by the same name afterwards.
+- **Open by design:** the exact shader bodies are not in this plan; they are moved verbatim from `Shaders.kt` in Task 10 so the picture cannot change.
