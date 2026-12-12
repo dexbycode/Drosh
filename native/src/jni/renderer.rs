@@ -30,6 +30,7 @@ use jni::sys::{jclass, jfloat, jint, jlong, jobject, JNIEnv as RawEnv};
 use jni::JNIEnv;
 
 use crate::renderer::backend::{Backend as _, Options};
+use crate::renderer::size::CellMetrics;
 use crate::renderer::generic::cursor::{Cursor, CursorShape};
 use crate::renderer::generic::{DrawResult, State};
 use crate::renderer::gl::{GlBackend, GlConfig, GlError};
@@ -213,7 +214,14 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
             return 0;
         }
 
-        let size = Options { width: width as u32, height: height as u32, scale };
+        // The cell is set by the font, which is not wired into this path yet: the
+        // surface is measured and the grid comes later.
+        let size = Options {
+            width: width as u32,
+            height: height as u32,
+            scale,
+            cell: CellMetrics::default(),
+        };
         match RenderThread::spawn(SurfaceTarget::new(window as usize, size)) {
             Ok(thread) => {
                 log::info!(
@@ -250,9 +258,12 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
         if width <= 0 || height <= 0 || scale <= 0.0 {
             return;
         }
-        renderer
-            .thread
-            .post(Message::Resize(Options { width: width as u32, height: height as u32, scale }));
+        renderer.thread.post(Message::Resize(Options {
+            width: width as u32,
+            height: height as u32,
+            scale,
+            cell: CellMetrics::default(),
+        }));
     });
 }
 

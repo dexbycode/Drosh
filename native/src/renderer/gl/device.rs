@@ -27,6 +27,7 @@ use khronos_egl as egl;
 
 use super::config::GlConfig;
 use super::egl::Egl;
+use super::passes::Passes;
 use super::target::GlTarget;
 use crate::renderer::backend::{Backend, Options, Pass, PassReport};
 
@@ -110,6 +111,8 @@ pub struct GlBackend {
     driver: DriverInfo,
     target: Option<GlTarget>,
     options: Options,
+    /// The programs and buffers, made on the first draw with a current context.
+    passes: Option<Passes>,
 }
 
 // SAFETY: a backend is moved once, from the thread that made it to the render
@@ -142,7 +145,7 @@ impl GlBackend {
             driver.renderer,
             driver.vendor
         );
-        Ok(Self { egl, gl, driver, target: None, options: Options::default() })
+        Ok(Self { egl, gl, driver, target: None, options: Options::default(), passes: None })
     }
 
     /// Create the window surface and make it current.
@@ -155,7 +158,7 @@ impl GlBackend {
         self.detach();
         let target = unsafe { self.egl.create_target(window) }?;
         let (width, height) = target.size();
-        self.options = Options { width, height, scale: self.options.scale };
+        self.options = Options { width, height, ..self.options };
         self.target = Some(target);
         Ok(())
     }
@@ -218,14 +221,30 @@ impl Backend for GlBackend {
         }
     }
 
-    /// The passes are not wired to GL yet.
+    /// Draw one pass with the programs and buffers the context made.
     ///
-    /// Task 10 built the programs, the buffers, the textures and the samplers;
-    /// binding them to these passes is the next piece of work, and it needs a
-    /// device to see. Until then this refuses loudly: a backend that silently
-    /// drew nothing would be a black screen with no line in logcat saying why.
+    /// With no surface attached this draws nothing: a pass drawn into a window
+    /// that has gone is not a frame, and the swap that would follow it is the
+    /// "wiped to the clear colour" bug this design exists to avoid.
     fn draw(&mut self, pass: Pass<'_>) -> Result<PassReport, Self::Error> {
-        Err(GlError::Gl(format!("the GL {} pass is not wired up yet", pass.name())))
+        if self.target.is_none() {
+            return Ok(PassReport::default());
+        }
+        // The programs need a current context, so they are made on the first
+        // frame that has a surface rather than with the backend.
+        if self.passes.is_none() {
+            self.passes = Some(Passes::new(&self.gl)?);
+        }
+
+        let (width, height) = (self.options.width, self.options.height);
+        unsafe { self.gl.viewport(0, 0, width as i32, height as i32) };
+
+        let options = self.options;
+        match self.passes.as_mut() {
+            Some(passes) => passes.draw(&self.gl, options, pass),
+            // Just made it; the branch above guarantees it.
+            None => Ok(PassReport::default()),
+        }
     }
 }
 
