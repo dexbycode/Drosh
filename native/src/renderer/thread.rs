@@ -62,6 +62,9 @@ pub trait Target: Send + 'static {
     /// The values a frame is drawn with changed.
     fn set_state(&mut self, state: State) -> Result<(), Self::Error>;
 
+    /// The surface is gone. Everything that does not belong to it stays.
+    fn surface_lost(&mut self) -> Result<(), Self::Error>;
+
     /// Draw one frame.
     fn draw(&mut self) -> Result<DrawResult, Self::Error>;
 
@@ -204,6 +207,7 @@ fn run<T: Target>(mut target: T, shared: Arc<Shared>, health: Health) {
             Message::Resize(options) => report(&health, target.resize(options), "resize"),
             Message::Rebuild => report(&health, target.rebuild(), "rebuild"),
             Message::State(state) => report(&health, target.set_state(state), "set state"),
+            Message::SurfaceLost => report(&health, target.surface_lost(), "surface lost"),
         }
     }
 }
@@ -262,6 +266,11 @@ mod tests {
 
         fn set_state(&mut self, _state: State) -> Result<(), Self::Error> {
             self.record("state");
+            Ok(())
+        }
+
+        fn surface_lost(&mut self) -> Result<(), Self::Error> {
+            self.record("surface lost");
             Ok(())
         }
 

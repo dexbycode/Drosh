@@ -13,6 +13,9 @@ use jni::JNIEnv;
 pub mod font;
 pub mod input;
 pub mod pty;
+// The renderer's boundary: a surface, a size, the cursor. It reads no frames
+// yet, so it shares nothing with the session's entry points.
+pub mod renderer;
 pub mod rootfs;
 pub mod search;
 pub mod selection;

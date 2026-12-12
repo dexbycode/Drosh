@@ -416,12 +416,19 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 - Modify: `native/src/jni/mod.rs`, `android/terminal/.../NativeRenderer.kt`
 
 **Interfaces:**
-- Produces the eight functions named in the design review: `nativeRendererCreate`, `Resize`, `Draw`, `SetFont`, `SetPalette`, `SetCursor`, `SurfaceLost`, `Destroy`.
+- Produces the eight functions named in the design review: `nativeRendererCreate`, `Resize`, `Draw`, `SetFont`, `SetPalette`, `SetCursor`, `SurfaceLost`, `Destroy`, declared in Kotlin as `NativeRenderer` (`dev.drosh.terminal.engine.native`).
 
-- [ ] **Step 1: Write the declaration check** — `tools/check-jni-symbols.py` must pass with the new declarations.
-- [ ] **Step 2: Implement** with `catch_unwind` on every entry point and `ANativeWindow_fromSurface`.
-- [ ] **Step 3: Verify on a device** — the terminal draws through the new path behind a build flag.
-- [ ] **Step 4: Commit.**
+**Decisions:**
+- The handle is a `Box<RendererHandle>`: the render thread plus the `ANativeWindow` reference plus the app's `State`. Every state call sends the whole `State`, so a cursor call cannot blank the background it was set with.
+- The EGL context is created on the render thread, on the first message that needs it, not in `create`. A context belongs to the thread that makes it current.
+- `Message::SurfaceLost` and `Target::surface_lost` are new: the window goes, the context and the atlas stay.
+- `create`, `resize`, `setState`, `surfaceLost` and `destroy` are real. `draw` and `setFont` refuse with a named error: the frame producer (engine grid → `Renderer` passes) is not written yet, and a silent black window explains nothing.
+- `ANativeWindow_fromSurface` needs `libandroid.so`, so `build.rs` links it for Android targets.
+
+- [x] **Step 1: Write the declaration check** — `tools/check-jni-symbols.py` passes: 89 symbols line up (was 81).
+- [~] **Step 2: Implement** with `catch_unwind` on every entry point and `ANativeWindow_fromSurface`. **Open: `draw` and `setFont` need the frame producer.** The Rust file cannot be compiled on this machine: the `engine` feature needs the NDK sysroot for bindgen, and there is no NDK here.
+- [ ] **Step 3: Verify on a device** — the terminal draws through the new path behind a build flag. **Not done: no device.**
+- [x] **Step 4: Commit.**
 
 ---
 

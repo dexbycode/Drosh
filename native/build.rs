@@ -109,5 +109,9 @@ fn main() {
     // Android's log is called from the JNI layer; a build for the host has none.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
         println!("cargo:rustc-link-lib=dylib=log");
+        // `ANativeWindow_fromSurface`: the renderer's boundary turns the Kotlin
+        // `Surface` into the window EGL draws into. The function is in the always
+        // present `libandroid.so`, not in `libEGL.so`.
+        println!("cargo:rustc-link-lib=dylib=android");
     }
 }
