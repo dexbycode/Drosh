@@ -52,6 +52,12 @@ pub enum Message {
     /// cursor drawn in the old colour on the new background is a torn frame like
     /// any other.
     State(State),
+    /// The surface is gone — the view was destroyed or the activity stopped.
+    ///
+    /// The context and everything drawn from it stay alive: a surface that comes
+    /// back is a keyboard opening or a rotation, and rebuilding the atlas for one
+    /// is a black frame the user sees.
+    SurfaceLost,
     /// Draw one frame and show it.
     Draw,
     /// Stop the thread. The last message it reads.
@@ -65,6 +71,7 @@ impl Message {
             Self::Resize(_) => "resize",
             Self::Rebuild => "rebuild",
             Self::State(_) => "state",
+            Self::SurfaceLost => "surface lost",
             Self::Draw => "draw",
             Self::Shutdown => "shutdown",
         }
