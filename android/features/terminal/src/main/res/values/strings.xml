@@ -21,6 +21,9 @@
   <string name="terminal_preparing">Preparing…</string>
   <string name="terminal_ready">Ready</string>
   <string name="topbar_sessions">Sessions</string>
+  <string name="topbar_open_sessions">Sessions</string>
+  <string name="topbar_show_keyboard">Show keyboard</string>
+  <string name="topbar_hide_keyboard">Hide keyboard</string>
   <string name="topbar_all_sessions">All sessions</string>
   <string name="topbar_more_actions">More actions</string>
   <string name="topbar_refresh">Refresh terminal</string>
