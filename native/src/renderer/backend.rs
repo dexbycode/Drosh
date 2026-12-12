@@ -29,6 +29,7 @@ use std::ops::Range;
 use super::cells::Cells;
 use super::damage::Damage;
 use super::generic::cursor::Cursor;
+use super::size::CellMetrics;
 
 /// The size and scale a backend draws into.
 ///
@@ -44,11 +45,19 @@ pub struct Options {
     pub height: u32,
     /// Device pixels per logical pixel. Used for hairlines, not for layout.
     pub scale: f32,
+    /// The cell the font measured, in pixels.
+    ///
+    /// A backend draws in cells: the projection maps pixels, and the cell is what
+    /// turns a grid position into pixels. It travels with the surface because the
+    /// two are read together, and a backend that guessed one from the other would
+    /// put every glyph a fraction off its cell on the phone whose font differs from
+    /// the one it was written on.
+    pub cell: CellMetrics,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { width: 0, height: 0, scale: 1.0 }
+        Self { width: 0, height: 0, scale: 1.0, cell: CellMetrics::default() }
     }
 }
 
@@ -205,7 +214,7 @@ mod tests {
     #[test]
     fn a_backend_reports_the_size_it_was_asked_for() {
         let mut backend = NullBackend::default();
-        let options = Options { width: 1080, height: 2400, scale: 2.75 };
+        let options = Options { width: 1080, height: 2400, scale: 2.75, ..Options::default() };
         backend.resize(options).unwrap();
 
         assert_eq!(backend.options().width, 1080);
@@ -215,9 +224,12 @@ mod tests {
     #[test]
     fn a_new_size_replaces_the_old_one_rather_than_adding_to_it() {
         let mut backend = NullBackend::default();
-        backend.resize(Options { width: 100, height: 100, scale: 1.0 }).unwrap();
-        backend.resize(Options { width: 200, height: 50, scale: 3.0 }).unwrap();
+        backend.resize(Options { width: 100, height: 100, scale: 1.0, ..Options::default() }).unwrap();
+        backend.resize(Options { width: 200, height: 50, scale: 3.0, ..Options::default() }).unwrap();
 
-        assert_eq!(backend.options(), Options { width: 200, height: 50, scale: 3.0 });
+        assert_eq!(
+            backend.options(),
+            Options { width: 200, height: 50, scale: 3.0, ..Options::default() }
+        );
     }
 }

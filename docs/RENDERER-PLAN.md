@@ -383,7 +383,9 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 
 - [x] **Step 1: Write the failing test** — with a `RecordingBackend`, a frame with no damage draws nothing; a cursor-only frame draws one cursor pass and no text pass; a full frame draws the passes in order; damage does not outlive its frame.
 - [x] **Step 2–4:** implement the pass order surface → pictures(1) → backgrounds → pictures(2) → text → pictures(3) → colour glyphs → cursor → bell, and make the tests pass.
-- [ ] **Step 5: Wire the passes to GL.** `GlBackend::draw` refuses with "the GL *pass* is not wired up yet", so a device run fails loudly rather than drawing nothing. **Open: needs a device to check.**
+- [x] **Step 5a: Wire the passes to GL** — `renderer/gl/passes.rs`. Drawn: the surface (one triangle over the viewport), the cell backgrounds (one instanced quad per cell, from the 20-byte records) and the cursor (one quad, filled or hollow). `Options` now carries the cell, because a backend that guessed it from the surface would put every glyph a fraction off its cell.
+- [ ] **Step 5b: The rest of the passes.** Text refuses (named error) while there is no glyph atlas to sample; colour glyphs, pictures and the bell draw nothing: their data is not ported yet. **Open.**
+- [ ] **Step 5c: Verify on a device** — the surface colour, a grid of cells and a cursor on a phone. **Not done: no device here.**
 - [x] **Step 6: Commit.**
 
 ---

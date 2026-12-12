@@ -26,6 +26,8 @@ pub mod device;
 #[cfg(target_os = "android")]
 pub mod egl;
 #[cfg(target_os = "android")]
+pub mod passes;
+#[cfg(target_os = "android")]
 pub mod pipeline;
 #[cfg(target_os = "android")]
 pub mod sampler;
