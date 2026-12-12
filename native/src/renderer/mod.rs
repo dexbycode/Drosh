@@ -20,7 +20,10 @@ pub mod cells;
 pub mod damage;
 pub mod generic;
 pub mod gl;
+pub mod health;
+pub mod message;
 pub mod size;
+pub mod thread;
 // The rest reads the engine's render state, so it only exists with the engine.
 // The cell rules and the preview rasterizer are the parts the tests build, and
 // they stay engine-free.
@@ -41,6 +44,9 @@ pub use frame::FrameSource;
 pub use backend::{Backend, Options, Pass, PassReport};
 pub use generic::{DrawResult, Renderer, State};
 pub use gl::GlConfig;
+pub use health::Health;
+pub use message::{Mailbox, Message, MAILBOX};
+pub use thread::{RenderThread, Target};
 
 /// What went wrong while producing a frame.
 #[derive(Debug)]
