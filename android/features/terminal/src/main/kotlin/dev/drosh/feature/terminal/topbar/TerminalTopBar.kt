@@ -15,6 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +77,8 @@ import kotlinx.coroutines.delay
  * ## The layout
  *
  * ```
- * [grid] name · dir ··· 14:32 ▮ [keyboard ⋮]
+ * [grid] name                14:32 ▮ [keyboard ⋮]
+ *        ~/dir
  * ```
  *
  * Four things a user reaches for while a shell is on screen, in the order they
@@ -152,9 +153,6 @@ private val TEXT_SHADOW_GRADIENT = Brush.verticalGradient(
     0.65f to Color.Black.copy(alpha = 0.22f),
     1f to Color.Black.copy(alpha = 0f),
 )
-
-/** How wide the name may grow before the directory is dropped instead. */
-private const val NAME_PILL_MAX_DP = 260
 
 @Composable
 fun TerminalTopBar(
@@ -269,11 +267,15 @@ fun TerminalTopBar(
             val rowOffset = if (canHide) ROW_TOP_OFFSET_DP.dp else statusBarH + BAR_TOP_OFFSET_DP.dp
             var moreExpanded by remember { mutableStateOf(false) }
 
+            // The shade starts at the screen's own top edge (y = 0), not at
+            // the row: with the status-bar space above the pills left
+            // unshaded, the dark band began mid-air and the row looked like
+            // it was floating under a cut-off shadow. The band runs from the
+            // top edge to a little below the pills.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = rowOffset)
-                    .height(statusBarH + BAR_ROW_HEIGHT + BAR_TOP_OFFSET_DP.dp)
+                    .height(rowOffset + BAR_ROW_HEIGHT + BAR_TOP_OFFSET_DP.dp + BAR_BOTTOM_OFFSET_DP.dp)
                     .background(TEXT_SHADOW_GRADIENT),
             ) {}
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -327,46 +329,52 @@ fun TerminalTopBar(
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
                     ) {
-                        Text(
-                            text = activeName ?: stringResource(R.string.topbar_sessions),
-                            color = PILL_CONTENT,
-                            fontFamily = LocalFontSet.current.sans,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = NAME_PILL_MAX_DP.dp),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = activeName ?: stringResource(R.string.topbar_sessions),
+                                color = PILL_CONTENT,
+                                fontFamily = LocalFontSet.current.sans,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                lineHeight = 16.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (clock.isNotEmpty()) {
+                                Text(
+                                    text = clock,
+                                    color = PILL_CONTENT.copy(alpha = 0.82f),
+                                    fontFamily = LocalFontSet.current.sans,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                            if (level >= 0) {
+                                BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.82f))
+                            }
+                        }
                         if (startDirectory.isNotBlank()) {
                             Text(
                                 text = shortPath(startDirectory),
                                 color = PILL_CONTENT.copy(alpha = 0.52f),
                                 fontFamily = LocalFontSet.current.mono,
                                 fontSize = 11.sp,
+                                lineHeight = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                        } else {
-                            Spacer(Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (clock.isNotEmpty()) {
-                            Text(
-                                text = clock,
-                                color = PILL_CONTENT.copy(alpha = 0.82f),
-                                fontFamily = LocalFontSet.current.sans,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                            )
-                        }
-                        if (level >= 0) {
-                            BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.82f))
                         }
                     }
                 }
