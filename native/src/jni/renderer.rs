@@ -50,7 +50,7 @@ extern "C" {
 /// What Kotlin holds, as a `jlong`: a pointer to this.
 struct RendererHandle {
     /// The render thread, which owns the context and the buffers.
-    thread: RenderThread<SurfaceTarget>,
+    thread: RenderThread,
     /// The window the surface became, kept so its reference can be released.
     window: usize,
     /// What the app last asked for, as one value.
@@ -152,7 +152,7 @@ impl Target for SurfaceTarget {
 }
 
 /// The handle behind a `jlong`, or `None` when it is not one.
-fn handle(handle: jlong) -> Option<&'static RendererHandle> {
+fn lookup(handle: jlong) -> Option<&'static RendererHandle> {
     if handle <= 0 {
         return None;
     }
@@ -246,7 +246,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     scale: jfloat,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = handle(handle) else { return };
+        let Some(renderer) = lookup(handle) else { return };
         if width <= 0 || height <= 0 || scale <= 0.0 {
             return;
         }
@@ -263,7 +263,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     handle: jlong,
 ) {
     let _ = catch_unwind(|| {
-        if let Some(renderer) = handle(handle) {
+        if let Some(renderer) = lookup(handle) {
             renderer.thread.post(Message::Draw);
         }
     });
@@ -277,7 +277,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     size_px: jfloat,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = handle(handle) else { return };
+        let Some(renderer) = lookup(handle) else { return };
         if size_px <= 0.0 {
             return;
         }
@@ -294,7 +294,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     foreground: jint,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = handle(handle) else { return };
+        let Some(renderer) = lookup(handle) else { return };
         // The background is the surface's own colour; the foreground is what a
         // cell with no colour of its own is painted with. Only the surface colour
         // is used today: the frame producer that reads the foreground is not wired
@@ -315,7 +315,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     colour_argb: jint,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = handle(handle) else { return };
+        let Some(renderer) = lookup(handle) else { return };
         if column < 0 {
             return;
         }
@@ -331,7 +331,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     handle: jlong,
 ) {
     let _ = catch_unwind(|| {
-        if let Some(renderer) = handle(handle) {
+        if let Some(renderer) = lookup(handle) {
             renderer.thread.post(Message::SurfaceLost);
         }
     });

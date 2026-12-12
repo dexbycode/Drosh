@@ -112,6 +112,13 @@ pub struct GlBackend {
     options: Options,
 }
 
+// SAFETY: a backend is moved once, from the thread that made it to the render
+// thread, and only before any GL call: the context is created not-current and is
+// made current on the thread that draws. After the move exactly one thread touches
+// it. `khronos-egl`'s `Display` is a raw pointer and so is not `Send` on its own,
+// which is the only reason this impl exists.
+unsafe impl Send for GlBackend {}
+
 impl GlBackend {
     /// Bring up EGL and a GLES context, with no surface yet.
     ///
