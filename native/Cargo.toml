@@ -60,6 +60,22 @@ tar = "=0.4.46"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
+# The graphics API. Android only: the host's test run is the renderer's rules,
+# and a rule does not need a GPU.
+[target.'cfg(target_os = "android")'.dependencies]
+# OpenGL ES calls, behind function pointers. Ghostty uses `zig-opengl` for the
+# same job; this is the maintained Rust equivalent, and it loads through
+# `eglGetProcAddress`, which is the only loader Android guarantees.
+glow = "0.18"
+# The context itself. Ghostty's `gl.egl` module is the same layer.
+#
+# Dynamic, not static: the `static` feature asks pkg-config to find libEGL at
+# build time, and a cross-compiled NDK build has no pkg-config file to find.
+# `libEGL.so` is on every Android device, so loading it at runtime is the
+# honest description of the dependency. The default version features stay on:
+# `EGL1_4` is the API this code names.
+khronos-egl = { version = "6.0", features = ["dynamic"] }
+
 [build-dependencies]
 # The engine's ABI is described by the headers that ship next to it. Generating
 # the bindings from those headers is what keeps the two sides from drifting;
