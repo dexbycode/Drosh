@@ -18,6 +18,7 @@ pub mod backend;
 pub mod cell;
 pub mod cells;
 pub mod damage;
+pub mod generic;
 pub mod gl;
 pub mod size;
 // The rest reads the engine's render state, so it only exists with the engine.
@@ -37,7 +38,8 @@ pub mod wire;
 #[cfg(feature = "engine")]
 pub use frame::FrameSource;
 
-pub use backend::{Backend, Options};
+pub use backend::{Backend, Options, Pass, PassReport};
+pub use generic::{DrawResult, Renderer, State};
 pub use gl::GlConfig;
 
 /// What went wrong while producing a frame.

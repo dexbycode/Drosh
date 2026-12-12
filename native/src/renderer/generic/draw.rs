@@ -1,0 +1,82 @@
+//! One frame, drawn.
+//!
+//! The sequence is [`Renderer::draw`]'s whole job: build the buffers the changed
+//! rows need, then ask the backend for the passes in the one order a terminal
+//! can be painted in. Everything that is a *decision* — which rows, which
+//! colours, which shape — lives in the files around this one; what is here is the
+//! order, and the order is the picture.
+
+use crate::renderer::backend::{Backend, ImageLayer, Pass};
+use crate::renderer::cells::{GridSource, SpriteWriter};
+
+use super::{DrawResult, Renderer};
+
+impl<B: Backend> Renderer<B> {
+    /// Draw the frame `source` describes, writing its glyphs through `writer`.
+    ///
+    /// Returns what the frame was made of. The damage is cleared whatever the
+    /// result: a row that failed to draw is not a row to draw again forever, and a
+    /// backend that failed has already told the caller.
+    pub fn draw(
+        &mut self,
+        source: &impl GridSource,
+        writer: &mut impl SpriteWriter,
+    ) -> Result<DrawResult, B::Error> {
+        let Self { state, cells, damage, rebuild_all, content_dirty, backend } = self;
+
+        // The grid and the damage array follow each other: a row that exists in
+        // one and not the other is a row drawn from whatever was left in it.
+        cells.resize(source);
+        damage.resize(cells.rows());
+
+        let rebuild = std::mem::take(rebuild_all);
+        let content = std::mem::take(content_dirty) || rebuild;
+
+        if damage.is_empty() && !content {
+            return Ok(DrawResult::default());
+        }
+
+        if !damage.is_empty() {
+            cells.build_backgrounds(source, damage);
+        }
+        // The glyphs are built only when a cell changed: a cursor blinking marks
+        // its row for the background pass, and rebuilding the whole row's sprites
+        // for a picture that cannot have changed is the walk that made a blink
+        // cost a frame.
+        if content {
+            cells.build_sprites(damage, writer, rebuild);
+        }
+
+        let mut result = DrawResult { rows: damage.count() as u32, ..DrawResult::default() };
+
+        result.add(backend.draw(Pass::Surface { colour: state.surface })?);
+
+        // Ghostty's picture layers, around the passes they belong between.
+        result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowBackground })?);
+        result.add(backend.draw(Pass::Backgrounds { cells, damage })?);
+        result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowText })?);
+
+        if content {
+            let upload = cells.sprite_upload();
+            let report = backend.draw(Pass::Text { cells, upload: upload.clone() })?;
+            result.glyphs = report.drawn;
+            result.uploaded_bytes = upload.len();
+            result.add(report);
+        }
+
+        result.add(backend.draw(Pass::Images { layer: ImageLayer::AboveText })?);
+
+        if state.color_glyphs {
+            result.add(backend.draw(Pass::ColorGlyphs)?);
+        }
+        if let Some(cursor) = &state.cursor {
+            result.add(backend.draw(Pass::Cursor { cursor })?);
+        }
+        if state.bell_alpha > 0.0 {
+            result.add(backend.draw(Pass::Bell { alpha: state.bell_alpha })?);
+        }
+
+        damage.clear();
+        Ok(result)
+    }
+}
