@@ -2655,17 +2655,36 @@ class TerminalSessionCoordinator(
      * Null when the path is not a directory the guest can list — the caller
      * shows that as "no suggestions" rather than as an empty directory.
      */
-    suspend fun listGuestDirectories(path: String): List<String>? {
+    suspend fun listGuestDirectories(path: String): List<String>? =
+        listGuestEntries(path)
+            ?.filter { it.isDirectory }
+            ?.map { it.name }
+
+    /**
+     * One directory in the guest, files and folders alike.
+     *
+     * The same `ls -1p` the directory picker uses: the trailing slash is `-p`'s
+     * own mark, so whether an entry is a folder comes from the shell rather
+     * than from a second `stat` per line. Null means the listing failed — a
+     * path that does not exist, a guest that is not up — which is a different
+     * answer from "empty", and the sheet says so.
+     */
+    suspend fun listGuestEntries(path: String): List<GuestEntry>? {
         val dir = path.trim().takeIf { it.startsWith("/") } ?: return null
         val result = executeCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L)
         if (result !is ToolResult.Success) return null
         return result.output.lineSequence()
             .map { it.trim() }
-            .filter { it.endsWith("/") && it != "./" && it != "../" }
-            .map { it.removeSuffix("/") }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .sorted()
+            .filter { it.isNotEmpty() && it != "./" && it != "../" }
+            .map { line ->
+                val directory = line.endsWith("/")
+                GuestEntry(name = line.removeSuffix("/"), isDirectory = directory)
+            }
+            .filter { it.name.isNotEmpty() }
+            .distinctBy { it.name }
+            // Folders first, then by name, which is the order a file browser
+            // uses: the thing you are looking for is usually a folder.
+            .sortedWith(compareByDescending<GuestEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
             .toList()
     }
 
@@ -2804,63 +2823,3 @@ internal fun chromeIsAtLiveEdge(topRow: Int, wasAtLiveEdge: Boolean): Boolean = 
     // Between the two: hold still.
     else -> wasAtLiveEdge
 }
-
-/**
- * Whether the top chrome is collapsed: the system status bar hidden and the pill
- * row flush with the top of the screen, in the space it vacated.
- *
- * The whole rule.
- *
- *  - **Up** — the viewport is in the scrollback, a session nobody has scrolled
- *    yet, or a TUI owns the terminal. The app goes fullscreen, the pill row moves
- *    up into the band the status bar vacated, and the grid's top padding shrinks to
- *    that band.
- *  - **At the live edge** — the prompt, once the user has actually scrolled and
- *    come back. The status bar is back and the row sits below it at
- *    `statusBarH + 10dp`, floating over the output.
- *
- * **A session that has never been scrolled opens up.** It is not at the live edge
- * in any sense the user can observe -- there is nothing to have come back to. So
- * `hasScrolled` is its own piece of state, and a freshly opened terminal, or one
- * returned to by switching sessions, starts fullscreen.
- *  - **A TUI** (nano, vim, htop) draws fullscreen and has no scrollback, so it is
- *    always collapsed. Stated rather than left implicit because it is the case
- *    where a clock over somebody else's fullscreen interface is most in the way.
- *
- * Dead zone of zero was tried first and is not what this is: one row of movement
- * is one transition, and `mTopRow` is an integer, so there is no half state to
- * resolve. The dead zone is hysteresis — it holds the previous answer between the
- * two thresholds, which is what stops a slow drag from moving the bar several
- * times.
- *
- * @param topRow the focused terminal's first visible row.
- * @param wasAtLiveEdge the hysteresis input [chromeIsAtLiveEdge] resolves from.
- * @param tuiActive the focused pane is showing the alternate screen buffer.
- * @param hasScrolled the user has moved this terminal's viewport at all. False
- *   opens a session collapsed, which is the state a new session is meant to be in.
- */
-fun chromeCollapsed(
-    topRow: Int,
-    wasAtLiveEdge: Boolean,
-    tuiActive: Boolean,
-    hasScrolled: Boolean,
-): Boolean = tuiActive || !hasScrolled || !chromeIsAtLiveEdge(topRow, wasAtLiveEdge)
-
-/**
- * Whether the top chrome is collapsed, from the answer the manager already has.
- *
- * The overload above needs the raw row because that row is what applies the
- * dead zone. The manager applies [chromeIsAtLiveEdge] itself on every scroll and
- * publishes the outcome as `isAtLiveEdge`, which is the same value by
- * construction: the function is idempotent, so re-deriving it from the row it
- * was derived from cannot disagree.
- *
- * Reading that row in the UI is what this exists to avoid. It changes once per
- * row of a fling, and a screen that reads it recomposes per row — both panes,
- * the key bar, the top bar — to arrive at a boolean it already had.
- */
-fun chromeCollapsed(
-    atLiveEdge: Boolean,
-    tuiActive: Boolean,
-    hasScrolled: Boolean,
-): Boolean = tuiActive || !hasScrolled || !atLiveEdge

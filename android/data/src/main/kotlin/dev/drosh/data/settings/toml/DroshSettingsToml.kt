@@ -16,6 +16,7 @@ import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.ThemePalette
+import dev.drosh.domain.settings.TopBarMode
 import dev.drosh.domain.terminal.PanePresentation
 
 /**
@@ -62,7 +63,13 @@ internal object DroshSettingsToml {
             putFloat("terminal", "line_height", lineHeight)
             putInt("terminal", "scrollback_lines", scrollbackLines)
             putBoolean("terminal", "dim_inactive_panes", dimInactivePanes)
-            putBoolean("terminal", "immersive", immersive)
+            // The old `immersive` boolean is gone: one switch could not say the
+            // three things the row does now. It is still *read* (below) so an
+            // existing file keeps the behaviour it had, and it is not written,
+            // so the file stops carrying two answers to one question.
+            putString("terminal", "top_bar_mode", topBarMode.tomlName)
+            putBoolean("terminal", "glass_top_bar", glassTopBar)
+            putInt("terminal", "glass_blur_dp", glassBlurDp)
             putString("terminal", "theme_id", themeId)
         }
         with(settings.background) {
@@ -204,7 +211,23 @@ internal object DroshSettingsToml {
                     base.terminal.scrollbackLines,
                 ).coerceIn(0, TerminalSettings.MAX_SCROLLBACK_LINES),
                 dimInactivePanes = document.getBoolean("terminal", "dim_inactive_panes", base.terminal.dimInactivePanes),
-                immersive = document.getBoolean("terminal", "immersive", base.terminal.immersive),
+                topBarMode = TopBarMode.fromToml(document.getStringOrNull("terminal", "top_bar_mode"))
+                    // Files written before the three modes carried one boolean.
+                    // On meant the row went away while a TUI owned the screen,
+                    // which is what [TopBarMode.Hybrid] does; off meant it never
+                    // went anywhere. An absent key reads as the default, so a
+                    // fresh file cannot land on the wrong side of this.
+                    ?: if (document.getBoolean("terminal", "immersive", true)) {
+                        TopBarMode.Hybrid
+                    } else {
+                        TopBarMode.Pinned
+                    },
+                glassTopBar = document.getBoolean("terminal", "glass_top_bar", base.terminal.glassTopBar),
+                glassBlurDp = document.getInt("terminal", "glass_blur_dp", base.terminal.glassBlurDp)
+                    .coerceIn(
+                        TerminalSettings.MIN_GLASS_BLUR_DP,
+                        TerminalSettings.MAX_GLASS_BLUR_DP,
+                    ),
                 themeId = document.getString("terminal", "theme_id", base.terminal.themeId),
                 palette = readPalette(document, base.terminal.palette),
             ),

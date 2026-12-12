@@ -34,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -59,15 +58,15 @@ import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.terminal.PaneSlot
 import dev.drosh.feature.terminal.R
-import dev.drosh.feature.terminal.topbar.TOP_BAR_BACKDROP_STRIP
+import dev.drosh.feature.terminal.topbar.GlassSpec
+import dev.drosh.feature.terminal.topbar.TOP_BAR_GLASS_STRIP
 import dev.drosh.feature.terminal.topbar.TerminalTool
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
-import dev.drosh.feature.terminal.topbar.rememberTerminalBackdrop
+import dev.drosh.feature.terminal.topbar.rememberTerminalSnapshot
 import dev.drosh.terminal.engine.native.NativeSearch
 import dev.drosh.terminal.session.GhosttySession
 import dev.drosh.terminal.session.GhosttyTerminal
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.terminal.session.chromeCollapsed
 import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
@@ -161,65 +160,21 @@ internal fun ReadyScreen(
         if (secondary !in liveSessionIds) paneLayoutViewModel.closeSplit()
     }
 
-    // Root-space bounds of the focused pane's terminal view, so the top bar can
-    // find the slice of it that sits behind a pill. Only the focused pane reports:
-    // the bar samples one terminal to blur behind itself, and there is no
-    // sensible answer while two are on screen.
-    var terminalBounds by remember { mutableStateOf<Rect?>(null) }
-
-    // ── Chrome: fullscreen up in the scrollback, normal at the live edge ───────
+    // ── Chrome: what the mode asks for ────────────────────────────────────────
     //
-    // Two states, and nothing else:
-    //
-    //  - **Collapsed** — the viewport is up in the scrollback, a session nobody
-    //    has scrolled yet, or a TUI owns the terminal. The app goes fullscreen, the
-    //    pills move up into the space the status bar vacated, and the grid's
-    //    padding shrinks to that band so the first line is not lost to it.
-    //  - **Expanded** — at the live edge, once the user has scrolled and come
-    //    back. The status bar is back and the pills sit below it, over the output.
-    //
-    // A session opens collapsed. There is nothing to have come back from yet, so
-    // `hasScrolled` is what tells "just opened" from "sitting at the prompt" --
-    // position alone cannot, because both sit at the same row.
-    //
-    // Read before the chrome's own state, because the immersive decision is the
-    // two of them multiplied together: the scroll says the chrome may go, and
-    // the setting says whether it is allowed to.
+    // The row no longer follows the scroll. It used to: up in the scrollback it
+    // went away, at the prompt it came back. That made "where am I in the
+    // output" answer "is the clock visible", which is two questions with no
+    // business answering each other — and a user reading history had no clock
+    // at all. The three modes say what the user actually wants; the rule is
+    // `topBarHidden` in the terminal module, walked in `TopBarVisibilityTest`.
     val appearance by terminalViewModel.appearance.collectAsState()
 
-    // The direction is the point: you are not looking for the clock while you are
-    // typing, and you are definitely looking for it while reading something that
-    // scrolled off. The bar disappears exactly when it is not needed.
-    val atLiveEdge by terminalManager.isAtLiveEdge.collectAsStateWithLifecycle()
-    val hasScrolled by terminalManager.hasScrolled.collectAsStateWithLifecycle()
+    // The one scroll fact the row still reads: a full-screen program owns the
+    // terminal, so the row is over somebody else's interface. `Hybrid` leaves
+    // exactly then, and `Pinned` is the user saying it should not.
     val tuiActive by terminalManager.focusedPaneAltBuffer
         .collectAsStateWithLifecycle()
-
-    // Named `immersive` rather than `chromeCollapsed` so the call reads as a
-    // call: a local of the same name would shadow the function it is calling.
-    //
-    // The setting gates the whole behaviour: with immersive off the chrome is
-    // told to leave and never told anything else, so the status bar and the
-    // pill row stay put whatever the terminal is doing. This is the one
-    // appearance setting the chrome reads, and it reads it here because the
-    // chrome's own state — scroll position, alt buffer — is computed in this
-    // scope where the two can be married.
-    //
-    // `atLiveEdge`, not the scroll row: the manager applies the dead-zone rule
-    // to every scroll and publishes the outcome, so reading the row here would
-    // recompose the whole screen once per row of a fling to arrive at the same
-    // boolean.
-    // Whether the chrome is up: the user is reading the scrollback, or a
-    // full-screen program owns the terminal.
-    //
-    // This is the *scroll's* answer, not the setting's. The setting decides
-    // whether the system's own bars go away with it; the row's position and
-    // the grid's clearance follow the scroll, so the row always tells the user
-    // where they are.
-    val chromeUp = chromeCollapsed(atLiveEdge, tuiActive, hasScrolled)
-
-    // The system's bars follow the setting *and* the chrome.
-    val immersive = appearance.terminal.immersive && chromeUp
 
     // The CPU half of the sleep policy.
     //
@@ -890,18 +845,20 @@ internal fun ReadyScreen(
     // The selection's menu is drawn by the pane's own host; see the note where
     // it used to be composed here.
 
-    // Only the classic path has a View to sample; the block engine is a
-    // LazyColumn and the alt buffer is a TUI, neither of which needs this.
+    // ── The glass ─────────────────────────────────────────────────────────────
     //
-    // Off, deliberately, and not deleted. The row's pills are opaque now, so
-    // nothing on screen reads the strip — but the capture draws the whole
-    // terminal view every 500ms, and paying that for a bitmap no one draws is
-    // the one thing this switch is for. Flip `active` back to `!immersive` to
-    // bring the glass back.
-    val backdrop by rememberTerminalBackdrop(
+    // The pills draw the terminal's top strip, blurred at 1:1, under a flat fill. Only while the setting is on: a capture draws the whole
+    // terminal view, and paying that for a bitmap nobody draws is the one thing
+    // this gate is for. The block engine has no view to sample and returns
+    // null, which leaves the pills on their flat fill.
+    val glass = GlassSpec(
+        enabled = appearance.terminal.glassTopBar,
+        blur = appearance.terminal.glassBlurDp.dp,
+    )
+    val snapshot by rememberTerminalSnapshot(
         source = appearanceSource.value,
-        stripHeight = TOP_BAR_BACKDROP_STRIP,
-        active = false,
+        stripHeight = TOP_BAR_GLASS_STRIP,
+        active = glass.enabled,
     )
 
     val searchOverlayRef = remember {
@@ -1152,7 +1109,11 @@ internal fun ReadyScreen(
                             searchOverlayRef = searchOverlayRef,
                             appearanceSource = appearanceSource,
                             terminalConfig = terminalConfig,
-                            onBoundsChanged = { terminalBounds = it },
+                            // Nothing reads the pane's bounds any more: the
+                            // glass finds its slice from each pill's own place
+                            // in the window, which is where it has to be
+                            // measured anyway.
+                            onBoundsChanged = {},
                             onUrlClick = { browserUrl = it },
                             onSearchSelection = { query ->
                                 // One find bar serves both panes and one terminal's
@@ -1265,10 +1226,13 @@ internal fun ReadyScreen(
             // thing between the two is the status bar inset.
             // Top bar overlay — floats on terminal, takes no layout space.
             TerminalTopBar(
-                chromeCollapsed = immersive,
-                backdrop = backdrop,
-                terminalBounds = terminalBounds,
+                mode = appearance.terminal.topBarMode,
+                tuiActive = tuiActive,
+                glass = glass,
+                snapshot = snapshot,
+                startDirectory = appearance.terminal.workingDirectory,
                 viewModel = sessionSwitcherViewModel,
+                onToggleKeyboard = { toggleKeyboard() },
                 onOpenTools = { tool ->
                     // Settings leaves the terminal; the rest are surfaces over
                     // it. The keyboard is the one tool that does not want the
@@ -1314,13 +1278,9 @@ internal fun ReadyScreen(
                 TerminalSessionSheet(
                     sessionName = sheetSessionName.orEmpty(),
                     settings = appearance.terminal,
-                    listDirectories = { path -> terminalManager.listGuestDirectories(path) },
+                    listEntries = { path -> terminalManager.listGuestEntries(path) },
                     onUpdate = terminalViewModel::updateSettings,
                     onDismiss = { sessionSheetOpen = false },
-                    onSwitchSessions = {
-                        sessionSheetOpen = false
-                        sessionsGridOpen = true
-                    },
                     onRestart = {
                         sessionSheetOpen = false
                         restartSession()
