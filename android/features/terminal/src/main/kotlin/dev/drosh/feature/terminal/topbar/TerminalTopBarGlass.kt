@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
@@ -168,7 +169,9 @@ internal fun GlassHalfButton(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier = modifier.clickable(
+        modifier = modifier
+            .clip(CircleShape)
+            .clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = ripple(bounded = true),
             onClick = onClick,

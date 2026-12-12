@@ -107,10 +107,10 @@ import kotlinx.coroutines.delay
  * terminal below it belongs to the terminal: swallowing it would eat the first
  * keystroke of someone returning to their prompt.
  */
-private const val BAR_ROW_HEIGHT_DP = 44
+private const val BAR_ROW_HEIGHT_DP = 48
 private const val BAR_TOP_OFFSET_DP = 10
 private const val BAR_BOTTOM_OFFSET_DP = 6
-private const val PILL_WIDTH_DP = 44
+private const val PILL_WIDTH_DP = 48
 
 /** How long the row takes to come in and leave. */
 private const val CHROME_ANIMATION_MILLIS = 220
@@ -142,12 +142,14 @@ internal val PILL_WIDTH = PILL_WIDTH_DP.dp
 val TOP_BAR_GLASS_STRIP: Dp = (BAR_ROW_HEIGHT_DP + BAR_TOP_OFFSET_DP + 40).dp
 
 /**
- * The shade behind the middle words: dark at the row's top edge, gone by its
- * bottom. Enough under the text to keep it readable over bright output,
- * nothing you could call a surface.
+ * The shade behind the whole row: dark at the top edge, gone by the bottom.
+ *
+ * It spans the full width, not just the middle text, so no hard side edge
+ * shows. It sits behind the buttons too, under their glass.
  */
 private val TEXT_SHADOW_GRADIENT = Brush.verticalGradient(
     0f to Color.Black.copy(alpha = 0.45f),
+    0.65f to Color.Black.copy(alpha = 0.22f),
     1f to Color.Black.copy(alpha = 0f),
 )
 
@@ -267,6 +269,13 @@ fun TerminalTopBar(
             val rowOffset = if (canHide) ROW_TOP_OFFSET_DP.dp else statusBarH + BAR_TOP_OFFSET_DP.dp
             var moreExpanded by remember { mutableStateOf(false) }
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = rowOffset)
+                    .height(statusBarH + BAR_ROW_HEIGHT + BAR_TOP_OFFSET_DP.dp)
+                    .background(TEXT_SHADOW_GRADIENT),
+            ) {}
             Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -285,7 +294,7 @@ fun TerminalTopBar(
                     contentDescription = stringResource(R.string.topbar_open_sessions),
                     width = PILL_WIDTH,
                     height = rowHeight,
-                    iconSize = 20.dp,
+                    iconSize = 22.dp,
                     onClick = {
                         keepAlive()
                         onOpenSessions()
@@ -303,7 +312,6 @@ fun TerminalTopBar(
                     modifier = Modifier
                         .weight(1f)
                         .height(rowHeight)
-                        .background(TEXT_SHADOW_GRADIENT)
                         .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -389,7 +397,7 @@ fun TerminalTopBar(
                             modifier = Modifier
                                 .width(PILL_WIDTH)
                                 .fillMaxHeight(),
-                            iconSize = 20.dp,
+                            iconSize = 22.dp,
                             onClick = {
                                 keepAlive()
                                 onToggleKeyboard()
@@ -401,7 +409,7 @@ fun TerminalTopBar(
                             modifier = Modifier
                                 .width(PILL_WIDTH)
                                 .fillMaxHeight(),
-                            iconSize = 20.dp,
+                            iconSize = 22.dp,
                             onClick = {
                                 keepAlive()
                                 moreExpanded = true
