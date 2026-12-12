@@ -399,6 +399,18 @@ class RenderThread(
         thread = null
     }
 
+    /**
+     * The `Surface` the EGL window surface is currently bound to, loop-thread only.
+     *
+     * A size change on the same surface — the keyboard sliding in fires one per
+     * frame — must not recreate the EGL surface: destroying and recreating it
+     * sixty times a second exposes a strip of the previous buffer while the
+     * compositor relayouts, which is the pale band that travels the terminal
+     * during the IME animation. The buffer queue follows the view's new size
+     * on its own; only the layout's size has to move.
+     */
+    private var boundSurface: android.view.Surface? = null
+
     private fun loop() {
         if (!egl.initialize()) {
             Log.e(TAG, "EGL could not be initialised; the terminal will not draw")
@@ -419,7 +431,21 @@ class RenderThread(
                     is Command.Surface -> {
                         if (command.surface == null) {
                             egl.detach()
+                            boundSurface = null
+                        } else if (command.surface === boundSurface && egl.windowSurface != null) {
+                            // The same surface at a new size: keep the EGL
+                            // surface and only move the layout. The command's
+                            // size is the view's laid-out size; fall back to
+                            // the queried size only before the first layout.
+                            val queried = egl.surfaceSize()
+                            val width = if (command.width > 0) command.width else queried?.first ?: 0
+                            val height = if (command.height > 0) command.height else queried?.second ?: 0
+                            if (width > 0 && height > 0) {
+                                layout.onSurface(width, height, now)
+                                surfaceChanged = true
+                            }
                         } else if (egl.attach(command.surface)) {
+                            boundSurface = command.surface
                             // The command's size is what the caller believed.
                             // A surface created before the view was laid out
                             // reports 0x0, and a grid of 0x0 is a grid of two
@@ -432,6 +458,8 @@ class RenderThread(
                                 layout.onSurface(width, height, now)
                                 surfaceChanged = true
                             }
+                        } else {
+                            boundSurface = null
                         }
                     }
 
