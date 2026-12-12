@@ -77,8 +77,8 @@ import kotlinx.coroutines.delay
  * ## The layout
  *
  * ```
- * [grid] name                14:32 ▮ [keyboard ⋮]
- *        ~/dir
+ * [grid] name                  [keyboard ⋮]
+ *        ~/dir        14:32 ▮
  * ```
  *
  * Four things a user reaches for while a shell is on screen, in the order they
@@ -331,50 +331,62 @@ fun TerminalTopBar(
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        // The name owns the first line. The clock and the
+                        // battery used to share it, so a long session name
+                        // was squeezed between the grid pill and the clock
+                        // and cut off early; alone, the name gets the full
+                        // width of the middle.
+                        Text(
+                            text = activeName ?: stringResource(R.string.topbar_sessions),
+                            color = PILL_CONTENT,
+                            fontFamily = LocalFontSet.current.sans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // The second line is where the request already was:
+                        // the clock and the battery are glances, and they
+                        // belong with the quiet facts, not beside the name.
+                        // Pushed to the far end, they read as a small status
+                        // cluster under the menu capsule instead of fighting
+                        // the name for the same line.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(
-                                text = activeName ?: stringResource(R.string.topbar_sessions),
-                                color = PILL_CONTENT,
-                                fontFamily = LocalFontSet.current.sans,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                lineHeight = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.weight(1f))
+                            if (startDirectory.isNotBlank()) {
+                                Text(
+                                    text = shortPath(startDirectory),
+                                    color = PILL_CONTENT.copy(alpha = 0.52f),
+                                    fontFamily = LocalFontSet.current.mono,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
                             if (clock.isNotEmpty()) {
                                 Text(
                                     text = clock,
-                                    color = PILL_CONTENT.copy(alpha = 0.82f),
+                                    color = PILL_CONTENT.copy(alpha = 0.65f),
                                     fontFamily = LocalFontSet.current.sans,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
                                     maxLines = 1,
                                 )
                             }
                             if (level >= 0) {
-                                BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.82f))
+                                BatteryGlyph(level = level, tint = PILL_CONTENT.copy(alpha = 0.65f))
                             }
-                        }
-                        if (startDirectory.isNotBlank()) {
-                            Text(
-                                text = shortPath(startDirectory),
-                                color = PILL_CONTENT.copy(alpha = 0.52f),
-                                fontFamily = LocalFontSet.current.mono,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
