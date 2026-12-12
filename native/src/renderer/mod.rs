@@ -14,7 +14,11 @@
 // The same split Ghostty's renderer uses: the wire format, the frame, the
 // rows, the images and the cell rules each live in their own file, so a rule
 // can be read without the production around it.
+pub mod backend;
 pub mod cell;
+pub mod cells;
+pub mod damage;
+pub mod size;
 // The rest reads the engine's render state, so it only exists with the engine.
 // The cell rules and the preview rasterizer are the parts the tests build, and
 // they stay engine-free.
@@ -31,6 +35,8 @@ pub mod wire;
 
 #[cfg(feature = "engine")]
 pub use frame::FrameSource;
+
+pub use backend::{Backend, Options};
 
 /// What went wrong while producing a frame.
 #[derive(Debug)]
