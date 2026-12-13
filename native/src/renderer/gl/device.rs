@@ -107,7 +107,11 @@ pub struct GlBackend {
     // Shared with every pipeline, buffer and texture: each of them has to delete
     // its own name in `Drop`, which needs the function table to outlive this
     // struct. One table, many owners.
-    gl: Arc<glow::Context>,
+    //
+    // Made on the first `attach`, not in `new`: glow asks the driver for
+    // `GL_VERSION` while it builds the table, and that answer is null until a
+    // context is current — glow asserts on it, and the assert ends the process.
+    gl: Option<Arc<glow::Context>>,
     // Asked for once, on the first attach: `glGetString` answers only while a
     // context is current, and a context made without a surface is not.
     driver: Option<DriverInfo>,
@@ -135,16 +139,12 @@ impl GlBackend {
             return Err(GlError::Config);
         }
         let egl = Egl::new(config)?;
-        // `from_loader_function` reads into `egl`, so the table is filled before
-        // `egl` is moved into the struct.
-        let gl = Arc::new(unsafe {
-            glow::Context::from_loader_function(|name| egl.proc_address(name))
-        });
-        // The driver is not asked here: the context exists but is not current
-        // until a window is attached, and `glGetString` answers null without
-        // one — which asserts inside glow and ends the process. `attach` reads
-        // the three strings once there is a surface to be current with.
-        Ok(Self { egl, gl, driver: None, target: None, options: Options::default(), passes: None })
+        // Neither the table nor the driver strings are asked here: the context
+        // exists but is not current until a window is attached, and `glGetString`
+        // answers null without one — which asserts inside glow and ends the
+        // process. `attach` makes the table and reads the three strings once
+        // there is a surface to be current with.
+        Ok(Self { egl, gl: None, driver: None, target: None, options: Options::default(), passes: None })
     }
 
     /// Create the window surface and make it current.
@@ -160,17 +160,24 @@ impl GlBackend {
         self.options = Options { width, height, ..self.options };
         self.target = Some(target);
         // `create_target` made the context current, so this is the first
-        // moment the driver can name itself. Logged once per context, not once
-        // per surface: a keyboard opening is not a new GPU.
+        // moment the GL table can be built and the driver can name itself.
+        // Both are done once per context, not once per surface: a keyboard
+        // opening is not a new GPU.
+        if self.gl.is_none() {
+            let gl = unsafe { glow::Context::from_loader_function(|name| self.egl.proc_address(name)) };
+            self.gl = Some(Arc::new(gl));
+        }
         if self.driver.is_none() {
-            let driver = DriverInfo::read(&self.gl);
-            log::info!(
-                "drosh-native: GL up: {} / {} / {}",
-                driver.version,
-                driver.renderer,
-                driver.vendor
-            );
-            self.driver = Some(driver);
+            if let Some(gl) = self.gl.as_ref() {
+                let driver = DriverInfo::read(gl);
+                log::info!(
+                    "drosh-native: GL up: {} / {} / {}",
+                    driver.version,
+                    driver.renderer,
+                    driver.vendor
+                );
+                self.driver = Some(driver);
+            }
         }
         Ok(())
     }
@@ -183,9 +190,10 @@ impl GlBackend {
         }
     }
 
-    /// The GL function table, for the pipelines.
-    pub fn gl(&self) -> &glow::Context {
-        &self.gl
+    /// The GL function table, for the pipelines. `None` until a window is
+    /// attached, because the table needs a current context to be built.
+    pub fn gl(&self) -> Option<&glow::Context> {
+        self.gl.as_deref()
     }
 
     /// The GL function table as the GPU objects hold it.
@@ -193,8 +201,8 @@ impl GlBackend {
     /// A pipeline, a buffer or a texture deletes itself when it is dropped, and
     /// that has to work after the backend is gone: the renderer's own handles go
     /// before the context in a shutdown, but not always.
-    pub fn gl_handle(&self) -> Arc<glow::Context> {
-        Arc::clone(&self.gl)
+    pub fn gl_handle(&self) -> Option<Arc<glow::Context>> {
+        self.gl.clone()
     }
 
     /// What the driver said about itself, once a window has been attached.
@@ -244,16 +252,20 @@ impl Backend for GlBackend {
         }
         // The programs need a current context, so they are made on the first
         // frame that has a surface rather than with the backend.
+        let gl = match self.gl.as_ref() {
+            Some(gl) => gl,
+            None => return Err(GlError::Gl("no GL context: nothing has been attached".into())),
+        };
         if self.passes.is_none() {
-            self.passes = Some(Passes::new(&self.gl)?);
+            self.passes = Some(Passes::new(gl)?);
         }
 
         let (width, height) = (self.options.width, self.options.height);
-        unsafe { self.gl.viewport(0, 0, width as i32, height as i32) };
+        unsafe { gl.viewport(0, 0, width as i32, height as i32) };
 
         let options = self.options;
         match self.passes.as_mut() {
-            Some(passes) => passes.draw(&self.gl, options, pass),
+            Some(passes) => passes.draw(gl, options, pass),
             // Just made it; the branch above guarantees it.
             None => Ok(PassReport::default()),
         }
