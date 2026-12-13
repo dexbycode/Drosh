@@ -76,7 +76,10 @@ impl GrayAtlas {
         self.skyline.reset();
         self.slots.clear();
         self.pixels.fill(0);
-        self.dirty = None;
+        // Every row is dirty: the pixels on the GPU are still the old atlas's,
+        // and a row that is not uploaded keeps drawing a glyph that is no
+        // longer here. A reset is one upload of the whole texture, once.
+        self.dirty = Some((0, self.size));
     }
 
     /// The slot of `glyph_id`, rasterising it into the atlas if it is new.
@@ -206,7 +209,9 @@ mod tests {
 
         atlas.reset();
 
-        assert_eq!(atlas.dirty_rows(), None);
+        // The reset clears the pixels, so the whole texture has to go to the GPU
+        // once: the texels it holds now are the old atlas's glyphs.
+        assert_eq!(atlas.dirty_rows(), Some(0..64));
         assert!(atlas.pixels().iter().all(|texel| *texel == 0));
         let rect = atlas.glyph(1, &mask(4, 4, 255)).expect("room again");
         assert_eq!((rect.x, rect.y), (0, 0));

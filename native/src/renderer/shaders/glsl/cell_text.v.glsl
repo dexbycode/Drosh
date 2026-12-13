@@ -61,6 +61,11 @@ void main() {
 
     vec2 size = vec2(drawn.x * squeeze, drawn.y);
 
+    // A glyph whose bearing already pushes it past the cell is moved back
+    // inside it: the ink of the last column would otherwise run over the screen
+    // edge and be cut there, which reads as a letter sliced down its side.
+    offset.x = min(offset.x, max(0.0, targetWidth - size.x));
+
     // A wide glyph (CJK, a Nerd Font icon) is one glyph in two cells, and its
     // mask is narrower than the two cells it covers: the font gives it one
     // advance, not two. Drawing it from the pen would put the ink hard against

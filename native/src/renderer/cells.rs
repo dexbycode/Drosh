@@ -98,6 +98,17 @@ pub trait SpriteWriter {
     fn atlas(&self) -> Option<crate::renderer::backend::AtlasUpload<'_>> {
         None
     }
+
+    /// Which atlas the sprites written so far point into.
+    ///
+    /// A writer that runs out of room throws its atlas away and starts a new
+    /// one, and every sprite written before that moment points at a rectangle
+    /// that no longer holds its glyph. The packer asks again after a pass: a
+    /// changed number means the pass has to start over, and a writer with no
+    /// atlas of its own keeps the default.
+    fn generation(&self) -> u64 {
+        0
+    }
 }
 
 /// The cell buffers of one frame.

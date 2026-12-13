@@ -98,7 +98,17 @@ pub const CURSOR_IS_RECTANGLE: u16 = 1 << 2;
 /// red, blue as green, and the real alpha byte as a colour channel.
 #[cfg(feature = "engine")]
 pub(super) fn rgba(color: crate::ghostty::GhosttyColorRgb) -> u32 {
-    u32::from(color.r) | (u32::from(color.g) << 8) | (u32::from(color.b) << 16) | (0xff << 24)
+    rgba_with_alpha(color, 0xff)
+}
+
+/// The same packing with an alpha byte the caller chose.
+///
+/// Opaque is the usual case, but a faint cell is drawn translucent: the
+/// renderer measured that alpha and dropped it here, so faint text came out at
+/// full strength.
+#[cfg(feature = "engine")]
+pub(super) fn rgba_with_alpha(color: crate::ghostty::GhosttyColorRgb, alpha: u8) -> u32 {
+    u32::from(color.r) | (u32::from(color.g) << 8) | (u32::from(color.b) << 16) | (u32::from(alpha) << 24)
 }
 
 pub(super) fn push_u8(out: &mut Vec<u8>, value: u8) {

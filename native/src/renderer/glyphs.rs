@@ -42,12 +42,12 @@ const ATLAS_PX: u32 = 2048;
 /// atlas's edge.
 const FLAG_BLINK: u16 = 1 << 1;
 
-/// How far down its cell the baseline sits, as a fraction of the cell's height.
+/// How far down its cell the baseline sits, when the font cannot say.
 ///
-/// The same value the preview uses, and the one the Kotlin renderer used: a
-/// cell is the font's line box, and the face's ink sits above the baseline in
-/// it. A glyph placed from the cell's top rather than the baseline would sit
-/// one descender too high.
+/// Only a fallback: the baseline is the face's own ascent, and the cell is the
+/// surface divided by its rows, so the two rarely agree to the pixel. The
+/// difference is split above and below, which is what puts the text in the
+/// middle of its line instead of against the top one.
 const BASELINE: f32 = 0.78;
 
 /// One glyph's mask in the atlas, with the numbers the sprite needs.
@@ -74,6 +74,10 @@ pub struct GlyphWriter {
     cell: CellMetrics,
     /// The size glyphs are rasterised at, in pixels.
     size_px: f32,
+    /// How many atlases this writer has made. Bumped on every reset, so the
+    /// packer can tell that sprites it already wrote point at a rectangle the
+    /// new atlas does not hold.
+    generation: u64,
 }
 
 impl GlyphWriter {
@@ -84,6 +88,7 @@ impl GlyphWriter {
             slots: HashMap::new(),
             cell,
             size_px,
+            generation: 0,
         }
     }
 
@@ -114,9 +119,20 @@ impl GlyphWriter {
 
     /// Throw every mask away: a new font, a new size, or a full atlas.
     pub fn reset(&mut self) {
+        self.recycle_atlas();
+        crate::font::clear_cache();
+    }
+
+    /// An empty atlas, and a new generation for it.
+    fn recycle_atlas(&mut self) {
         self.atlas.reset();
         self.slots.clear();
-        crate::font::clear_cache();
+        self.generation = self.generation.wrapping_add(1);
+    }
+
+    /// Which atlas the sprites point into. See [`SpriteWriter::generation`].
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     /// The atlas as the text pass takes it.
@@ -172,8 +188,7 @@ impl GlyphWriter {
             // One reset distinguishes them: a mask that never fits fails the
             // second time and the caller draws nothing for that cell.
             retried = true;
-            self.atlas.reset();
-            self.slots.clear();
+            self.recycle_atlas();
         }
     }
 
@@ -201,6 +216,20 @@ impl GlyphWriter {
             return self.size_px;
         }
         self.size_px * ratio
+    }
+
+    /// Where the baseline sits in the cell, in pixels from the cell's top.
+    ///
+    /// The face's ascent, plus half of the room the cell has left over its own
+    /// line box. The remainder is shared so the text is centred when the row is
+    /// taller than the font, which the app's row height always is.
+    fn baseline(&self) -> f32 {
+        let Some(ascent) = crate::font::ascent(self.size_px) else {
+            return self.cell.height * BASELINE;
+        };
+        let descent = crate::font::descent(self.size_px).unwrap_or(0.0);
+        let spare = self.cell.height - (ascent + descent);
+        ascent + spare / 2.0
     }
 
     /// Write one cell's sprite and say how many cells it covers.
@@ -231,15 +260,14 @@ impl GlyphWriter {
             return 0;
         };
 
-        // The mask is centred in the cell's line box: the rasteriser works in
-        // whole pixels and the cell is a measured float, so a mask can be one
-        // pixel taller than its cell. Half of that remainder goes above and half
-        // below, which is Ghostty's own rule and what keeps a glyph from sitting
-        // a whole pixel low.
-        let line_box = self.cell.height - f32::from(slot.height);
-        let baseline = self.cell.height * BASELINE;
+        // The baseline is the face's ascent, and whatever the cell has spare
+        // over the face's line box is split above and below it. A fixed
+        // fraction of the cell put every line a little too high or too low,
+        // depending on the face and on how many pixels the row height rounded
+        // to.
+        let baseline = self.baseline();
         let left = f32::from(slot.left);
-        let top = baseline + f32::from(slot.top) + line_box / 2.0;
+        let top = baseline + f32::from(slot.top);
 
         let span = if cell.width >= 2 { 2u16 } else { 1u16 };
         let flags = if cell.attributes & super::wire::ATTR_BLINK != 0 {
@@ -292,6 +320,10 @@ impl SpriteWriter for Glyphs<'_, '_, '_> {
             return None;
         }
         Some(self.writer.atlas())
+    }
+
+    fn generation(&self) -> u64 {
+        self.writer.generation()
     }
 }
 

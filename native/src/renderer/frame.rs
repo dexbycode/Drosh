@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use crate::ghostty;
 
 use super::wire::{
-    put_i16, put_u16, put_u32, rgba, ATTR_BLINK, ATTR_BOLD, ATTR_FAINT, ATTR_INVERSE,
+    put_i16, put_u16, put_u32, rgba, rgba_with_alpha, ATTR_BLINK, ATTR_BOLD, ATTR_FAINT, ATTR_INVERSE,
     ATTR_INVISIBLE, ATTR_ITALIC, ATTR_OVERLINE, ATTR_STRIKETHROUGH, ATTR_UNDERLINE_SHIFT,
     CELL_BYTES, CELL_FLAG_APP_SELECTED, CELL_FLAG_GRAPHEME, CELL_FLAG_HIGHLIGHT,
     CELL_FLAG_HIGHLIGHT_ALL, CELL_FLAG_SELECTED, CURSOR_BLINKING, CURSOR_IS_RECTANGLE,
@@ -930,11 +930,16 @@ impl FrameSource {
 
         let cell = &mut self.buffer[at..at + CELL_BYTES];
         put_u32(cell, 0, codepoints[0]);
-        put_u32(cell, 4, rgba(ghostty::GhosttyColorRgb {
-            r: fg.r,
-            g: fg.g,
-            b: fg.b,
-        }));
+        // The foreground carries the alpha the resolver chose: a faint cell is
+        // translucent, every other cell is opaque.
+        put_u32(cell, 4, rgba_with_alpha(
+            ghostty::GhosttyColorRgb {
+                r: fg.r,
+                g: fg.g,
+                b: fg.b,
+            },
+            colors.foreground_alpha,
+        ));
         put_u32(cell, 8, rgba(ghostty::GhosttyColorRgb {
             r: bg.r,
             g: bg.g,
