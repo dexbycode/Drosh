@@ -23,6 +23,9 @@ interface TerminalRenderLoop {
     /** The face the terminal is drawn in. Set before [start]. */
     var typeface: Typeface?
 
+    /** Told the shape of the grid drawn, so the PTY can be resized to match. */
+    var onGridChange: ((columns: Int, rows: Int) -> Unit)?
+
     /** The sub-line part of the scroll, in pixels, as the picture was drawn. */
     val scrollOffsetPx: Float
 
