@@ -129,21 +129,33 @@ half of that gap; Arabic joining is the other half, and it comes free.
 **Test:** `a_ligature_that_fits_its_cells_is_drawn_as_one_glyph` and
 `a_run_that_does_not_fit_its_cells_is_drawn_cell_by_cell`.
 
-### Task 6: Colour glyphs
+### Task 6a: An emoji is a bitmap, not an outline
 
-**Files:** modify `native/src/renderer/glyphs.rs`, `native/src/renderer/generic/draw.rs`,
-`native/src/renderer/gl/passes.rs`
+**Done.** `rasterize` asks for a colour bitmap strike, then a plain bitmap
+strike, then an outline, and turns whichever it gets into a coverage mask. An
+emoji face has no outlines at all, so asking for outlines drew an emoji cell as
+nothing. The test uses `testdata/one-emoji.ttf`, a one-glyph subset that keeps
+the bitmap table.
 
-**Change:** a glyph whose mask comes back as colour is packed into `ColorAtlas`
-instead of `GrayAtlas`, and the cell is written into the `ColorGlyphs` pass
-buffer, which the backend currently returns `PassReport::default()` for. Two
-sprites, one pipeline each; both are already bound.
+An emoji now draws as its silhouette. Colour is Task 6b.
 
-**Also:** `presentation.rs` decides text vs emoji from U+FE0E/U+FE0F and the
-codepoint's default presentation, so `❤` and `❤️` are allowed to differ.
+### Task 6b: Colour glyphs
 
-**Test:** `a_colour_glyph_goes_to_the_colour_atlas` (host, with a small CBDT
-fixture) and `an_emoji_sequence_is_drawn_as_one_wide_cell`.
+**Files:** `native/src/renderer/glyphs.rs`, `native/src/renderer/cells.rs`,
+`native/src/renderer/gl/passes.rs`, `native/src/renderer/shaders/`
+
+**Change:** a glyph whose mask comes back as RGBA is packed into `ColorAtlas`
+instead of `GrayAtlas`, the cell is written into a second sprite buffer, and
+`Pass::ColorGlyphs` — which the backend currently answers with an empty report —
+draws it with its own pipeline and sampler.
+
+**Why it is its own task:** it needs a texture, a shader, a pass and a sprite
+buffer that does not exist yet, and none of it can be checked without a device.
+Landing it beside the font work would put an unverifiable GL change in the same
+commit as a verified font one.
+
+**Test:** a colour mask goes to the colour atlas, not the grey one (host, with
+the same emoji fixture).
 
 ### Task 7: The knob and the docs
 

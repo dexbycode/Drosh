@@ -47,7 +47,7 @@ use harfrust::{
     font::Font, shape as shape_run, Buffer, ClusterLevel, Direction, Feature, ShapeOptions,
     ShaperFont, Tag,
 };
-use swash::scale::{Render, ScaleContext, Source};
+use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::Format;
 use swash::FontRef as SwashFont;
 
@@ -289,9 +289,16 @@ impl FontBook {
         }
         let mut scaler = self.scaler.lock().ok()?;
         let mut scaler = scaler.builder(self.view).size(size_px).hint(false).build();
-        // Alpha only: a colour face is drawn as its coverage for now, and the
-        // colour pass takes the RGBA image instead (see `rasterize_colour`).
-        let mut render = Render::new(&[Source::Outline]);
+        // A face may hold a glyph as an outline, as a bitmap strike, or as a
+        // colour bitmap — an emoji font has no outlines at all. Asking for all
+        // three in that order is what draws an emoji at all; the answer is
+        // coverage for now, so a colour emoji is drawn as its silhouette until
+        // the colour pass takes the RGBA image.
+        let mut render = Render::new(&[
+            Source::ColorBitmap(StrikeWith::BestFit),
+            Source::Bitmap(StrikeWith::BestFit),
+            Source::Outline,
+        ]);
         render.format(Format::Alpha);
         let image = render.render(&mut scaler, glyph_id as u16)?;
 
@@ -616,6 +623,27 @@ mod tests {
     // workspace. It is only embedded in the test binary, never in the APK.
     const FONT_BYTES: &[u8] =
         include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
+
+    const ONE_EMOJI: &[u8] = include_bytes!("../../testdata/one-emoji.ttf");
+
+    #[test]
+    fn an_emoji_face_draws_a_mask_without_a_single_outline() {
+        // An emoji font has no outlines: the glyph is a colour bitmap strike.
+        // Asking only for outlines drew nothing at all — an emoji cell was
+        // blank, and the fallback list looked broken.
+        let book = FontBook::load(ONE_EMOJI).expect("the emoji subset must load");
+        let id = book
+            .glyph_id('😀')
+            .expect("the face has the grinning face");
+
+        let mask = book.rasterize(id, 20.0).expect("the bitmap strike is a mask");
+
+        assert!(mask.width > 0 && mask.height > 0, "the mask has a size");
+        assert!(
+            mask.coverage.iter().any(|byte| *byte > 0),
+            "the silhouette has ink in it"
+        );
+    }
 
     #[test]
     fn a_font_loads_and_reports_its_design_size() {
