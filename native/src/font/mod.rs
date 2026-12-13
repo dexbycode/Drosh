@@ -490,6 +490,14 @@ pub fn rasterize(glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
     })
 }
 
+/// Shape a line with one face.
+pub fn shape_in(face: FaceId, text: &str, size_px: f32) -> Vec<ShapedGlyph> {
+    with_faces(|faces| match faces.face(face) {
+        Some(font) => font.shape(text, size_px),
+        None => Vec::new(),
+    })
+}
+
 /// The face that covers [character], or `None` when none does.
 ///
 /// The answer is remembered per codepoint (see [`Collection::face_for`]): a
