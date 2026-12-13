@@ -4,17 +4,16 @@ import android.content.Context
 import android.graphics.Typeface
 import android.util.Log
 import android.view.Surface
-import dev.drosh.terminal.engine.render.RenderThread
+import dev.drosh.terminal.engine.render.RenderCommand
 import dev.drosh.terminal.engine.render.TerminalRenderLoop
-import java.nio.ByteBuffer
 
 /**
  * The terminal drawn by the Rust renderer.
  *
  * ## What it is
  *
- * The same contract as [RenderThread] — a surface, a cell, a font size, an
- * invalidation — with everything visual on the other side of the JNI boundary.
+ * A surface, a cell, a font size, an invalidation — with everything visual on
+ * the other side of the JNI boundary.
  * This object holds no context, no atlas and no frame: it turns the surface's
  * commands into the eight calls [NativeRenderer] has, and the render thread in
  * Rust draws.
@@ -47,40 +46,8 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
     @Volatile
     override var typeface: Typeface? = null
 
-    /**
-     * Never set: the Rust renderer reads the session's frame itself, so there is
-     * no buffer for this side to fill.
-     */
-    @Volatile
-    override var frameSource: ((ByteBuffer) -> Int)? = null
-
-    /** Never set: the pictures are not drawn by the Rust path yet. */
-    @Volatile
-    override var imageSource: (() -> ByteArray?)? = null
-
     @Volatile
     override var onGridChange: ((columns: Int, rows: Int) -> Unit)? = null
-
-    /**
-     * Never called: this side does not see a frame, so it cannot describe one.
-     * The renderer's own counters are in the Rust health record.
-     */
-    @Volatile
-    override var onFrameShape: (
-        (
-            columns: Int,
-            rows: Int,
-            cells: Int,
-            stepX: Float,
-            stepY: Float,
-            cursorColumn: Int,
-            cursorRow: Int,
-            cursorStyle: Int,
-            cursorVisible: Boolean,
-            cursorColor: Int,
-            cellColours: String,
-        ) -> Unit
-    )? = null
 
     /** No sub-row shift: the Rust path draws on whole rows for now. */
     override val scrollOffsetPx: Float
@@ -142,9 +109,9 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
         draw()
     }
 
-    override fun post(command: RenderThread.Command) {
+    override fun post(command: RenderCommand) {
         when (command) {
-            is RenderThread.Command.Surface -> {
+            is RenderCommand.Surface -> {
                 val next = command.surface
                 if (next == null) {
                     // The window is gone. A new one arrives as a new Surface,
@@ -170,7 +137,7 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
                 reportGrid()
             }
 
-            is RenderThread.Command.Cell -> {
+            is RenderCommand.Cell -> {
                 cellWidth = command.width.coerceAtLeast(1f)
                 cellHeight = command.height.coerceAtLeast(1f)
                 if (command.fontPx > 0f) {
@@ -182,13 +149,13 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
                 draw()
             }
 
-            is RenderThread.Command.Background -> {
+            is RenderCommand.Background -> {
                 background = command.argb
                 applyPalette()
                 draw()
             }
 
-            is RenderThread.Command.TransparentBackground -> {
+            is RenderCommand.TransparentBackground -> {
                 transparent = command.transparent
                 applyPalette()
                 draw()
@@ -197,18 +164,18 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
             // Accepted and not drawn yet. The surface sends these because the
             // Kotlin renderer draws them; the Rust path does not, and dropping
             // them here keeps the two paths' call sites identical.
-            is RenderThread.Command.ScrollOffset,
-            is RenderThread.Command.Scroll,
-            is RenderThread.Command.HighlightColour,
-            is RenderThread.Command.HighlightAllColour,
-            is RenderThread.Command.Bell,
-            is RenderThread.Command.BellColour,
-            is RenderThread.Command.Ligatures,
-            RenderThread.Command.Clear,
-            RenderThread.Command.Invalidate,
+            is RenderCommand.ScrollOffset,
+            is RenderCommand.Scroll,
+            is RenderCommand.HighlightColour,
+            is RenderCommand.HighlightAllColour,
+            is RenderCommand.Bell,
+            is RenderCommand.BellColour,
+            is RenderCommand.Ligatures,
+            RenderCommand.Clear,
+            RenderCommand.Invalidate,
             -> draw()
 
-            RenderThread.Command.Quit -> stop()
+            RenderCommand.Quit -> stop()
         }
     }
 

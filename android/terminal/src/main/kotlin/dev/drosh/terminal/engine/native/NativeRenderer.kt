@@ -27,9 +27,8 @@ import android.view.Surface
  * ## Not yet wired
  *
  * Every call is real: the native side reads the session's frame and draws it.
- * The app still draws through `RenderThread` until the terminal calls this, and
- * the Kotlin renderer is deleted only after the new path draws the same picture
- * on a phone.
+ * This is the only drawing path: the Kotlin renderer that used to share the
+ * work is gone.
  */
 object NativeRenderer {
 
