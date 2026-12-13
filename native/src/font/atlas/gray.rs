@@ -34,7 +34,7 @@ pub struct GrayAtlas {
     skyline: Skyline,
     /// The slot of each glyph that has one. A glyph whose mask did not fit is
     /// not remembered: the next frame may have made room by resetting.
-    slots: HashMap<u32, Rect>,
+    slots: HashMap<(u16, u32), Rect>,
     /// The rows added since the last upload, as a half-open range.
     dirty: Option<(u32, u32)>,
 }
@@ -89,8 +89,8 @@ impl GrayAtlas {
     /// texture never fits, and asking again is equally pointless, but the caller
     /// cannot tell the two apart from the outside and a full atlas is the common
     /// case.
-    pub fn glyph(&mut self, glyph_id: u32, mask: &GlyphMask) -> Option<Rect> {
-        if let Some(rect) = self.slots.get(&glyph_id) {
+    pub fn glyph(&mut self, key: (u16, u32), mask: &GlyphMask) -> Option<Rect> {
+        if let Some(rect) = self.slots.get(&key) {
             return Some(*rect);
         }
         if mask.width == 0 || mask.height == 0 || mask.coverage.is_empty() {
@@ -102,7 +102,7 @@ impl GrayAtlas {
 
         let rect = self.skyline.reserve(mask.width, mask.height)?;
         self.copy_in(rect, mask);
-        self.slots.insert(glyph_id, rect);
+        self.slots.insert(key, rect);
         Some(rect)
     }
 
@@ -147,8 +147,8 @@ mod tests {
     #[test]
     fn a_glyph_is_placed_once_and_looked_up_after() {
         let mut atlas = GrayAtlas::new(64);
-        let first = atlas.glyph(7, &mask(4, 4, 200)).expect("an empty atlas has room");
-        let second = atlas.glyph(7, &mask(4, 4, 200)).expect("a cached glyph");
+        let first = atlas.glyph((0, 7), &mask(4, 4, 200)).expect("an empty atlas has room");
+        let second = atlas.glyph((0, 7), &mask(4, 4, 200)).expect("a cached glyph");
 
         assert_eq!(first, second);
         // The mask reached the texture, at the slot it was given.
@@ -161,8 +161,8 @@ mod tests {
         // A mask wider than the texture never fits; asking twice must not leave
         // a slot behind that points at nothing.
         let mut atlas = GrayAtlas::new(8);
-        assert!(atlas.glyph(9, &mask(16, 16, 255)).is_none());
-        assert!(atlas.glyph(9, &mask(16, 16, 255)).is_none());
+        assert!(atlas.glyph((0, 9), &mask(16, 16, 255)).is_none());
+        assert!(atlas.glyph((0, 9), &mask(16, 16, 255)).is_none());
         assert_eq!(atlas.dirty_rows(), None);
     }
 
@@ -170,14 +170,14 @@ mod tests {
     fn a_glyph_with_no_outline_gets_no_slot() {
         // A space: an advance, no mask, and no texel to draw from.
         let mut atlas = GrayAtlas::new(64);
-        assert!(atlas.glyph(3, &mask(0, 0, 0)).is_none());
+        assert!(atlas.glyph((0, 3), &mask(0, 0, 0)).is_none());
         assert_eq!(atlas.dirty_rows(), None);
     }
 
     #[test]
     fn the_dirty_range_covers_the_rows_that_changed() {
         let mut atlas = GrayAtlas::new(64);
-        atlas.glyph(1, &mask(4, 6, 255)).expect("room");
+        atlas.glyph((0, 1), &mask(4, 6, 255)).expect("room");
 
         assert_eq!(atlas.dirty_rows(), Some(0..6));
     }
@@ -185,8 +185,8 @@ mod tests {
     #[test]
     fn a_second_glyph_extends_the_dirty_range_and_never_shrinks_it() {
         let mut atlas = GrayAtlas::new(64);
-        atlas.glyph(1, &mask(4, 6, 255)).expect("room");
-        atlas.glyph(2, &mask(60, 10, 255)).expect("room");
+        atlas.glyph((0, 1), &mask(4, 6, 255)).expect("room");
+        atlas.glyph((0, 2), &mask(60, 10, 255)).expect("room");
 
         let rows = atlas.dirty_rows().expect("something changed");
         assert!(rows.start <= 6, "the first glyph's rows must stay in the range");
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn clearing_the_dirty_range_leaves_no_upload() {
         let mut atlas = GrayAtlas::new(64);
-        atlas.glyph(1, &mask(4, 4, 255)).expect("room");
+        atlas.glyph((0, 1), &mask(4, 4, 255)).expect("room");
         atlas.clear_dirty();
 
         assert_eq!(atlas.dirty_rows(), None);
@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn a_reset_forgets_the_glyphs_and_the_pixels() {
         let mut atlas = GrayAtlas::new(64);
-        atlas.glyph(1, &mask(4, 4, 255)).expect("room");
+        atlas.glyph((0, 1), &mask(4, 4, 255)).expect("room");
 
         atlas.reset();
 
@@ -213,7 +213,7 @@ mod tests {
         // once: the texels it holds now are the old atlas's glyphs.
         assert_eq!(atlas.dirty_rows(), Some(0..64));
         assert!(atlas.pixels().iter().all(|texel| *texel == 0));
-        let rect = atlas.glyph(1, &mask(4, 4, 255)).expect("room again");
+        let rect = atlas.glyph((0, 1), &mask(4, 4, 255)).expect("room again");
         assert_eq!((rect.x, rect.y), (0, 0));
     }
 }
