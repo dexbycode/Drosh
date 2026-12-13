@@ -10,7 +10,8 @@
 //!
 //! Values only: a `Surface`, a pixel size, a scale, three colours and a cursor.
 //! Nothing the app can hold is a renderer, so there is no second owner of the
-//! context and no way for Kotlin to draw with it.
+//! context and no way for Kotlin to draw with it. A draw is answered with the
+//! frame producer's own counters and nothing else.
 //!
 //! ## Why the work happens on the render thread
 //!
@@ -30,11 +31,12 @@ use jni::sys::{jclass, jfloat, jint, jlong, jobject, JNIEnv as RawEnv};
 use jni::JNIEnv;
 
 use crate::renderer::backend::{Backend as _, Options};
-use crate::renderer::size::CellMetrics;
 use crate::renderer::generic::cursor::{Cursor, CursorShape};
 use crate::renderer::generic::{DrawResult, State};
 use crate::renderer::gl::{GlBackend, GlConfig, GlError};
 use crate::renderer::message::Message;
+use crate::renderer::producer::Producer;
+use crate::renderer::size::CellMetrics;
 use crate::renderer::thread::{RenderThread, Target};
 
 extern "C" {
@@ -63,7 +65,7 @@ struct RendererHandle {
     state: Mutex<State>,
 }
 
-/// The render thread's half: one GL context and one window, or neither.
+/// The render thread's half: one GL context, one window and one session.
 struct SurfaceTarget {
     /// The window, as an address.
     ///
@@ -72,31 +74,47 @@ struct SurfaceTarget {
     /// threads sharing a window is a bug; there is one thread, and this is how
     /// that thread holds it.
     window: usize,
-    backend: Option<GlBackend>,
+    /// The session whose frames are drawn, as Kotlin holds it.
+    session: jlong,
+    /// The renderer and the frame producer, made with the first draw.
+    producer: Option<Producer>,
     state: State,
     size: Options,
+    /// The pixel size glyphs are rasterised at, as the app last asked.
+    font_px: f32,
     /// True while there is no window to draw into.
     lost: bool,
 }
 
 impl SurfaceTarget {
-    fn new(window: usize, size: Options) -> Self {
-        Self { window, backend: None, state: State::default(), size, lost: false }
+    fn new(window: usize, session: jlong, size: Options) -> Self {
+        Self {
+            window,
+            session,
+            producer: None,
+            state: State::default(),
+            size,
+            font_px: 0.0,
+            lost: false,
+        }
     }
 
-    /// The GL backend, brought up the first time it is asked for.
+    /// The renderer, brought up the first time it is asked for.
     ///
     /// Bringing it up here rather than in `create` is what puts the context on the
-    /// thread that draws. A failure leaves the backend empty and reports again on
+    /// thread that draws. A failure leaves the renderer empty and reports again on
     /// the next call rather than retrying inside one frame.
-    fn gl(&mut self) -> Result<&mut GlBackend, GlError> {
-        if self.backend.is_none() {
+    fn gl(&mut self) -> Result<&mut Producer, GlError> {
+        if self.producer.is_none() {
             let mut backend = GlBackend::new(GlConfig::terminal())?;
             unsafe { backend.attach(self.window as *mut c_void) }?;
             backend.resize(self.size)?;
-            self.backend = Some(backend);
+            let mut producer = Producer::new(self.session, backend, self.font_px);
+            producer.resize(self.size)?;
+            *producer.state() = self.state;
+            self.producer = Some(producer);
         }
-        self.backend.as_mut().ok_or(GlError::Surface("the backend could not be made"))
+        self.producer.as_mut().ok_or(GlError::Surface("the renderer could not be made"))
     }
 }
 
@@ -111,22 +129,33 @@ impl Target for SurfaceTarget {
         self.gl()?.resize(options)
     }
 
-    fn rebuild(&mut self) -> Result<(), Self::Error> {
-        // The rasteriser and the atlas are not wired into this path yet: the frame
-        // producer is the next piece of work. Refusing names the piece rather than
-        // drawing the last font's glyphs at the new size.
-        Err(GlError::Gl("the font is not wired into the native renderer yet".to_owned()))
+    fn rebuild(&mut self, size_px: f32) -> Result<(), Self::Error> {
+        // The size is remembered even while there is no renderer: a font that
+        // arrived before the surface is the first size the atlases are made at.
+        if size_px > 0.0 {
+            self.font_px = size_px;
+        }
+        if self.lost || self.font_px <= 0.0 {
+            return Ok(());
+        }
+        self.gl()?.font(self.font_px);
+        Ok(())
     }
 
     fn set_state(&mut self, state: State) -> Result<(), Self::Error> {
         self.state = state;
+        if let Some(producer) = self.producer.as_mut() {
+            *producer.state() = state;
+        }
         Ok(())
     }
 
     fn surface_lost(&mut self) -> Result<(), Self::Error> {
         self.lost = true;
-        if let Some(backend) = self.backend.as_mut() {
-            backend.detach();
+        if let Some(producer) = self.producer.as_mut() {
+            // The window goes; the context, the programs and the atlas stay. A
+            // keyboard opening or a rotation is this, many times a session.
+            producer.detach();
         }
         Ok(())
     }
@@ -137,11 +166,7 @@ impl Target for SurfaceTarget {
             // this frame was asked for.
             return Ok(DrawResult::default());
         }
-        // The frame producer — the grid read from the engine and handed to the
-        // renderer's passes — is the next piece of work. Until it exists, a draw
-        // says so in logcat instead of showing a black window that explains
-        // nothing.
-        Err(GlError::Gl("the frame producer is not wired into the native renderer yet".to_owned()))
+        self.gl()?.draw()
     }
 
     fn present(&mut self) -> Result<(), Self::Error> {
@@ -196,7 +221,7 @@ fn post_state(renderer: &RendererHandle, change: impl FnOnce(&mut State)) {
 pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeCreate(
     env: JNIEnv,
     _class: jclass,
-    _session: jlong,
+    session: jlong,
     surface: jobject,
     width: jint,
     height: jint,
@@ -222,7 +247,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
             scale,
             cell: CellMetrics::default(),
         };
-        match RenderThread::spawn(SurfaceTarget::new(window as usize, size)) {
+        match RenderThread::spawn(SurfaceTarget::new(window as usize, session, size)) {
             Ok(thread) => {
                 log::info!(
                     "drosh-native: renderer up for a {width}x{height} surface at {scale}"
@@ -292,7 +317,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
         if size_px <= 0.0 {
             return;
         }
-        renderer.thread.post(Message::Rebuild);
+        renderer.thread.post(Message::Rebuild(size_px));
     });
 }
 

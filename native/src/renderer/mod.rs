@@ -20,10 +20,18 @@ pub mod cells;
 pub mod damage;
 pub mod generic;
 pub mod gl;
+// The glyphs of a frame and the frame read as a grid: both are plain data, so
+// the rules that place a letter are tested on a build machine.
+pub mod glyphs;
 pub mod health;
 pub mod message;
+// The one piece that joins the engine's frame to the GL backend. It needs both,
+// so it lives on the phone and nowhere else.
+#[cfg(all(feature = "engine", target_os = "android"))]
+pub mod producer;
 pub mod size;
 pub mod thread;
+pub mod wire_grid;
 // The rest reads the engine's render state, so it only exists with the engine.
 // The cell rules and the preview rasterizer are the parts the tests build, and
 // they stay engine-free.

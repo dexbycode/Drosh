@@ -77,6 +77,27 @@ pub enum ImageLayer {
     AboveText,
 }
 
+/// The glyph atlas, as the text pass needs it.
+///
+/// The atlas is the rasteriser's, not the backend's: the masks are made by the
+/// glyph writer that also knows which cells are letters, and a backend that
+/// owned them would have to know what a font is. So the whole thing crosses as
+/// a value — the texture's side, the rows that changed, every texel — and the
+/// backend uploads it and samples it.
+///
+/// `scale` is how much larger the masks were rasterised than the font is: one
+/// today, because the rasteriser draws at the font's own size.
+pub struct AtlasUpload<'a> {
+    /// The texture's side, in texels: it is square.
+    pub size: u32,
+    /// How much larger the masks were rasterised than the font is.
+    pub scale: f32,
+    /// The rows that changed since the last upload, or `None` when nothing did.
+    pub dirty: Option<Range<u32>>,
+    /// Every texel, row-major, one byte each.
+    pub pixels: &'a [u8],
+}
+
 /// One pass a backend can draw.
 ///
 /// Every variant borrows what it draws from, so a pass cannot outlive the frame
@@ -109,6 +130,9 @@ pub enum Pass<'a> {
         cells: &'a Cells,
         /// The byte range of the sprite buffer that changed, for the upload.
         upload: Range<usize>,
+        /// The atlas the sprites' texels come from, or `None` when the writer
+        /// has no atlas — a frame with no glyphs needs none.
+        atlas: Option<AtlasUpload<'a>>,
     },
     /// The colour glyphs — emoji, colour icons — from the colour atlas.
     ColorGlyphs,

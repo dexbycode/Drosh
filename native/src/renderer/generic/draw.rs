@@ -58,7 +58,10 @@ impl<B: Backend> Renderer<B> {
 
         if content {
             let upload = cells.sprite_upload();
-            let report = backend.draw(Pass::Text { cells, upload: upload.clone() })?;
+            // The atlas the writer filled this frame, taken after the sprites
+            // were built: a glyph that was rasterised for this frame is in it.
+            let atlas = writer.atlas();
+            let report = backend.draw(Pass::Text { cells, upload: upload.clone(), atlas })?;
             result.glyphs = report.drawn;
             result.uploaded_bytes = upload.len();
             result.add(report);

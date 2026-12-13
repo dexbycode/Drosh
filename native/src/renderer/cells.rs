@@ -92,6 +92,12 @@ pub trait SpriteWriter {
     /// Write one sprite for the cell at `index` into `out` (exactly
     /// [`SPRITE_BYTES`] long). Returns the number of cells it covers.
     fn write(&mut self, out: &mut [u8], index: u32, column: u32, grid_row: i32) -> u32;
+
+    /// The glyph atlas the sprites' texels come from, or `None` when the
+    /// writer draws without one — a test's writer, or a frame with no glyphs.
+    fn atlas(&self) -> Option<crate::renderer::backend::AtlasUpload<'_>> {
+        None
+    }
 }
 
 /// The cell buffers of one frame.
