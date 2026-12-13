@@ -70,7 +70,7 @@ bootstrap ports currently imported by `:data`.
 | The frame: cells, colours, images | Rust (`native/src/frame.rs`) | one snapshot for one crossing |
 | The bell, the notifications, the prompt marks | Rust (`native/src/bell.rs`) | the engine's callbacks |
 | ANSI stripping, the shell tap | Kotlin (`native/src/shell.rs`) | the bytes arrive here |
-| Pixels, the glyph atlas, the cursor | Kotlin (`engine/render/`) | OpenGL ES |
+| Pixels, the glyph atlas, the cursor | Rust (`native/src/renderer/`) | OpenGL ES on the native side |
 | Gesture recognition, IME, insets | Kotlin | platform API |
 | Selection handles, find bar, link chip | Kotlin | drawing |
 | Session/panes/blocks orchestration | Kotlin (`:terminal`) | product policy, not terminal semantics |
@@ -200,7 +200,7 @@ matching Rust export (checked by `tools/check-jni-symbols.py` in CI).
 
 Current overruns, all scheduled: `TerminalSessionCoordinator.kt` 2763 (P3),
 `TerminalScreen.kt` 2203 (P6), `AgentChatScreen.kt` 2133 (P6),
-`TerminalSurface.kt` 1867 (P3), `FrameRenderer.kt` 1714 (P3),
+`TerminalSurface.kt` 1854 (P3),
 `AppDataBackup.kt` 1213 (P4), `AgentChatViewModel.kt` 1148 (P6),
 `SettingsCategories.kt` 1122 (P6), `SplitPaneHost.kt` 1018 (P6),
 `GhosttyTerminalHost.kt` 755 (P6), `MainActivity.kt` 951 (P6).
@@ -229,8 +229,11 @@ It was a pure move — module names, Kotlin packages and the cdylib name did not
 change — so no import, Hilt binding or `System.loadLibrary` call was affected.
 
 What changed since: the terminal engine itself. Ghostty's VT core is driven
-from `native/`, the pixels are drawn by our own OpenGL ES renderer, and the
-guest runs under chroot-ng instead of PRoot. The cdylib is `libdrosh.so`
+from `native/`, the pixels are drawn by our own OpenGL ES renderer in
+`native/src/renderer/`, and the guest runs under chroot-ng instead of PRoot.
+The Kotlin renderer was deleted once the Rust path drew the same picture: the
+app now keeps only the Android layer — the view, the gestures, the IME — and
+its `engine/render/` holds the loop interface and the commands it posts. The cdylib is `libdrosh.so`
 alongside `libghostty-vt.so`.
 
 The guest runtime left the repository with P4 (2026-10-20): chroot-ng is built

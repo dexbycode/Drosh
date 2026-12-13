@@ -44,7 +44,19 @@ impl<B: Backend> Renderer<B> {
         // for a picture that cannot have changed is the walk that made a blink
         // cost a frame.
         if content {
-            cells.build_sprites(damage, writer, rebuild);
+            // A writer that runs out of atlas room makes a new one mid-pass, and
+            // the sprites it wrote before that point name rectangles the new
+            // atlas does not hold. The pass is then run again from the top: the
+            // second one starts from an empty atlas that has room for the glyphs
+            // this frame needs, and a second reset can only repeat what the
+            // first did.
+            for attempt in 0..2 {
+                let before = writer.generation();
+                cells.build_sprites(damage, writer, rebuild || attempt > 0);
+                if writer.generation() == before {
+                    break;
+                }
+            }
         }
 
         let mut result = DrawResult { rows: damage.count() as u32, ..DrawResult::default() };

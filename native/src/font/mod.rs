@@ -147,6 +147,12 @@ impl FontBook {
         self.outlines.as_scaled(self.scale_for(size_px)).ascent()
     }
 
+    /// How far the face's line box reaches below the baseline, as a positive
+    /// number of pixels. A descent is stored as a negative number.
+    pub fn descent(&self, size_px: f32) -> f32 {
+        -self.outlines.as_scaled(self.scale_for(size_px)).descent()
+    }
+
     /// The scale that makes the face's em [size_px] pixels tall.
     ///
     /// `ab_glyph` scales by the face's ascent minus descent — its "height" —
@@ -366,6 +372,16 @@ pub fn rasterize(glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
 /// The installed font's advance for one glyph at [size_px], in pixels.
 pub fn advance(glyph_id: u32, size_px: f32) -> Option<f32> {
     book().lock().ok()?.as_ref()?.advance(glyph_id, size_px)
+}
+
+/// The installed font's ascent at [size_px], in pixels above the baseline.
+pub fn ascent(size_px: f32) -> Option<f32> {
+    book().lock().ok()?.as_ref().map(|book| book.ascent(size_px))
+}
+
+/// The installed font's descent at [size_px], in pixels below the baseline.
+pub fn descent(size_px: f32) -> Option<f32> {
+    book().lock().ok()?.as_ref().map(|book| book.descent(size_px))
 }
 
 /// The installed font's glyph id for one character, or `None` when no font is
