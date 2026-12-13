@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use super::backend::AtlasUpload;
 use super::cells::{SpriteWriter, SPRITE_BYTES};
 use super::size::CellMetrics;
-use super::wire_grid::WireGrid;
+use super::wire_grid::{WireCell, WireGrid};
 use crate::font::atlas::{GrayAtlas, Rect};
 use crate::font::FaceId;
 
@@ -42,6 +42,16 @@ const ATLAS_PX: u32 = 2048;
 /// writer never sets: the mask is drawn from its own rectangle, not from the
 /// atlas's edge.
 const FLAG_BLINK: u16 = 1 << 1;
+
+/// The most cells one shaped run may cover.
+///
+/// A run is shaped to join characters that belong together, and a line of
+/// ninety columns shaped as one run would be re-laid-out whenever one letter in
+/// it changed. Sixty-four cells is longer than any ligature a font ships.
+const MAX_RUN: usize = 64;
+
+/// How many rows' plans are kept before the map starts over.
+const MAX_PLAN_ROWS: usize = 256;
 
 /// How far down its cell the baseline sits, when the font cannot say.
 ///
@@ -64,6 +74,21 @@ struct Slot {
     top: i16,
 }
 
+/// What a row's shaping said about one column.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Planned {
+    /// The cell draws its own glyph.
+    Cell,
+    /// A ligature that starts to the left covers this column.
+    Covered,
+    /// Draw [glyph] of [face] across [span] columns, starting here.
+    Ligature {
+        face: FaceId,
+        glyph: u32,
+        span: u16,
+    },
+}
+
 /// The atlas, the masks and the size they are drawn at.
 #[derive(Debug)]
 pub struct GlyphWriter {
@@ -79,6 +104,12 @@ pub struct GlyphWriter {
     cell: CellMetrics,
     /// The size glyphs are rasterised at, in pixels.
     size_px: f32,
+    /// What each row's shaping said, per row of the frame.
+    ///
+    /// Keyed by the face generation and the row: a row shaped once is drawn
+    /// from the plan for as long as the faces and the text stay the same, and a
+    /// frame that scrolls only shapes the rows that came in.
+    plans: HashMap<(u64, u32), Vec<Planned>>,
     /// How many atlases this writer has made. Bumped on every reset, so the
     /// packer can tell that sprites it already wrote point at a rectangle the
     /// new atlas does not hold.
@@ -93,6 +124,7 @@ impl GlyphWriter {
             slots: HashMap::new(),
             cell,
             size_px,
+            plans: HashMap::new(),
             generation: 0,
         }
     }
@@ -120,6 +152,9 @@ impl GlyphWriter {
         }
         self.size_px = size_px;
         self.reset();
+        // A new size is a new spacing between cells: a ligature that fitted
+        // the old one may not fit the new one.
+        self.plans.clear();
     }
 
     /// Throw every mask away: a new font, a new size, or a full atlas.
@@ -132,6 +167,7 @@ impl GlyphWriter {
     fn recycle_atlas(&mut self) {
         self.atlas.reset();
         self.slots.clear();
+        self.plans.clear();
         self.generation = self.generation.wrapping_add(1);
     }
 
@@ -224,6 +260,92 @@ impl GlyphWriter {
         self.size_px * ratio
     }
 
+    /// What the shaping of [row] said about [column].
+    fn planned(&mut self, grid: &WireGrid<'_>, row: u32, column: u32) -> Planned {
+        let key = (crate::font::generation(), row);
+        if !self.plans.contains_key(&key) {
+            if self.plans.len() > MAX_PLAN_ROWS {
+                self.plans.clear();
+            }
+            let plan = self.build(grid, row);
+            self.plans.insert(key, plan);
+        }
+        self.plans
+            .get(&key)
+            .and_then(|plan| plan.get(column as usize))
+            .copied()
+            .unwrap_or(Planned::Cell)
+    }
+
+    /// Shape a row once and remember what it means for each column.
+    ///
+    /// A run is the longest stretch of cells that can be shaped together: the
+    /// same face, the same style, and a glyph each. The shaper's answer is used
+    /// only when it *tiles* the run — every glyph's advance is a whole number of
+    /// cells and the cell count adds up. A run that does not tile is drawn cell
+    /// by cell, which is what the terminal did before shaping: a ligature is
+    /// worth drawing, and a line sliding sideways is not.
+    fn build(&self, grid: &WireGrid<'_>, row: u32) -> Vec<Planned> {
+        let columns = grid.columns();
+        let mut plan = vec![Planned::Cell; columns as usize];
+        if columns == 0 || self.cell.width <= 0.0 {
+            return plan;
+        }
+        let base = row * columns;
+        let mut column = 0u32;
+        while column < columns {
+            let start = column;
+            let mut face = None;
+            let mut attributes = 0u32;
+            let mut text = String::new();
+            while column < columns && text.chars().count() < MAX_RUN {
+                let Some(cell) = grid.cell(base + column) else {
+                    break;
+                };
+                // One cell per character: a wide character and the spacer
+                // beside it are the engine's, not a ligature's.
+                if cell.width != 1 || !cell.has_glyph() {
+                    break;
+                }
+                let Some(character) = char::from_u32(cell.codepoint) else {
+                    break;
+                };
+                if character.is_control() || character == ' ' {
+                    break;
+                }
+                let Some(cell_face) = crate::font::face_for(character) else {
+                    break;
+                };
+                match face {
+                    None => {
+                        face = Some(cell_face);
+                        attributes = cell.attributes;
+                    }
+                    Some(run_face) if run_face != cell_face || attributes != cell.attributes => break,
+                    Some(_) => {}
+                }
+                text.push(character);
+                column += 1;
+            }
+            let Some(face) = face else {
+                // A cell nothing covers: step past it, or the walk stops here.
+                column = start + 1;
+                continue;
+            };
+            let cells = (column - start) as u16;
+            if cells >= 2 {
+                self.mark(&mut plan, start, face, &text, cells);
+            }
+        }
+        plan
+    }
+
+    /// Mark the columns a shaped run tiles, when it tiles them.
+    fn mark(&self, plan: &mut [Planned], start: u32, face: FaceId, text: &str, cells: u16) {
+        let shaped = crate::font::shape_in(face, text, self.size_px);
+        tile(plan, start, face, &shaped, cells, self.cell.width);
+    }
+
     /// Where the baseline sits in the cell, in pixels from the cell's top.
     ///
     /// The face's ascent, plus half of the room the cell has left over its own
@@ -259,6 +381,16 @@ impl GlyphWriter {
         if character.is_control() {
             return 0;
         }
+        // What the row's shaping said about this column: a ligature starts
+        // here, covers this cell, or the cell draws its own glyph.
+        let row = index / grid.columns().max(1);
+        match self.planned(grid, row, column) {
+            Planned::Covered => return 0,
+            Planned::Ligature { face, glyph, span } => {
+                return self.draw(out, cell, face, glyph, span, column, grid_row);
+            }
+            Planned::Cell => {}
+        }
         // The face is asked first: the app's own face has no Han character, and
         // the glyph id that follows belongs to whichever face answered.
         let Some(face) = crate::font::face_for(character) else {
@@ -267,6 +399,21 @@ impl GlyphWriter {
         let Some(glyph_id) = crate::font::glyph_in(face, character) else {
             return 0;
         };
+        let span = if cell.width >= 2 { 2u16 } else { 1u16 };
+        self.draw(out, cell, face, glyph_id, span, column, grid_row)
+    }
+
+    /// Write one glyph's sprite and say how many cells it covers.
+    fn draw(
+        &mut self,
+        out: &mut [u8],
+        cell: WireCell,
+        face: FaceId,
+        glyph_id: u32,
+        span: u16,
+        column: u32,
+        grid_row: i32,
+    ) -> u32 {
         let Some(slot) = self.slot(face, glyph_id) else {
             return 0;
         };
@@ -280,7 +427,6 @@ impl GlyphWriter {
         let left = f32::from(slot.left);
         let top = baseline + f32::from(slot.top);
 
-        let span = if cell.width >= 2 { 2u16 } else { 1u16 };
         let flags = if cell.attributes & super::wire::ATTR_BLINK != 0 {
             FLAG_BLINK
         } else {
@@ -336,6 +482,68 @@ impl SpriteWriter for Glyphs<'_, '_, '_> {
     fn generation(&self) -> u64 {
         self.writer.generation()
     }
+}
+
+/// Mark the columns a shaped run covers, when it covers them exactly.
+///
+/// A ligature is one glyph with the advance of two cells, so its sprite is two
+/// cells wide and the cell beside it draws nothing. That is only safe when the
+/// run *tiles*: every glyph's advance is a whole number of cells, and the cells
+/// add up to the run. A run that does not tile — a shaper that returns more
+/// glyphs than cells, or an advance that is half a cell — is left to the
+/// per-cell path, which draws each character where its own cell is. A ligature
+/// is worth having; a line that shifts by half a cell is not.
+fn tile(
+    plan: &mut [Planned],
+    start: u32,
+    face: FaceId,
+    shaped: &[crate::font::ShapedGlyph],
+    cells: u16,
+    cell_width: f32,
+) -> bool {
+    if shaped.is_empty() || shaped.len() == usize::from(cells) || cell_width <= 0.0 {
+        // One glyph per cell is what the unshaped path draws anyway.
+        return false;
+    }
+    let mut total = 0u16;
+    let mut spans = Vec::with_capacity(shaped.len());
+    for glyph in shaped {
+        let span = (glyph.advance / cell_width).round().max(1.0);
+        if span > f32::from(cells) {
+            return false;
+        }
+        // A glyph within a quarter cell of its span is that span. Further off is
+        // a glyph the grid cannot hold, and stretching it over whole cells would
+        // move the rest of the line.
+        if (glyph.advance - span * cell_width).abs() > 0.25 * cell_width {
+            return false;
+        }
+        let span = span as u16;
+        total += span;
+        spans.push(span);
+    }
+    if total != cells {
+        return false;
+    }
+    let mut at = start;
+    for (glyph, span) in shaped.iter().zip(spans) {
+        let Some(cell) = plan.get_mut(at as usize) else {
+            return false;
+        };
+        *cell = Planned::Ligature {
+            face,
+            glyph: glyph.glyph_id,
+            span,
+        };
+        for covered in 1..span {
+            let column = at + u32::from(covered);
+            if let Some(cell) = plan.get_mut(column as usize) {
+                *cell = Planned::Covered;
+            }
+        }
+        at += u32::from(span);
+    }
+    true
 }
 
 fn put_u16(out: &mut [u8], at: usize, value: u16) {
@@ -475,6 +683,92 @@ mod tests {
             writer.slots.contains_key(&(face, crate::font::glyph_in(face, 'Ω').unwrap())),
             "the mask in the writer is the fallback's"
         );
+    }
+
+    fn shaped(glyphs: &[(u32, f32)]) -> Vec<crate::font::ShapedGlyph> {
+        let mut pen = 0f32;
+        glyphs
+            .iter()
+            .map(|(glyph_id, advance)| {
+                let glyph = crate::font::ShapedGlyph {
+                    glyph_id: *glyph_id,
+                    cluster: 0,
+                    offset: pen,
+                    advance: *advance,
+                };
+                pen += advance;
+                glyph
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_ligature_that_covers_two_cells_is_drawn_once() {
+        // `!=` shaped as one glyph that advances two 12px cells.
+        let mut plan = vec![Planned::Cell; 4];
+
+        let tiled = tile(
+            &mut plan,
+            1,
+            crate::font::PRIMARY,
+            &shaped(&[(42, 24.0)]),
+            2,
+            12.0,
+        );
+
+        assert!(tiled, "one glyph over two whole cells tiles them");
+        assert_eq!(
+            plan[1],
+            Planned::Ligature {
+                face: crate::font::PRIMARY,
+                glyph: 42,
+                span: 2
+            }
+        );
+        assert_eq!(plan[2], Planned::Covered, "the second cell draws nothing");
+        assert_eq!(plan[0], Planned::Cell);
+        assert_eq!(plan[3], Planned::Cell);
+    }
+
+    #[test]
+    fn a_run_that_does_not_tile_is_drawn_cell_by_cell() {
+        // Two glyphs over two cells is the ordinary case: nothing to join.
+        let mut plan = vec![Planned::Cell; 2];
+        assert!(!tile(
+            &mut plan,
+            0,
+            crate::font::PRIMARY,
+            &shaped(&[(42, 12.0), (43, 12.0)]),
+            2,
+            12.0
+        ));
+
+        // A glyph a cell and a half wide fits neither one cell nor two.
+        let mut plan = vec![Planned::Cell; 2];
+        assert!(!tile(
+            &mut plan,
+            0,
+            crate::font::PRIMARY,
+            &shaped(&[(42, 18.0)]),
+            2,
+            12.0
+        ));
+        assert_eq!(plan, vec![Planned::Cell; 2], "a bad run leaves no trace");
+    }
+
+    #[test]
+    fn a_ligature_covering_more_cells_than_the_run_is_refused() {
+        let mut plan = vec![Planned::Cell; 2];
+        // One glyph three cells wide over a two-cell run would draw over the
+        // cell beside it.
+        assert!(!tile(
+            &mut plan,
+            0,
+            crate::font::PRIMARY,
+            &shaped(&[(42, 36.0)]),
+            2,
+            12.0
+        ));
     }
 
     #[test]
