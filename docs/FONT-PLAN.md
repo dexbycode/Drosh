@@ -1,0 +1,179 @@
+# Font Stack Plan: fallback, emoji, CJK, ligatures
+
+> **For agentic workers:** this plan is written to be executed task by task.
+> Use `docs/RENDERER-PLAN.md` for the shape of a task; the rules below are the
+> ones this plan adds.
+
+**Goal:** the terminal draws every character it is given — a CJK glyph from a
+CJK face, an emoji as a colour picture, `!=` as one ligature — instead of
+drawing nothing when the primary face has no glyph for a codepoint.
+
+**Where we are:** `native/src/font/mod.rs` holds one face, set once from
+Android (`set_font`). The draw path (`renderer/glyphs.rs::write_cell`) turns a
+cell's codepoint into a glyph id of that face. A codepoint the face lacks draws
+empty. The shaper (`font/shaper/`) exists and is exercised by tests, but the
+draw path does not call it, so no ligature reaches the screen. `ColorAtlas`
+exists and the `Pass::ColorGlyphs` backend pass is a no-op.
+
+**Shape we copy:** Ghostty. Each piece below names the Ghostty file it comes
+from, so a disagreement is settled by reading their source.
+
+| Drosh file (new) | Ghostty source | Job |
+|---|---|---|
+| `font/deferred.rs` | `font/DeferredFace.zig` | one face: bytes, collection index, load on first use |
+| `font/group.rs` | `font/Groups.zig` | style → faces, plus the ordered fallback list |
+| `font/discovery.rs` | `font/discovery.zig` | find faces on the system; here `/system/fonts`, not fontconfig |
+| `font/codepoint_map.rs` | `font/CodepointMap.zig` | codepoint → face, learned once, negative answers cached |
+| `font/presentation.rs` | `font/emoji.zig` | text vs emoji rendering, U+FE0E / U+FE0F |
+| `font/shaper/run.rs` (grow) | `shaper/RunIterator.zig` | split a row where the face, style or cluster changes |
+
+## Global Constraints
+
+- Crate root is `native/`. Host checks: `cd native && cargo test --no-default-features`.
+- Nothing in `font/` may know about the terminal, GL or JNI. It takes text and
+  face bytes and returns glyph ids, advances and masks.
+- No file over 700 lines. `unsafe` stays in `renderer/gl/` and `jni/`.
+- Comments in English, and they say *why*.
+- Test names are sentences: `a_cjk_cell_is_drawn_from_the_cjk_face`.
+- A face is loaded lazily. A frame that needs no CJK must not pay for the CJK
+  face — it is 16 MiB of mapping.
+- Nothing is removed from the current draw path until the new one draws the
+  same picture in a host test.
+
+## Open Decision: rasteriser for colour
+
+`ab_glyph` reads outlines only. It cannot read an emoji font's embedded bitmaps
+(CBDT/sbix) or a COLR layer stack, so colour emoji is not reachable with it.
+Two ways forward, decided before Task 5:
+
+1. **Add `swash` (pinned) as the one rasteriser.** It reads outlines, bitmap
+   strikes, COLR v0/v1 and SVG; shaping stays with `harfrust`. Cost: one new
+   pinned dependency, and `font/rasterize` grows a colour return.
+2. **Stay on `ab_glyph`; emoji draw monochrome** from Noto Emoji. Cost: emoji
+   look wrong next to the rest of Android, and the work is redone later.
+
+Recommendation: (1). Ghostty spends this exact cost on FreeType, which is the
+C library `swash` reimplements. Keeping `ab_glyph` would mean two raster paths
+in the same file later anyway.
+
+---
+
+### Task 1: A face is data, not a global
+
+**Files:** create `native/src/font/deferred.rs`, modify `native/src/font/mod.rs`
+
+**Produces:**
+- `pub struct DeferredFace { bytes: Vec<u8>, index: u32 }` with
+  `fn load(&self) -> Option<Face>`, `Face` holding the parsed collection entry.
+- `FontBook` loses its global `FONT` singleton and becomes `Collection`, holding
+  `primary: Face` and `fallback: Vec<DeferredFace>`.
+
+**Why:** today every call in `glyphs.rs` goes through a `OnceLock` of one face.
+A fallback list cannot be a lock: the face that covers a codepoint is found by
+asking faces, and `&self` is what the draw path has.
+
+**Test:** `a_collection_keeps_the_primary_face_first` and
+`a_deferred_face_loads_once_and_only_when_asked`.
+
+### Task 2: Which face covers which codepoint
+
+**Files:** create `native/src/font/codepoint_map.rs`
+
+**Produces:** `CodepointMap::face_for(&mut self, cp: u32) -> Option<FaceId>` —
+asks the primary first, then the fallback list in order, then remembers the
+answer, including "none". Answering "none" twice for the same codepoint must
+not re-walk the list; a screen of tofu is the cost of not caching it.
+
+**Test:** `a_codepoint_the_primary_lacks_is_found_in_the_fallback` and
+`a_missing_codepoint_is_not_searched_twice`.
+
+### Task 3: Find the fallback faces on Android
+
+**Files:** create `native/src/font/discovery.rs`, modify `native/src/jni/font.rs`
+
+**Design:** Android ships its fonts in `/system/fonts`, which the app can read.
+Discovery reads a fixed, ordered name list and keeps the ones that exist:
+`NotoSansCJK-Regular.ttc`, `NotoSansCJKJP-Regular.otf`,
+`NotoColorEmoji.ttf`, `NotoSansSymbols2-Regular.ttf`,
+`NotoSansArabic-Regular.ttf`, and so on. A file that is a collection is read
+through its index, one entry per face. The app's own typeface stays primary.
+
+**Why not fontconfig:** Ghostty uses it on Linux because there is no fixed
+layout to read. Android has one, and pulling fontconfig into the NDK build buys
+a C dependency for a directory listing.
+
+**Test:** `discovery_keeps_the_names_it_knows_and_skips_the_rest`, with a
+temporary directory of empty files standing in for `/system/fonts`.
+
+### Task 4: Sprites are (face, glyph), not codepoint
+
+**Files:** modify `native/src/renderer/glyphs.rs`
+
+**Change:** `GlyphWriter`'s slot key becomes `GlyphKey { face: FaceId, glyph:
+u32 }`, the atlas key with it, and `write_cell` asks the codepoint map for the
+face before it asks for a glyph id. The baseline is computed from the face that
+drew the cell, so a CJK glyph sits on the same line as the Latin text next to it.
+
+**Review focus:** two faces can have the same glyph id. A key that forgets the
+face draws U+4E00 with the shape of `A`. The test must pin that.
+
+**Test:** `two_faces_with_the_same_glyph_id_get_two_sprites` and
+`a_cjk_cell_is_drawn_from_the_cjk_face`.
+
+### Task 5: Shaped runs, so ligatures reach the screen
+
+**Files:** modify `native/src/font/shaper/run.rs`, `native/src/renderer/glyphs.rs`
+
+**Change:** a row is turned into runs before it is drawn: a run breaks at a
+style change, at a face change, and where the shaper's existing policy already
+splits. Each run is shaped with `harfrust` (`liga` on, as `font/mod.rs` already
+does), and the resulting glyphs are placed one per cell. A run whose glyph count
+does not match its cell count is drawn unshaped, so a ligature can never slide a
+line sideways.
+
+**Why now:** the shaper exists and nothing calls it. A ligature is the visible
+half of that gap; Arabic joining is the other half, and it comes free.
+
+**Test:** `a_ligature_that_fits_its_cells_is_drawn_as_one_glyph` and
+`a_run_that_does_not_fit_its_cells_is_drawn_cell_by_cell`.
+
+### Task 6: Colour glyphs
+
+**Files:** modify `native/src/renderer/glyphs.rs`, `native/src/renderer/generic/draw.rs`,
+`native/src/renderer/gl/passes.rs`
+
+**Change:** a glyph whose mask comes back as colour is packed into `ColorAtlas`
+instead of `GrayAtlas`, and the cell is written into the `ColorGlyphs` pass
+buffer, which the backend currently returns `PassReport::default()` for. Two
+sprites, one pipeline each; both are already bound.
+
+**Also:** `presentation.rs` decides text vs emoji from U+FE0E/U+FE0F and the
+codepoint's default presentation, so `❤` and `❤️` are allowed to differ.
+
+**Test:** `a_colour_glyph_goes_to_the_colour_atlas` (host, with a small CBDT
+fixture) and `an_emoji_sequence_is_drawn_as_one_wide_cell`.
+
+### Task 7: The knob and the docs
+
+**Files:** `android/domain/.../settings`, `docs/ARCHITECTURE.md`, `docs/README.md`
+
+- A setting for the fallback faces (on/off) and for ligatures (off / on /
+  "same as the primary face"), stored like the other terminal settings.
+- `ARCHITECTURE.md` gains one row: the font stack is Rust, and the face list is
+  data, not code.
+
+## Device checklist (owner: the user)
+
+1. `echo 你好世界` — CJK draws, one cell per wide character, no tofu.
+2. `printf '\U0001F600\U0001F44D\n'` — two colour emoji, aligned to the row.
+3. `echo 'a != b => c'` with ligatures on — `!=` and `=>` join; with them off,
+   the characters separate, and the columns do not move between the two states.
+4. `echo -e '❤\uFE0E ❤\uFE0F'` — the first is a text heart, the second a colour one.
+5. A long CJK line at the right edge does not clip; a tabbed `列` stays aligned
+   with the Latin line above it after a pinch-to-zoom.
+
+## Out of scope
+
+- Downloading fonts. The system's faces and the app's own are the whole list.
+- Per-script font choice beyond the ordered list (a user preference per family).
+- Emoji as SVG-in-OpenType when the system font is COLR v1 with gradients.
