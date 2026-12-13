@@ -30,7 +30,7 @@ use super::generic::cursor::{Cursor, CursorShape};
 use super::generic::{DrawResult, Renderer, State};
 use super::glyphs::{GlyphWriter, Glyphs};
 use super::size::CellMetrics;
-use super::wire_grid::WireGrid;
+use super::wire_grid::{WireCursor, WireGrid};
 use super::gl::{GlBackend, GlError};
 use crate::jni::session_handle;
 
@@ -141,6 +141,13 @@ impl Producer {
         }
         self.glyphs.set_cell(cell);
 
+        // The cursor is the frame's answer, not the app's: the app does not
+        // parse frames any more, so the engine's own five values are the only
+        // ones that can agree with the cells they point at.
+        let mut state = *self.renderer.state();
+        state.cursor = grid.cursor().map(cursor_of);
+        *self.renderer.state() = state;
+
         self.mark_damage(&grid);
         self.mark_cursor(&grid);
 
@@ -199,4 +206,21 @@ impl Producer {
         }
         self.cursor = cursor;
     }
+}
+
+/// The frame's cursor as the renderer draws it.
+fn cursor_of(cursor: WireCursor) -> Cursor {
+    let shape = match cursor.style {
+        2 => CursorShape::Bar,
+        3 => CursorShape::Underline,
+        4 => CursorShape::HollowBlock,
+        _ => CursorShape::Block,
+    };
+    Cursor::new(cursor.column, cursor.row, shape, colour(cursor.colour))
+}
+
+/// A packed `R, G, B, A` colour as the shaders take it.
+fn colour(packed: u32) -> [f32; 4] {
+    let channel = |shift: u32| ((packed >> shift) & 0xFF) as f32 / 255.0;
+    [channel(0), channel(8), channel(16), channel(24)]
 }

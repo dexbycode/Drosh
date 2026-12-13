@@ -22,7 +22,8 @@
 use super::cells::{CellRecord, GridSource};
 use super::wire::{
     ATTR_INVISIBLE, ATTR_STRIKETHROUGH, ATTR_UNDERLINE_SHIFT, CELL_BYTES, CELL_FLAG_GRAPHEME,
-    DIRTY_FULL, DIRTY_PARTIAL, DIRTY_ROW_BYTES, HEADER_BYTES, MAGIC, VERSION,
+    CURSOR_VISIBLE as VISIBLE, DIRTY_FULL, DIRTY_PARTIAL, DIRTY_ROW_BYTES, HEADER_BYTES, MAGIC,
+    VERSION,
 };
 
 /// The header's fields the renderer reads, decoded once.
@@ -93,6 +94,24 @@ impl WireCell {
             super::cells::TRANSPARENT
         }
     }
+}
+
+/// The cursor the frame carries.
+///
+/// The engine answers where the cursor is, what shape it has and what colour it
+/// was given. The Kotlin renderer read the same five values from the same
+/// header; the app does not parse frames any more, so the renderer takes them
+/// from here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WireCursor {
+    /// The cell's column.
+    pub column: u32,
+    /// The cell's row, in viewport rows.
+    pub row: i32,
+    /// The engine's visual style: 1 block, 2 bar, 3 underline, 4 hollow.
+    pub style: u16,
+    /// The cursor's own colour, or the frame's ink when the terminal set none.
+    pub colour: u32,
 }
 
 /// One frame, borrowed, as the grid the renderer packs.
@@ -187,6 +206,28 @@ impl<'a> WireGrid<'a> {
                 .get(at)
                 .map(|byte| byte & (1 << (*row % 8)) != 0)
                 .unwrap_or(false)
+        })
+    }
+
+    /// The cursor, when the frame carries one that is on the screen.
+    ///
+    /// A cursor the engine hid, or one outside the viewport, is not drawn: a
+    /// block in the corner is worse than no block.
+    pub fn cursor(&self) -> Option<WireCursor> {
+        let flags = u16_at(self.frame, 28)?;
+        if flags & VISIBLE == 0 {
+            return None;
+        }
+        let column = u32::from(u16_at(self.frame, 22)?);
+        let row = i32::from(u16_at(self.frame, 24)?);
+        if column >= self.header.columns || row >= self.header.rows as i32 {
+            return None;
+        }
+        Some(WireCursor {
+            column,
+            row,
+            style: u16_at(self.frame, 26)?,
+            colour: u32_at(self.frame, 44)?,
         })
     }
 
@@ -375,6 +416,30 @@ mod tests {
         let rows: Vec<u32> = grid.dirty_rows().collect();
 
         assert_eq!(rows, vec![0, 2]);
+    }
+
+    #[test]
+    fn the_cursor_is_read_from_the_header_and_kept_inside_the_grid() {
+        let mut bytes = frame(4, 3, 0);
+        bytes[22..24].copy_from_slice(&2u16.to_le_bytes());
+        bytes[24..26].copy_from_slice(&1u16.to_le_bytes());
+        bytes[26..28].copy_from_slice(&2u16.to_le_bytes());
+        bytes[28..30].copy_from_slice(&super::super::wire::CURSOR_VISIBLE.to_le_bytes());
+        bytes[44..48].copy_from_slice(&0xff11_2233u32.to_le_bytes());
+
+        let grid = WireGrid::parse(&bytes).unwrap();
+        let cursor = grid.cursor().expect("a visible cursor is drawn");
+
+        assert_eq!((cursor.column, cursor.row, cursor.style), (2, 1, 2));
+        assert_eq!(cursor.colour, 0xff11_2233);
+
+        // A hidden cursor, or one outside the grid, is not drawn at all.
+        bytes[28..30].copy_from_slice(&0u16.to_le_bytes());
+        assert!(WireGrid::parse(&bytes).unwrap().cursor().is_none());
+
+        bytes[28..30].copy_from_slice(&super::super::wire::CURSOR_VISIBLE.to_le_bytes());
+        bytes[24..26].copy_from_slice(&9u16.to_le_bytes());
+        assert!(WireGrid::parse(&bytes).unwrap().cursor().is_none());
     }
 
     #[test]
