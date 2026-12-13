@@ -29,6 +29,7 @@ use super::cells::{SpriteWriter, SPRITE_BYTES};
 use super::size::CellMetrics;
 use super::wire_grid::WireGrid;
 use crate::font::atlas::{GrayAtlas, Rect};
+use crate::font::FaceId;
 
 /// The atlas's side, in texels.
 ///
@@ -69,7 +70,11 @@ pub struct GlyphWriter {
     atlas: GrayAtlas,
     /// The slot of each glyph that has one. A glyph that did not fit is not
     /// remembered: the atlas may have room for it after a reset.
-    slots: HashMap<u32, Slot>,
+    ///
+    /// Keyed by face and glyph id together. Two faces number their glyphs
+    /// independently, so the same number means different pictures: a key that
+    /// forgot the face would draw U+4E00 with the shape of `A`.
+    slots: HashMap<(FaceId, u32), Slot>,
     /// The cell a sprite is placed in, in pixels.
     cell: CellMetrics,
     /// The size glyphs are rasterised at, in pixels.
@@ -162,15 +167,16 @@ impl GlyphWriter {
     /// A full atlas is reset and tried once more: the glyphs the old screen used
     /// are not the ones this frame needs, and refusing to draw anything because
     /// the atlas filled up is a screen that goes blank after a long session.
-    fn slot(&mut self, glyph_id: u32) -> Option<Slot> {
-        if let Some(slot) = self.slots.get(&glyph_id) {
+    fn slot(&mut self, face: FaceId, glyph_id: u32) -> Option<Slot> {
+        let key = (face, glyph_id);
+        if let Some(slot) = self.slots.get(&key) {
             return Some(*slot);
         }
         let mut retried = false;
-        let size_px = self.draw_size(glyph_id);
+        let size_px = self.draw_size(face, glyph_id);
         loop {
-            let mask = crate::font::rasterize(glyph_id, size_px)?;
-            if let Some(rect) = self.atlas.glyph(glyph_id, &mask) {
+            let mask = crate::font::rasterize_in(face, glyph_id, size_px)?;
+            if let Some(rect) = self.atlas.glyph((face, glyph_id), &mask) {
                 let slot = Slot {
                     rect,
                     width: mask.width.min(u16::MAX as u32) as u16,
@@ -178,7 +184,7 @@ impl GlyphWriter {
                     left: mask.left.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
                     top: mask.top.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
                 };
-                self.slots.insert(glyph_id, slot);
+                self.slots.insert(key, slot);
                 return Some(slot);
             }
             if retried {
@@ -204,11 +210,11 @@ impl GlyphWriter {
     /// Only a small correction is applied: a ratio far from one is a cell
     /// measured with something else, and shrinking the text to it would trade
     /// one wrong picture for another.
-    fn draw_size(&self, glyph_id: u32) -> f32 {
+    fn draw_size(&self, face: FaceId, glyph_id: u32) -> f32 {
         if self.cell.width <= 0.0 || self.size_px <= 0.0 {
             return self.size_px;
         }
-        let Some(advance) = crate::font::advance(glyph_id, self.size_px) else {
+        let Some(advance) = crate::font::advance_in(face, glyph_id, self.size_px) else {
             return self.size_px;
         };
         let ratio = self.cell.width / advance;
@@ -223,11 +229,11 @@ impl GlyphWriter {
     /// The face's ascent, plus half of the room the cell has left over its own
     /// line box. The remainder is shared so the text is centred when the row is
     /// taller than the font, which the app's row height always is.
-    fn baseline(&self) -> f32 {
-        let Some(ascent) = crate::font::ascent(self.size_px) else {
+    fn baseline(&self, face: FaceId) -> f32 {
+        let Some(ascent) = crate::font::ascent_in(face, self.size_px) else {
             return self.cell.height * BASELINE;
         };
-        let descent = crate::font::descent(self.size_px).unwrap_or(0.0);
+        let descent = crate::font::descent_in(face, self.size_px).unwrap_or(0.0);
         let spare = self.cell.height - (ascent + descent);
         ascent + spare / 2.0
     }
@@ -253,10 +259,15 @@ impl GlyphWriter {
         if character.is_control() {
             return 0;
         }
-        let Some(glyph_id) = crate::font::glyph_id(character) else {
+        // The face is asked first: the app's own face has no Han character, and
+        // the glyph id that follows belongs to whichever face answered.
+        let Some(face) = crate::font::face_for(character) else {
             return 0;
         };
-        let Some(slot) = self.slot(glyph_id) else {
+        let Some(glyph_id) = crate::font::glyph_in(face, character) else {
+            return 0;
+        };
+        let Some(slot) = self.slot(face, glyph_id) else {
             return 0;
         };
 
@@ -265,7 +276,7 @@ impl GlyphWriter {
         // fraction of the cell put every line a little too high or too low,
         // depending on the face and on how many pixels the row height rounded
         // to.
-        let baseline = self.baseline();
+        let baseline = self.baseline(face);
         let left = f32::from(slot.left);
         let top = baseline + f32::from(slot.top);
 
@@ -381,6 +392,7 @@ mod tests {
 
     #[test]
     fn a_glyph_is_rasterised_at_the_cell_width() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let id = crate::font::glyph_id('M').unwrap();
         // The cell is 10px wide, and the font at 20px advances about 12: the
@@ -388,8 +400,8 @@ mod tests {
         // and a full line stays inside the screen.
         let writer = GlyphWriter::new(CellMetrics { width: 10.0, height: 24.0 }, 20.0);
 
-        let size = writer.draw_size(id);
-        let advance = crate::font::advance(id, size).unwrap();
+        let size = writer.draw_size(crate::font::PRIMARY, id);
+        let advance = crate::font::advance_in(crate::font::PRIMARY, id, size).unwrap();
 
         assert!(size < 20.0, "the mask is made smaller than the requested size");
         assert!((advance - 10.0).abs() < 0.2, "the advance {advance} is not the cell's 10");
@@ -397,17 +409,77 @@ mod tests {
 
     #[test]
     fn a_cell_nothing_like_the_font_is_not_shrunk_to_it() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let id = crate::font::glyph_id('M').unwrap();
         // A cell twice the font's advance is a measurement from another place,
         // not a font to fit.
         let writer = GlyphWriter::new(CellMetrics { width: 40.0, height: 24.0 }, 20.0);
 
-        assert_eq!(writer.draw_size(id), 20.0);
+        assert_eq!(writer.draw_size(crate::font::PRIMARY, id), 20.0);
+    }
+
+    // Two subset faces from `testdata/`: one has `A`, the other has `Ω`. Each
+    // face numbers its own glyphs, and both number them from one.
+    const ONE_LETTER: &[u8] = include_bytes!("../../testdata/one-letter.ttf");
+    const ONE_OMEGA: &[u8] = include_bytes!("../../testdata/one-omega.ttf");
+    const ONE_B: &[u8] = include_bytes!("../../testdata/one-b.ttf");
+
+    fn install_two_faces() {
+        assert!(crate::font::set_font(ONE_LETTER));
+        assert!(crate::font::add_fallback(ONE_OMEGA, 0).is_some());
+    }
+
+    #[test]
+    fn two_faces_with_the_same_glyph_id_get_two_sprites() {
+        let _fonts = crate::font::test_lock();
+        assert!(crate::font::set_font(ONE_LETTER));
+        let other = crate::font::add_fallback(ONE_B, 0).expect("a second face");
+
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+
+        // Glyph 1 of the primary is an `A`; glyph 1 of the fallback is a `B`.
+        // The writer is asked for both by number, which is what the atlas key
+        // has to distinguish.
+        let first = writer.slot(crate::font::PRIMARY, 1).expect("the A");
+        let second = writer.slot(other, 1).expect("the B");
+
+        assert_eq!(
+            writer.slots.len(),
+            2,
+            "one key for two faces would hand the B the A's rectangle"
+        );
+        assert_ne!(
+            (first.rect.x, first.rect.y),
+            (second.rect.x, second.rect.y),
+            "each face got its own rectangle"
+        );
+    }
+
+    #[test]
+    fn a_codepoint_the_primary_lacks_is_drawn_from_the_fallback() {
+        let _fonts = crate::font::test_lock();
+        install_two_faces();
+        let frame = row(&[u32::from('Ω')]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let mut glyphs = Glyphs::new(&mut writer, &grid);
+        let mut out = [0u8; SPRITE_BYTES];
+
+        let covered = glyphs.write(&mut out, 0, 0, 0);
+
+        assert_eq!(covered, 1, "the fallback drew the cell");
+        let face = crate::font::face_for('Ω').expect("the fallback answered");
+        assert_ne!(face, crate::font::PRIMARY, "the primary has no omega");
+        assert!(
+            writer.slots.contains_key(&(face, crate::font::glyph_in(face, 'Ω').unwrap())),
+            "the mask in the writer is the fallback's"
+        );
     }
 
     #[test]
     fn a_letter_writes_one_sprite_with_a_mask_in_it() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let frame = row(&[u32::from(b'A')]);
         let grid = WireGrid::parse(&frame).unwrap();
@@ -431,6 +503,7 @@ mod tests {
 
     #[test]
     fn a_space_writes_no_sprite() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let frame = row(&[u32::from(b' '), 0]);
         let grid = WireGrid::parse(&frame).unwrap();
@@ -445,6 +518,7 @@ mod tests {
 
     #[test]
     fn the_same_letter_is_rasterised_once() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let frame = row(&[u32::from(b'i'), u32::from(b'i')]);
         let grid = WireGrid::parse(&frame).unwrap();
@@ -462,6 +536,7 @@ mod tests {
 
     #[test]
     fn the_atlas_reports_the_rows_a_new_glyph_wrote() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let frame = row(&[u32::from(b'B')]);
         let grid = WireGrid::parse(&frame).unwrap();
@@ -483,6 +558,7 @@ mod tests {
 
     #[test]
     fn a_frame_with_no_glyphs_hands_the_pass_no_atlas() {
+        let _fonts = crate::font::test_lock();
         install_font();
         let frame = row(&[u32::from(b' ')]);
         let grid = WireGrid::parse(&frame).unwrap();

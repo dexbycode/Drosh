@@ -490,6 +490,40 @@ pub fn rasterize(glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
     })
 }
 
+/// The face that covers [character], or `None` when none does.
+///
+/// The answer is remembered per codepoint (see [`Collection::face_for`]): a
+/// frame asks this once per cell, and the walk that answers it happens once
+/// per character the session ever prints.
+pub fn face_for(character: char) -> Option<FaceId> {
+    with_faces(|faces| faces.face_for(character))
+}
+
+/// One face's glyph id for a character, when that face covers it.
+pub fn glyph_in(face: FaceId, character: char) -> Option<u32> {
+    with_faces(|faces| faces.face(face)?.glyph_id(character))
+}
+
+/// Rasterize a glyph of one face at [size_px].
+pub fn rasterize_in(face: FaceId, glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
+    with_faces(|faces| faces.face(face)?.rasterize(glyph_id, size_px))
+}
+
+/// One face's advance for a glyph at [size_px], in pixels.
+pub fn advance_in(face: FaceId, glyph_id: u32, size_px: f32) -> Option<f32> {
+    with_faces(|faces| faces.face(face)?.advance(glyph_id, size_px))
+}
+
+/// One face's ascent at [size_px], in pixels above the baseline.
+pub fn ascent_in(face: FaceId, size_px: f32) -> Option<f32> {
+    with_faces(|faces| faces.face(face).map(|book| book.ascent(size_px)))
+}
+
+/// One face's descent at [size_px], in pixels below the baseline.
+pub fn descent_in(face: FaceId, size_px: f32) -> Option<f32> {
+    with_faces(|faces| faces.face(face).map(|book| book.descent(size_px)))
+}
+
 /// The primary face's advance for one glyph at [size_px], in pixels.
 pub fn advance(glyph_id: u32, size_px: f32) -> Option<f32> {
     with_faces(|faces| {
@@ -550,6 +584,20 @@ pub fn clear_cache() {
             guard.clear();
         }
     }
+}
+
+/// The process-wide face collection is one object per test binary, so a test
+/// that installs a face must not run beside another one that installs a
+/// different face. Tests that touch it take this first.
+#[cfg(test)]
+static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+/// Serialise a test that installs a face. See [`TEST_LOCK`].
+#[cfg(test)]
+pub fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+    TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[cfg(test)]
