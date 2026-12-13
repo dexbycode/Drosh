@@ -117,8 +117,9 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
 
     override fun attach(session: Long) {
         if (this.session == session) return
-        // Another session's frames are not this pane's picture: the handle goes
-        // with the window and the thread that drew them.
+        // Another session's frames are not this pane's picture, so the handle
+        // goes. The window stays: this pane is still on screen, and a physical
+        // surface is not re-sent when only the session behind it changes.
         release()
         this.session = session
         create()
@@ -144,18 +145,27 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
     override fun post(command: RenderThread.Command) {
         when (command) {
             is RenderThread.Command.Surface -> {
-                if (command.surface == null) {
+                val next = command.surface
+                if (next == null) {
                     // The window is gone. A new one arrives as a new Surface,
                     // and the renderer is made again for it.
                     release()
                 } else {
-                    if (command.surface !== surface) {
+                    if (next !== surface) {
                         release()
                     }
-                    surface = command.surface
+                    surface = next
                     width = command.width
                     height = command.height
                     create()
+                    // The same Surface object with a new size (a rotation, an
+                    // insets change) does not recreate the renderer, so the size
+                    // has to be sent: the viewport follows the window, and a
+                    // stale one clips the picture or leaves a band.
+                    val current = handle
+                    if (current != 0L) {
+                        NativeRenderer.resize(current, width, height, density)
+                    }
                 }
                 reportGrid()
             }
@@ -204,6 +214,7 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
 
     override fun stop() {
         release()
+        surface = null
     }
 
     /**
@@ -254,12 +265,17 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
         reportGrid()
     }
 
-    /** Let go of the window and the render thread. */
+    /**
+     * Let go of the renderer and its render thread, keeping the window.
+     *
+     * The window is the view's, not the renderer's: a new session or a font
+     * change replaces what is drawn, not where it is drawn. Only a Surface
+     * command with a null surface ends the window.
+     */
     private fun release() {
         val current = handle
         handle = 0L
         if (current != 0L) NativeRenderer.destroy(current)
-        surface = null
     }
 
     /**
