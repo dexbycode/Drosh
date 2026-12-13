@@ -89,7 +89,14 @@ impl GlyphWriter {
 
     /// The cell a sprite is placed in. A new cell moves every sprite, so the
     /// caller rebuilds the grid besides it.
+    ///
+    /// A new width also changes the size a mask is rasterised at (see
+    /// [`GlyphWriter::draw_size`]), so the masks are thrown away: the old ones
+    /// were fitted to the old cell.
     pub fn set_cell(&mut self, cell: CellMetrics) {
+        if (cell.width - self.cell.width).abs() > 0.01 {
+            self.reset();
+        }
         self.cell = cell;
     }
 
@@ -144,8 +151,9 @@ impl GlyphWriter {
             return Some(*slot);
         }
         let mut retried = false;
+        let size_px = self.draw_size(glyph_id);
         loop {
-            let mask = crate::font::rasterize(glyph_id, self.size_px)?;
+            let mask = crate::font::rasterize(glyph_id, size_px)?;
             if let Some(rect) = self.atlas.glyph(glyph_id, &mask) {
                 let slot = Slot {
                     rect,
@@ -167,6 +175,32 @@ impl GlyphWriter {
             self.atlas.reset();
             self.slots.clear();
         }
+    }
+
+    /// The size a glyph is rasterised at so that its own advance is the cell's
+    /// width.
+    ///
+    /// The cell is the engine's — the surface divided by its columns — and the
+    /// advance is the font's. When the two disagree the glyphs are wider than
+    /// the cells they sit in, and the last column of a long line runs past the
+    /// edge of the screen. Fitting the mask to the cell makes the two agree for
+    /// any face and any size, instead of trusting them to agree.
+    ///
+    /// Only a small correction is applied: a ratio far from one is a cell
+    /// measured with something else, and shrinking the text to it would trade
+    /// one wrong picture for another.
+    fn draw_size(&self, glyph_id: u32) -> f32 {
+        if self.cell.width <= 0.0 || self.size_px <= 0.0 {
+            return self.size_px;
+        }
+        let Some(advance) = crate::font::advance(glyph_id, self.size_px) else {
+            return self.size_px;
+        };
+        let ratio = self.cell.width / advance;
+        if !(0.5..=1.5).contains(&ratio) {
+            return self.size_px;
+        }
+        self.size_px * ratio
     }
 
     /// Write one cell's sprite and say how many cells it covers.
@@ -311,6 +345,33 @@ mod tests {
 
     fn cell() -> CellMetrics {
         CellMetrics { width: 12.0, height: 24.0 }
+    }
+
+    #[test]
+    fn a_glyph_is_rasterised_at_the_cell_width() {
+        install_font();
+        let id = crate::font::glyph_id('M').unwrap();
+        // The cell is 10px wide, and the font at 20px advances about 12: the
+        // mask has to be rasterised smaller so the pen moves one cell per glyph
+        // and a full line stays inside the screen.
+        let writer = GlyphWriter::new(CellMetrics { width: 10.0, height: 24.0 }, 20.0);
+
+        let size = writer.draw_size(id);
+        let advance = crate::font::advance(id, size).unwrap();
+
+        assert!(size < 20.0, "the mask is made smaller than the requested size");
+        assert!((advance - 10.0).abs() < 0.2, "the advance {advance} is not the cell's 10");
+    }
+
+    #[test]
+    fn a_cell_nothing_like_the_font_is_not_shrunk_to_it() {
+        install_font();
+        let id = crate::font::glyph_id('M').unwrap();
+        // A cell twice the font's advance is a measurement from another place,
+        // not a font to fit.
+        let writer = GlyphWriter::new(CellMetrics { width: 40.0, height: 24.0 }, 20.0);
+
+        assert_eq!(writer.draw_size(id), 20.0);
     }
 
     #[test]
