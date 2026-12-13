@@ -14,7 +14,24 @@
 // The same split Ghostty's renderer uses: the wire format, the frame, the
 // rows, the images and the cell rules each live in their own file, so a rule
 // can be read without the production around it.
+pub mod backend;
 pub mod cell;
+pub mod cells;
+pub mod damage;
+pub mod generic;
+pub mod gl;
+// The glyphs of a frame and the frame read as a grid: both are plain data, so
+// the rules that place a letter are tested on a build machine.
+pub mod glyphs;
+pub mod health;
+pub mod message;
+// The one piece that joins the engine's frame to the GL backend. It needs both,
+// so it lives on the phone and nowhere else.
+#[cfg(all(feature = "engine", target_os = "android"))]
+pub mod producer;
+pub mod size;
+pub mod thread;
+pub mod wire_grid;
 // The rest reads the engine's render state, so it only exists with the engine.
 // The cell rules and the preview rasterizer are the parts the tests build, and
 // they stay engine-free.
@@ -31,6 +48,13 @@ pub mod wire;
 
 #[cfg(feature = "engine")]
 pub use frame::FrameSource;
+
+pub use backend::{Backend, Options, Pass, PassReport};
+pub use generic::{DrawResult, Renderer, State};
+pub use gl::GlConfig;
+pub use health::Health;
+pub use message::{Mailbox, Message, MAILBOX};
+pub use thread::{RenderThread, Target};
 
 /// What went wrong while producing a frame.
 #[derive(Debug)]

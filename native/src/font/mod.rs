@@ -31,6 +31,9 @@
 //! and font bytes, and gives back glyph ids, advances and coverage masks. The
 //! renderer decides where the glyphs land on the grid.
 
+pub mod atlas;
+pub mod shaper;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -141,7 +144,23 @@ impl FontBook {
     /// A coverage mask is positioned from the pen on the baseline; without the
     /// ascent there is nothing to turn a cell's top edge into a baseline.
     pub fn ascent(&self, size_px: f32) -> f32 {
-        self.outlines.as_scaled(PxScale::from(size_px.round())).ascent()
+        self.outlines.as_scaled(self.scale_for(size_px)).ascent()
+    }
+
+    /// The scale that makes the face's em [size_px] pixels tall.
+    ///
+    /// `ab_glyph` scales by the face's ascent minus descent — its "height" —
+    /// and not by the em. On the bundled face that is 1320 units against an em
+    /// of 1000, so a 20px request drew a 15px glyph and advanced the pen 24%
+    /// less than the cell the app had measured. Android's text size and the
+    /// cell both mean the em, so the request is converted here, once.
+    fn scale_for(&self, size_px: f32) -> PxScale {
+        let upem = self.outlines.units_per_em().unwrap_or(0.0);
+        let height = self.outlines.height_unscaled();
+        if upem <= 0.0 || height <= 0.0 {
+            return PxScale::from(size_px);
+        }
+        PxScale::from(size_px * height / upem)
     }
 
     /// Shape one run of text at [size_px].
@@ -200,16 +219,42 @@ impl FontBook {
         out
     }
 
+    /// How far the pen moves after one glyph at [size_px], in pixels.
+    ///
+    /// This is the number a cell has to match: a glyph drawn wider than its
+    /// cell spills into the next one, and the spill of a whole line is the
+    /// last column running off the screen.
+    pub fn advance(&self, glyph_id: u32, size_px: f32) -> Option<f32> {
+        if glyph_id > u16::MAX as u32 || size_px <= 0f32 {
+            return None;
+        }
+        // In font units, scaled by the em: the same arithmetic the shaper does
+        // for [`FontBook::shape`], so one glyph's advance and a shaped run's
+        // advance cannot disagree.
+        let upem = self.outlines.units_per_em()?;
+        if upem <= 0.0 {
+            return None;
+        }
+        let units = self.outlines.h_advance_unscaled(GlyphId(glyph_id as u16));
+        let advance = units * size_px / upem;
+        if advance > 0.0 {
+            Some(advance)
+        } else {
+            None
+        }
+    }
+
     /// Rasterize one glyph at [size_px] into an alpha mask.
     ///
-    /// The size is rounded to whole pixels: a mask rasterised at a fractional
-    /// size and then drawn at that size is sampled between texels, which is a
-    /// blur rather than a smaller glyph.
+    /// The size is used as given, not rounded: the mask is drawn at the size it
+    /// was rasterised at, so the coverage is computed on the same pixel grid the
+    /// screen has. Rounding moved the glyph's advance away from the cell it has
+    /// to fit, and the whole line drifted right by that fraction.
     pub fn rasterize(&self, glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
         if glyph_id > u16::MAX as u32 || size_px <= 0f32 {
             return None;
         }
-        let size = PxScale::from(size_px.round());
+        let size = self.scale_for(size_px);
         let scaled = self.outlines.as_scaled(size);
         let glyph = ab_glyph::Glyph {
             id: GlyphId(glyph_id as u16),
@@ -318,6 +363,11 @@ pub fn rasterize(glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
     book().lock().ok()?.as_ref()?.rasterize(glyph_id, size_px)
 }
 
+/// The installed font's advance for one glyph at [size_px], in pixels.
+pub fn advance(glyph_id: u32, size_px: f32) -> Option<f32> {
+    book().lock().ok()?.as_ref()?.advance(glyph_id, size_px)
+}
+
 /// The installed font's glyph id for one character, or `None` when no font is
 /// installed or the face has no outline for it.
 pub fn glyph_id(character: char) -> Option<u32> {
@@ -374,6 +424,33 @@ mod tests {
     fn a_font_loads_and_reports_its_design_size() {
         let book = FontBook::load(FONT_BYTES).expect("the bundled font must load");
         assert!(book.units_per_em() > 0);
+    }
+
+    #[test]
+    fn a_glyph_advance_matches_the_shaped_run() {
+        let book = FontBook::load(FONT_BYTES).unwrap();
+        let id = book.glyph_id('M').unwrap();
+
+        let advance = book.advance(id, 20f32).unwrap();
+        let shaped = book.shape("M", 20f32)[0].advance;
+
+        assert!((advance - shaped).abs() < 0.01, "{advance} against the shaper's {shaped}");
+        // JetBrains Mono advances 0.6em, so the pen moves 12px at 20px.
+        assert!((advance - 12.0).abs() < 0.1, "{advance} is not 0.6em of 20px");
+    }
+
+    #[test]
+    fn a_mask_is_rasterised_at_the_font_size() {
+        let book = FontBook::load(FONT_BYTES).unwrap();
+        let id = book.glyph_id('M').unwrap();
+
+        let small = book.rasterize(id, 20f32).unwrap();
+        let large = book.rasterize(id, 40f32).unwrap();
+
+        // Twice the size, twice the ink. A mask that grows by the face's
+        // height-to-em ratio instead would be the font drawn 24% small.
+        let ratio = large.height as f32 / small.height as f32;
+        assert!((ratio - 2.0).abs() < 0.15, "the mask grew by {ratio}, not 2");
     }
 
     #[test]

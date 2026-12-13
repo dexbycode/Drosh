@@ -126,18 +126,24 @@ data class TerminalSettings(
     val scrollbackLines: Int = 10_000,
     /** The unfocused pane of a split is drawn dimmer. */
     val dimInactivePanes: Boolean = true,
+    /** Whether the pill row stays, leaves, or waits to be called. See [TopBarMode]. */
+    val topBarMode: TopBarMode = TopBarMode.DEFAULT,
     /**
-     * Whether the status bar and the pill row hide themselves while the
-     * terminal is being scrolled.
+     * Whether the row's pills are drawn as glass.
      *
-     * This was a placeholder for years, which is why it was taken out. It
-     * came back as a real setting because the behaviour it names is real:
-     * the chrome hides on a scroll down and returns on the way back, and
-     * someone who wants the clock always on screen has had no way to say so.
-     * Off, the chrome never leaves — the bars stay put whatever the terminal
-     * is doing.
+     * The glass is the terminal's own content, sampled and blurred, under a
+     * translucent fill. Off, the pills are flat dark discs: cheaper to draw,
+     * and the choice for anyone who would rather not have the output showing
+     * through a control that covers it.
      */
-    val immersive: Boolean = true,
+    val glassTopBar: Boolean = true,
+    /**
+     * How far the glass blurs what is behind it, in dp.
+     *
+     * Zero is a flat tint with no blur: the fill alone has to hide the text,
+     * which it does, so zero is a legitimate setting rather than a broken one.
+     */
+    val glassBlurDp: Int = DEFAULT_GLASS_BLUR_DP,
     /** The colours the terminal draws with; a theme writes all of them. */
     val palette: ThemePalette = ThemePalette.DEFAULT,
     /** Which installed theme put the palette there; "" means the file's own. */
@@ -145,6 +151,13 @@ data class TerminalSettings(
 ) {
     companion object {
         val DEFAULT = TerminalSettings()
+
+        /** The glass blur a fresh install starts at, in dp. */
+        const val DEFAULT_GLASS_BLUR_DP = 18
+
+        /** The blur range the settings slider offers, in dp. */
+        const val MIN_GLASS_BLUR_DP = 0
+        const val MAX_GLASS_BLUR_DP = 40
 
         /**
          * The line-height range the screen offers, and the file is clamped to.
