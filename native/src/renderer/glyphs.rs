@@ -291,6 +291,10 @@ impl GlyphWriter {
         if columns == 0 || self.cell.width <= 0.0 {
             return plan;
         }
+        if !crate::font::ligatures() {
+            // Nothing to plan: every cell draws its own glyph.
+            return plan;
+        }
         let base = row * columns;
         let mut column = 0u32;
         while column < columns {

@@ -64,6 +64,7 @@ bootstrap ports currently imported by `:data`.
 |---|---|---|
 | Grid, scrollback, modes, damage | the engine (Ghostty), read through the C ABI | single source of truth |
 | Cell widths, wide characters, images | the engine | it knows what a cell is |
+| Faces: the app's, the device's, which one covers a codepoint | Rust (`native/src/font/`) | one search per codepoint, and the atlas is keyed by its answer |
 | Selection text, word/line boundaries | the engine | needs the cell widths and the grid geometry |
 | Scrollback search | the engine | avoids copying the transcript across JNI |
 | URL detection per cell | the engine | same reason |

@@ -159,12 +159,13 @@ the same emoji fixture).
 
 ### Task 7: The knob and the docs
 
-**Files:** `android/domain/.../settings`, `docs/ARCHITECTURE.md`, `docs/README.md`
+**Part done.** `font::set_ligatures(false)` turns the font's ligatures off and
+the row planner stops joining: a setting is a preference, not a law. The docs
+row for the font stack is in `ARCHITECTURE.md`.
 
-- A setting for the fallback faces (on/off) and for ligatures (off / on /
-  "same as the primary face"), stored like the other terminal settings.
-- `ARCHITECTURE.md` gains one row: the font stack is Rust, and the face list is
-  data, not code.
+**Still open:** the settings screen and the JNI call that sets it. The plumbing
+is domain setting → data → `RenderCommand` → `NativeRenderLoop` → this
+function, and it is better done where the switch can be pressed and seen.
 
 ## Device checklist (owner: the user)
 
