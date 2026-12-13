@@ -23,9 +23,11 @@
 //! The context itself is made on the render thread, because EGL makes a context
 //! current on the thread that created it.
 
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use jni::sys::{jclass, jfloat, jint, jlong, jobject, JNIEnv as RawEnv};
 use jni::JNIEnv;
@@ -178,14 +180,44 @@ impl Target for SurfaceTarget {
     }
 }
 
-/// The handle behind a `jlong`, or `None` when it is not one.
-fn lookup(handle: jlong) -> Option<&'static RendererHandle> {
+/// One live renderer, behind a lock.
+///
+/// The lock is what makes a call safe against a destroy that runs at the same
+/// time: a call holds it while it posts, and `nativeDestroy` takes the renderer
+/// out under the same lock before dropping it. A raw pointer would free the
+/// allocation under a call that had already read it.
+type Slot = Arc<Mutex<Option<RendererHandle>>>;
+
+/// The renderers this library has made, by the id Kotlin holds.
+fn registry() -> &'static Mutex<HashMap<jlong, Slot>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<jlong, Slot>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// The id for the next renderer. Ids are never reused, so a stale `jlong` from
+/// a destroyed renderer names nothing rather than another pane's picture.
+fn next_id() -> jlong {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed) as jlong
+}
+
+/// The slot behind a `jlong`, or `None` when it names no live renderer.
+fn lookup(handle: jlong) -> Option<Slot> {
     if handle <= 0 {
         return None;
     }
-    // SAFETY: the pointer came from `Box::into_raw` in `create` and is released
-    // only by `destroy`, which the Kotlin side calls exactly once.
-    unsafe { (handle as usize as *const RendererHandle).as_ref() }
+    let registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    registry.get(&handle).cloned()
+}
+
+/// Run `call` on the renderer `handle` names, if it is still alive.
+///
+/// The lock is held for the whole call, so a `nativeDestroy` on another thread
+/// waits for it and the renderer cannot be dropped mid-call.
+fn with<R>(handle: jlong, call: impl FnOnce(&RendererHandle) -> R) -> Option<R> {
+    let slot = lookup(handle)?;
+    let guard = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.as_ref().map(call)
 }
 
 /// A packed ARGB colour as the shaders take it: `0.0`..`1.0` per channel.
@@ -253,12 +285,16 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
                 log::info!(
                     "drosh-native: renderer up for a {width}x{height} surface at {scale}"
                 );
-                let handle = Box::new(RendererHandle {
+                let handle = RendererHandle {
                     thread,
                     window: window as usize,
                     state: Mutex::new(State::default()),
-                });
-                Box::into_raw(handle) as usize as jlong
+                };
+                let id = next_id();
+                let registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                registry.insert(id, Arc::new(Mutex::new(Some(handle))));
+                drop(registry);
+                id
             }
             Err(error) => {
                 log::error!("drosh-native: the render thread could not start: {error}");
@@ -280,16 +316,16 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     scale: jfloat,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = lookup(handle) else { return };
         if width <= 0 || height <= 0 || scale <= 0.0 {
             return;
         }
-        renderer.thread.post(Message::Resize(Options {
+        let options = Options {
             width: width as u32,
             height: height as u32,
             scale,
             cell: CellMetrics::default(),
-        }));
+        };
+        let _ = with(handle, |renderer| renderer.thread.post(Message::Resize(options)));
     });
 }
 
@@ -300,9 +336,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     handle: jlong,
 ) {
     let _ = catch_unwind(|| {
-        if let Some(renderer) = lookup(handle) {
-            renderer.thread.post(Message::Draw);
-        }
+        let _ = with(handle, |renderer| renderer.thread.post(Message::Draw));
     });
 }
 
@@ -314,11 +348,10 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     size_px: jfloat,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = lookup(handle) else { return };
         if size_px <= 0.0 {
             return;
         }
-        renderer.thread.post(Message::Rebuild(size_px));
+        let _ = with(handle, |renderer| renderer.thread.post(Message::Rebuild(size_px)));
     });
 }
 
@@ -331,13 +364,12 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     foreground: jint,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = lookup(handle) else { return };
         // The background is the surface's own colour; the foreground is what a
         // cell with no colour of its own is painted with. Only the surface colour
         // is used today: the frame producer that reads the foreground is not wired
         // yet, and a window has a colour before it has text.
         let _ = foreground;
-        post_state(renderer, |state| state.surface = colour(background));
+        let _ = with(handle, |renderer| post_state(renderer, |state| state.surface = colour(background)));
     });
 }
 
@@ -352,12 +384,11 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     colour_argb: jint,
 ) {
     let _ = catch_unwind(|| {
-        let Some(renderer) = lookup(handle) else { return };
         if column < 0 {
             return;
         }
         let cursor = Cursor::new(column as u32, row, shape(shape_kind), colour(colour_argb));
-        post_state(renderer, |state| state.cursor = Some(cursor));
+        let _ = with(handle, |renderer| post_state(renderer, |state| state.cursor = Some(cursor)));
     });
 }
 
@@ -368,9 +399,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     handle: jlong,
 ) {
     let _ = catch_unwind(|| {
-        if let Some(renderer) = lookup(handle) {
-            renderer.thread.post(Message::SurfaceLost);
-        }
+        let _ = with(handle, |renderer| renderer.thread.post(Message::SurfaceLost));
     });
 }
 
@@ -384,13 +413,24 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
         if handle <= 0 {
             return;
         }
-        // SAFETY: the pointer came from `Box::into_raw` in `create`, and Kotlin
-        // calls this once for it. Dropping the box stops the render thread before
-        // the window goes: a window released under a live context is a driver
-        // crash rather than an error.
-        let renderer = unsafe { Box::from_raw(handle as usize as *mut RendererHandle) };
-        let window = renderer.window;
-        drop(renderer);
-        unsafe { ANativeWindow_release(window as *mut c_void) };
+        // The id is taken out of the registry first, so no new call can reach
+        // this renderer, then the renderer is taken out under its own lock: a
+        // call already inside waits there and finishes before the drop. The drop
+        // stops the render thread before the window goes — a window released
+        // under a live context is a driver crash rather than an error.
+        let slot = {
+            let mut registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            registry.remove(&handle)
+        };
+        let Some(slot) = slot else { return };
+        let taken = {
+            let mut guard = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard.take()
+        };
+        if let Some(renderer) = taken {
+            let window = renderer.window;
+            drop(renderer);
+            unsafe { ANativeWindow_release(window as *mut c_void) };
+        }
     });
 }
