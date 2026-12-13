@@ -235,14 +235,16 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
         // nothing and draw an empty grid, so the install comes first and its
         // failure is named rather than shown as a blank screen.
         if (!NativeFont.ensureInstalled(appContext)) {
-            failure = "the terminal's font could not be loaded"
-            Log.e(TAG, failure)
+            val reason = "the terminal's font could not be loaded"
+            failure = reason
+            Log.e(TAG, reason)
             return
         }
         val created = NativeRenderer.create(session, surface, width, height, density)
         if (created == 0L) {
-            failure = "the native renderer could not start"
-            Log.e(TAG, failure)
+            val reason = "the native renderer could not start"
+            failure = reason
+            Log.e(TAG, reason)
             return
         }
         handle = created
