@@ -108,7 +108,9 @@ pub struct GlBackend {
     // its own name in `Drop`, which needs the function table to outlive this
     // struct. One table, many owners.
     gl: Arc<glow::Context>,
-    driver: DriverInfo,
+    // Asked for once, on the first attach: `glGetString` answers only while a
+    // context is current, and a context made without a surface is not.
+    driver: Option<DriverInfo>,
     target: Option<GlTarget>,
     options: Options,
     /// The programs and buffers, made on the first draw with a current context.
@@ -138,14 +140,11 @@ impl GlBackend {
         let gl = Arc::new(unsafe {
             glow::Context::from_loader_function(|name| egl.proc_address(name))
         });
-        let driver = DriverInfo::read(&gl);
-        log::info!(
-            "drosh-native: GL up: {} / {} / {}",
-            driver.version,
-            driver.renderer,
-            driver.vendor
-        );
-        Ok(Self { egl, gl, driver, target: None, options: Options::default(), passes: None })
+        // The driver is not asked here: the context exists but is not current
+        // until a window is attached, and `glGetString` answers null without
+        // one — which asserts inside glow and ends the process. `attach` reads
+        // the three strings once there is a surface to be current with.
+        Ok(Self { egl, gl, driver: None, target: None, options: Options::default(), passes: None })
     }
 
     /// Create the window surface and make it current.
@@ -160,6 +159,19 @@ impl GlBackend {
         let (width, height) = target.size();
         self.options = Options { width, height, ..self.options };
         self.target = Some(target);
+        // `create_target` made the context current, so this is the first
+        // moment the driver can name itself. Logged once per context, not once
+        // per surface: a keyboard opening is not a new GPU.
+        if self.driver.is_none() {
+            let driver = DriverInfo::read(&self.gl);
+            log::info!(
+                "drosh-native: GL up: {} / {} / {}",
+                driver.version,
+                driver.renderer,
+                driver.vendor
+            );
+            self.driver = Some(driver);
+        }
         Ok(())
     }
 
@@ -185,9 +197,9 @@ impl GlBackend {
         Arc::clone(&self.gl)
     }
 
-    /// What the driver said about itself.
-    pub fn driver(&self) -> &DriverInfo {
-        &self.driver
+    /// What the driver said about itself, once a window has been attached.
+    pub fn driver(&self) -> Option<&DriverInfo> {
+        self.driver.as_ref()
     }
 
     /// The size of the surface currently attached, or the last one asked for.
