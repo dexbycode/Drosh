@@ -138,7 +138,8 @@ impl Target for SurfaceTarget {
         if self.lost || self.font_px <= 0.0 {
             return Ok(());
         }
-        self.gl()?.font(self.font_px);
+        let size_px = self.font_px;
+        self.gl()?.font(size_px);
         Ok(())
     }
 
