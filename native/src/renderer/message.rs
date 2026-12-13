@@ -44,9 +44,14 @@ pub const MAILBOX: usize = 64;
 pub enum Message {
     /// The surface has a new size, in pixels.
     Resize(Options),
-    /// The font changed: every sprite has to be built again, at the new cell
-    /// size.
-    Rebuild,
+    /// The font changed: every sprite has to be built again, at the new size
+    /// in pixels.
+    ///
+    /// The size travels with the message because it is a fact about the
+    /// window, like its width: a rebuild that had to be told the size
+    /// separately could read the new font with the old size, which is a screen
+    /// of glyphs at one scale and cells at another.
+    Rebuild(f32),
     /// The values a frame is drawn with: the surface colour, the cursor, the
     /// bell. Sent as one message because they are read as one picture, and a
     /// cursor drawn in the old colour on the new background is a torn frame like
@@ -69,7 +74,7 @@ impl Message {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Resize(_) => "resize",
-            Self::Rebuild => "rebuild",
+            Self::Rebuild(_) => "rebuild",
             Self::State(_) => "state",
             Self::SurfaceLost => "surface lost",
             Self::Draw => "draw",
@@ -213,7 +218,7 @@ mod tests {
     #[test]
     fn a_shutdown_is_never_dropped() {
         let mut mailbox = Mailbox::with_capacity(2);
-        mailbox.push(Message::Rebuild);
+        mailbox.push(Message::Rebuild(30.0));
         mailbox.push(Message::Resize(Options::default()));
         mailbox.push(Message::Shutdown);
 

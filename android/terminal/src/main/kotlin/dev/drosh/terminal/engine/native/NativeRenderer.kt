@@ -26,10 +26,10 @@ import android.view.Surface
  *
  * ## Not yet wired
  *
- * The renderer is still being moved: [create], [resize], [surfaceLost] and
- * [destroy] are real, and [draw] reaches a native side that refuses with a named
- * error until the frame producer lands. The app keeps drawing through
- * `RenderThread` until then, and nothing here is called from the terminal yet.
+ * Every call is real: the native side reads the session's frame and draws it.
+ * The app still draws through `RenderThread` until the terminal calls this, and
+ * the Kotlin renderer is deleted only after the new path draws the same picture
+ * on a phone.
  */
 object NativeRenderer {
 

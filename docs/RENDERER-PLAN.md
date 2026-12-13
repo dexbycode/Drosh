@@ -384,7 +384,7 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 - [x] **Step 1: Write the failing test** — with a `RecordingBackend`, a frame with no damage draws nothing; a cursor-only frame draws one cursor pass and no text pass; a full frame draws the passes in order; damage does not outlive its frame.
 - [x] **Step 2–4:** implement the pass order surface → pictures(1) → backgrounds → pictures(2) → text → pictures(3) → colour glyphs → cursor → bell, and make the tests pass.
 - [x] **Step 5a: Wire the passes to GL** — `renderer/gl/passes.rs`. Drawn: the surface (one triangle over the viewport), the cell backgrounds (one instanced quad per cell, from the 20-byte records) and the cursor (one quad, filled or hollow). `Options` now carries the cell, because a backend that guessed it from the surface would put every glyph a fraction off its cell.
-- [ ] **Step 5b: The rest of the passes.** Text refuses (named error) while there is no glyph atlas to sample; colour glyphs, pictures and the bell draw nothing: their data is not ported yet. **Open.**
+- [x] **Step 5b: The text pass.** `Pass::Text` carries the glyph atlas (`AtlasUpload`: side, scale, dirty rows, every texel), `renderer/glyphs.rs` rasterises a cell's glyph into the atlas and writes its 24-byte sprite, and `passes.rs` uploads the changed atlas rows and the changed sprites and draws one instanced quad per sprite. `renderer/wire_grid.rs` reads the engine's frame as a `GridSource`, so the cells are the engine's own resolved colours. **Still open: colour glyphs, pictures and the bell.** Their data is not ported, and their passes draw nothing.
 - [ ] **Step 5c: Verify on a device** — the surface colour, a grid of cells and a cursor on a phone. **Not done: no device here.**
 - [x] **Step 6: Commit.**
 
@@ -424,11 +424,12 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 - The handle is a `Box<RendererHandle>`: the render thread plus the `ANativeWindow` reference plus the app's `State`. Every state call sends the whole `State`, so a cursor call cannot blank the background it was set with.
 - The EGL context is created on the render thread, on the first message that needs it, not in `create`. A context belongs to the thread that makes it current.
 - `Message::SurfaceLost` and `Target::surface_lost` are new: the window goes, the context and the atlas stay.
-- `create`, `resize`, `setState`, `surfaceLost` and `destroy` are real. `draw` and `setFont` refuse with a named error: the frame producer (engine grid → `Renderer` passes) is not written yet, and a silent black window explains nothing.
+- `Message::Rebuild` now carries the font's pixel size, and `Target::rebuild` takes it: a rebuild that had to be told the size separately could read the new font with the old size.
+- The frame producer is `renderer/producer.rs`: it takes the session's handle, asks `SessionHandle::with_frame` for one frame (the terminal's lock is held for the begin phase only), derives the cell from the surface and the grid the engine returned, marks the rows the frame says changed, and draws through `Renderer<GlBackend>`.
 - `ANativeWindow_fromSurface` needs `libandroid.so`, so `build.rs` links it for Android targets.
 
 - [x] **Step 1: Write the declaration check** — `tools/check-jni-symbols.py` passes: 89 symbols line up (was 81).
-- [~] **Step 2: Implement** with `catch_unwind` on every entry point and `ANativeWindow_fromSurface`. **Open: `draw` and `setFont` need the frame producer.** The Rust file cannot be compiled on this machine: the `engine` feature needs the NDK sysroot for bindgen, and there is no NDK here.
+- [x] **Step 2: Implement** with `catch_unwind` on every entry point and `ANativeWindow_fromSurface`, and wire `draw` and `setFont` to the frame producer. The Rust file cannot be compiled on this machine: the `engine` feature needs the NDK sysroot for bindgen, and there is no NDK here. **The producer and the JNI file are compiled by CI only.**
 - [ ] **Step 3: Verify on a device** — the terminal draws through the new path behind a build flag. **Not done: no device.**
 - [x] **Step 4: Commit.**
 

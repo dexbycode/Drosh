@@ -1,0 +1,401 @@
+//! The glyphs of a frame: which mask each cell draws, and where it sits.
+//!
+//! Ported from `FrameRenderer.putSprite` and `TextAtlas.glyph` in Kotlin. The
+//! rule is small and exact: one cell, one mask, the mask's box placed inside the
+//! cell by the font's own bearings. Everything that decides *whether* a cell is
+//! a glyph at all is in `wire_grid`; this file only turns an answer into the
+//! 24-byte record the vertex shader reads.
+//!
+//! ## Why the atlas is held here and not in the backend
+//!
+//! A mask is rasterised once and drawn thousands of times, so the atlas has to
+//! outlive a frame. It also has to be reset when the font or its size changes,
+//! and both of those are the writer's facts. The backend gets the texels as one
+//! value in the text pass and owns no glyph state of its own — which is what
+//! keeps `renderer/gl` a drawing layer rather than a second font pipeline.
+//!
+//! ## What is not here yet
+//!
+//! Ligatures. A shaped run can be several cells wide and its glyphs do not line
+//! up with the grid, so a run needs the shaper's whole answer for a row, not one
+//! codepoint at a time. Until that lands, each cell is drawn from its own base
+//! codepoint: `!=` is two glyphs, which is what a terminal looks like with
+//! ligatures off — correct, just not joined.
+
+use std::collections::HashMap;
+
+use super::backend::AtlasUpload;
+use super::cells::{SpriteWriter, SPRITE_BYTES};
+use super::size::CellMetrics;
+use super::wire_grid::WireGrid;
+use crate::font::atlas::{GrayAtlas, Rect};
+
+/// The atlas's side, in texels.
+///
+/// Two thousand and forty-eight is the Kotlin atlas's size and four megabytes:
+/// enough for every ASCII glyph at three sizes and the box drawing beside them,
+/// and small enough for a phone's texture memory.
+const ATLAS_PX: u32 = 2048;
+
+/// The sprite's glyph is a blinking one. Bit zero is the UV inset, which this
+/// writer never sets: the mask is drawn from its own rectangle, not from the
+/// atlas's edge.
+const FLAG_BLINK: u16 = 1 << 1;
+
+/// How far down its cell the baseline sits, as a fraction of the cell's height.
+///
+/// The same value the preview uses, and the one the Kotlin renderer used: a
+/// cell is the font's line box, and the face's ink sits above the baseline in
+/// it. A glyph placed from the cell's top rather than the baseline would sit
+/// one descender too high.
+const BASELINE: f32 = 0.78;
+
+/// One glyph's mask in the atlas, with the numbers the sprite needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Slot {
+    /// Where the mask is in the atlas.
+    rect: Rect,
+    /// The mask's size, in texels.
+    width: u16,
+    height: u16,
+    /// Its left bearing and its top, in pixels from the pen on the baseline.
+    left: i16,
+    top: i16,
+}
+
+/// The atlas, the masks and the size they are drawn at.
+#[derive(Debug)]
+pub struct GlyphWriter {
+    atlas: GrayAtlas,
+    /// The slot of each glyph that has one. A glyph that did not fit is not
+    /// remembered: the atlas may have room for it after a reset.
+    slots: HashMap<u32, Slot>,
+    /// The cell a sprite is placed in, in pixels.
+    cell: CellMetrics,
+    /// The size glyphs are rasterised at, in pixels.
+    size_px: f32,
+}
+
+impl GlyphWriter {
+    /// A writer that draws in `cell` at `size_px`.
+    pub fn new(cell: CellMetrics, size_px: f32) -> Self {
+        Self {
+            atlas: GrayAtlas::new(ATLAS_PX),
+            slots: HashMap::new(),
+            cell,
+            size_px,
+        }
+    }
+
+    /// The cell a sprite is placed in. A new cell moves every sprite, so the
+    /// caller rebuilds the grid besides it.
+    pub fn set_cell(&mut self, cell: CellMetrics) {
+        self.cell = cell;
+    }
+
+    /// The size glyphs are rasterised at, in pixels.
+    ///
+    /// A new size is a new set of masks: the old ones are the old size, and
+    /// drawing them at the new one is text that grows blurry rather than large.
+    pub fn set_size(&mut self, size_px: f32) {
+        if (size_px - self.size_px).abs() < 0.01 {
+            return;
+        }
+        self.size_px = size_px;
+        self.reset();
+    }
+
+    /// Throw every mask away: a new font, a new size, or a full atlas.
+    pub fn reset(&mut self) {
+        self.atlas.reset();
+        self.slots.clear();
+        crate::font::clear_cache();
+    }
+
+    /// The atlas as the text pass takes it.
+    pub fn atlas(&self) -> AtlasUpload<'_> {
+        AtlasUpload {
+            size: self.atlas.size(),
+            // The masks are rasterised at the font's own size, so a texel is a
+            // pixel and nothing is scaled on the way to the screen.
+            scale: 1.0,
+            dirty: self.atlas.dirty_rows(),
+            pixels: self.atlas.pixels(),
+        }
+    }
+
+    /// The atlas's rows are on the GPU; the next frame uploads only new ones.
+    pub fn clear_dirty(&mut self) {
+        self.atlas.clear_dirty();
+    }
+
+    /// Whether the atlas has anything to draw at all.
+    pub fn is_empty(&self) -> bool {
+        self.slots.is_empty()
+    }
+
+    /// The slot of `glyph_id`, rasterising it into the atlas when it is new.
+    ///
+    /// A full atlas is reset and tried once more: the glyphs the old screen used
+    /// are not the ones this frame needs, and refusing to draw anything because
+    /// the atlas filled up is a screen that goes blank after a long session.
+    fn slot(&mut self, glyph_id: u32) -> Option<Slot> {
+        if let Some(slot) = self.slots.get(&glyph_id) {
+            return Some(*slot);
+        }
+        let mut retried = false;
+        loop {
+            let mask = crate::font::rasterize(glyph_id, self.size_px)?;
+            if let Some(rect) = self.atlas.glyph(glyph_id, &mask) {
+                let slot = Slot {
+                    rect,
+                    width: mask.width.min(u16::MAX as u32) as u16,
+                    height: mask.height.min(u16::MAX as u32) as u16,
+                    left: mask.left.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+                    top: mask.top.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+                };
+                self.slots.insert(glyph_id, slot);
+                return Some(slot);
+            }
+            if retried {
+                return None;
+            }
+            // The atlas is full, or the mask is larger than the whole texture.
+            // One reset distinguishes them: a mask that never fits fails the
+            // second time and the caller draws nothing for that cell.
+            retried = true;
+            self.atlas.reset();
+            self.slots.clear();
+        }
+    }
+
+    /// Write one cell's sprite and say how many cells it covers.
+    fn write_cell(
+        &mut self,
+        grid: &WireGrid<'_>,
+        out: &mut [u8],
+        index: u32,
+        column: u32,
+        grid_row: i32,
+    ) -> u32 {
+        let Some(cell) = grid.cell(index) else {
+            return 0;
+        };
+        if !cell.has_glyph() {
+            return 0;
+        }
+        let Some(character) = char::from_u32(cell.codepoint) else {
+            return 0;
+        };
+        if character.is_control() {
+            return 0;
+        }
+        let Some(glyph_id) = crate::font::glyph_id(character) else {
+            return 0;
+        };
+        let Some(slot) = self.slot(glyph_id) else {
+            return 0;
+        };
+
+        // The mask is centred in the cell's line box: the rasteriser works in
+        // whole pixels and the cell is a measured float, so a mask can be one
+        // pixel taller than its cell. Half of that remainder goes above and half
+        // below, which is Ghostty's own rule and what keeps a glyph from sitting
+        // a whole pixel low.
+        let line_box = self.cell.height - f32::from(slot.height);
+        let baseline = self.cell.height * BASELINE;
+        let left = f32::from(slot.left);
+        let top = baseline + f32::from(slot.top) + line_box / 2.0;
+
+        let span = if cell.width >= 2 { 2u16 } else { 1u16 };
+        let flags = if cell.attributes & super::wire::ATTR_BLINK != 0 {
+            FLAG_BLINK
+        } else {
+            0
+        };
+
+        put_u16(out, 0, slot.rect.x as u16);
+        put_u16(out, 2, slot.rect.y as u16);
+        put_u16(out, 4, slot.width);
+        put_u16(out, 6, slot.height);
+        put_i16(out, 8, round_i16(left));
+        put_i16(out, 10, round_i16(top));
+        put_u16(out, 12, column as u16);
+        put_i16(out, 14, grid_row.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
+        out[16..20].copy_from_slice(&cell.foreground.to_le_bytes());
+        put_u16(out, 20, flags);
+        put_u16(out, 22, span);
+        u32::from(span)
+    }
+}
+
+/// One frame's glyphs: the writer, and the frame the cells are read from.
+///
+/// The pair is what the packer asks: the writer owns the atlas across frames,
+/// and the frame is borrowed for one draw.
+pub struct Glyphs<'a, 'b, 'f> {
+    writer: &'a mut GlyphWriter,
+    grid: &'b WireGrid<'f>,
+}
+
+impl<'a, 'b, 'f> Glyphs<'a, 'b, 'f> {
+    /// The glyphs of `grid`, drawn with `writer`.
+    pub fn new(writer: &'a mut GlyphWriter, grid: &'b WireGrid<'f>) -> Self {
+        Self { writer, grid }
+    }
+}
+
+impl SpriteWriter for Glyphs<'_, '_, '_> {
+    fn write(&mut self, out: &mut [u8], index: u32, column: u32, grid_row: i32) -> u32 {
+        debug_assert_eq!(out.len(), SPRITE_BYTES);
+        self.writer.write_cell(self.grid, out, index, column, grid_row)
+    }
+
+    fn atlas(&self) -> Option<AtlasUpload<'_>> {
+        // A frame that rasterised nothing has nothing to upload, and a texture
+        // made for it would be a megabyte of zeroes.
+        if self.writer.is_empty() {
+            return None;
+        }
+        Some(self.writer.atlas())
+    }
+}
+
+fn put_u16(out: &mut [u8], at: usize, value: u16) {
+    out[at..at + 2].copy_from_slice(&value.to_le_bytes());
+}
+
+fn put_i16(out: &mut [u8], at: usize, value: i16) {
+    out[at..at + 2].copy_from_slice(&value.to_le_bytes());
+}
+
+/// Round a float to the nearest `i16`, saturating rather than wrapping.
+fn round_i16(value: f32) -> i16 {
+    value.round().clamp(f32::from(i16::MIN), f32::from(i16::MAX)) as i16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::renderer::wire::{CELL_BYTES, HEADER_BYTES, MAGIC, VERSION};
+
+    const FONT_BYTES: &[u8] =
+        include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
+
+    fn install_font() {
+        assert!(crate::font::set_font(FONT_BYTES));
+    }
+
+    /// A one-row frame whose cells are the arguments.
+    fn row(codepoints: &[u32]) -> Vec<u8> {
+        let columns = codepoints.len() as u16;
+        let mut frame = vec![0u8; HEADER_BYTES + codepoints.len() * CELL_BYTES];
+        frame[0..4].copy_from_slice(&MAGIC.to_le_bytes());
+        frame[4..6].copy_from_slice(&VERSION.to_le_bytes());
+        frame[6..8].copy_from_slice(&(HEADER_BYTES as u16).to_le_bytes());
+        frame[12..14].copy_from_slice(&columns.to_le_bytes());
+        frame[14..16].copy_from_slice(&1u16.to_le_bytes());
+        frame[16..18].copy_from_slice(&1u16.to_le_bytes());
+        frame[32..36].copy_from_slice(&(columns as u32).to_le_bytes());
+        frame[36..40].copy_from_slice(&(CELL_BYTES as u32).to_le_bytes());
+        frame[40..44].copy_from_slice(&(columns as u32 * CELL_BYTES as u32).to_le_bytes());
+        for (index, codepoint) in codepoints.iter().enumerate() {
+            let at = HEADER_BYTES + index * CELL_BYTES;
+            frame[at..at + 4].copy_from_slice(&codepoint.to_le_bytes());
+            frame[at + 4..at + 8].copy_from_slice(&0xffff_ffffu32.to_le_bytes());
+            frame[at + 8..at + 12].copy_from_slice(&0xff00_0000u32.to_le_bytes());
+            frame[at + 16] = 1;
+        }
+        frame
+    }
+
+    fn cell() -> CellMetrics {
+        CellMetrics { width: 12.0, height: 24.0 }
+    }
+
+    #[test]
+    fn a_letter_writes_one_sprite_with_a_mask_in_it() {
+        install_font();
+        let frame = row(&[u32::from(b'A')]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let mut glyphs = Glyphs::new(&mut writer, &grid);
+        let mut out = [0u8; SPRITE_BYTES];
+
+        let covered = glyphs.write(&mut out, 0, 0, 0);
+
+        assert_eq!(covered, 1);
+        let width = u16::from_le_bytes([out[4], out[5]]);
+        let height = u16::from_le_bytes([out[6], out[7]]);
+        assert!(width > 0 && height > 0, "the sprite carries the mask's size");
+        // The atlas rectangle is inside the atlas.
+        let at_x = u16::from_le_bytes([out[0], out[1]]);
+        let at_y = u16::from_le_bytes([out[2], out[3]]);
+        assert!(u32::from(at_x) + u32::from(width) <= 2048);
+        assert!(u32::from(at_y) + u32::from(height) <= 2048);
+        assert_eq!(u16::from_le_bytes([out[12], out[13]]), 0, "the cell's column");
+    }
+
+    #[test]
+    fn a_space_writes_no_sprite() {
+        install_font();
+        let frame = row(&[u32::from(b' '), 0]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let mut glyphs = Glyphs::new(&mut writer, &grid);
+        let mut out = [0u8; SPRITE_BYTES];
+
+        assert_eq!(glyphs.write(&mut out, 0, 0, 0), 0);
+        assert_eq!(glyphs.write(&mut out, 1, 1, 0), 0);
+        assert!(writer.is_empty(), "nothing was rasterised");
+    }
+
+    #[test]
+    fn the_same_letter_is_rasterised_once() {
+        install_font();
+        let frame = row(&[u32::from(b'i'), u32::from(b'i')]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let mut glyphs = Glyphs::new(&mut writer, &grid);
+        let mut first = [0u8; SPRITE_BYTES];
+        let mut second = [0u8; SPRITE_BYTES];
+
+        glyphs.write(&mut first, 0, 0, 0);
+        glyphs.write(&mut second, 1, 1, 0);
+
+        // The same mask, drawn twice: one rectangle in the atlas.
+        assert_eq!(first[0..8], second[0..8]);
+    }
+
+    #[test]
+    fn the_atlas_reports_the_rows_a_new_glyph_wrote() {
+        install_font();
+        let frame = row(&[u32::from(b'B')]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        {
+            let mut glyphs = Glyphs::new(&mut writer, &grid);
+            let mut out = [0u8; SPRITE_BYTES];
+            glyphs.write(&mut out, 0, 0, 0);
+        }
+
+        let atlas = writer.atlas();
+        assert_eq!(atlas.size, 2048);
+        assert!(atlas.pixels.len() == 2048 * 2048);
+        assert!(atlas.dirty.is_some(), "the glyph's rows have to be uploaded");
+
+        writer.clear_dirty();
+        assert!(writer.atlas().dirty.is_none());
+    }
+
+    #[test]
+    fn a_frame_with_no_glyphs_hands_the_pass_no_atlas() {
+        install_font();
+        let frame = row(&[u32::from(b' ')]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let glyphs = Glyphs::new(&mut writer, &grid);
+
+        assert!(glyphs.atlas().is_none());
+    }
+}

@@ -11,17 +11,17 @@
 //! |---|---|
 //! | surface | drawn: one triangle over the viewport |
 //! | backgrounds | drawn: one instanced quad per cell |
+//! | text | drawn: one instanced quad per sprite, from the glyph atlas |
 //! | cursor | drawn: one quad, filled or hollow |
-//! | text | refused: there is no glyph atlas to sample yet |
 //! | colour glyphs | nothing: the colour atlas is not ported yet |
 //! | pictures | nothing: the program's textures are not ported yet |
 //! | bell | nothing: the flash colour is the app's, and the renderer's state has |
 //! |  | only its strength |
 //!
-//! A pass that cannot draw says so where it can: the text pass refuses, because a
-//! frame of glyphs drawn from an unbound texture is a picture that looks like a
-//! bug in the font. The rest draw nothing, which is what a backend without the
-//! program for them does.
+//! A pass that cannot draw says so where it can: the text pass refuses when it
+//! has sprites but no atlas, because a frame of glyphs drawn from an unbound
+//! texture is a picture that looks like a bug in the font. The rest draw nothing,
+//! which is what a backend without the program for them does.
 //!
 //! ## Why the buffers are one per pass
 //!
@@ -30,14 +30,20 @@
 //! both would have to be rebuilt whenever the pass changed, which is once per
 //! frame and once per row in the middle of one.
 
+use std::ops::Range;
+use std::sync::Arc;
+
 use glow::HasContext as _;
 
 use super::buffer::{Buffer, VertexArray};
 use super::device::GlError;
 use super::pipeline::Pipeline;
+use super::sampler::Sampler;
 use super::shaders::{self, Attributes, Uniforms};
-use crate::renderer::backend::{Options, Pass, PassReport};
-use crate::renderer::cells::{Cells, BACKGROUND_BYTES};
+use super::texture::{Format, Texture};
+use crate::font::atlas::Rect;
+use crate::renderer::backend::{AtlasUpload, Options, Pass, PassReport};
+use crate::renderer::cells::{Cells, BACKGROUND_BYTES, SPRITE_BYTES};
 use crate::renderer::damage::Damage;
 use crate::renderer::size::SizeInfo;
 
@@ -49,16 +55,30 @@ pub struct Passes {
     cells: Pipeline,
     /// The cursor's quad.
     cursor: Pipeline,
+    /// The glyphs, from the atlas.
+    text: Pipeline,
     /// The background records, as the GPU reads them.
     background_buffer: Buffer,
     /// The background record's layout.
     background_array: VertexArray,
+    /// The sprite records, which are the glyph pass's vertices.
+    text_buffer: Buffer,
+    /// The sprite record's layout.
+    text_array: VertexArray,
     /// A vertex array with no attributes, for the passes that generate their
     /// vertices from `gl_VertexID`.
     empty_array: VertexArray,
     /// How many background bytes the buffer holds, so an unchanged grid is not
     /// uploaded again.
     background_bytes: usize,
+    /// How many sprite bytes the buffer holds.
+    sprite_bytes: usize,
+    /// The glyph atlas's texture, made for the atlas the writer hands over.
+    atlas_texture: Option<Texture>,
+    /// How the atlas is read: soft, clamped at its edge.
+    atlas_sampler: Sampler,
+    /// The function table, for the objects made after `new`.
+    gl: Arc<glow::Context>,
 }
 
 impl Passes {
@@ -70,6 +90,7 @@ impl Passes {
         let surface = Pipeline::new(gl, &shaders::FULL_SCREEN)?;
         let cells = Pipeline::new(gl, &shaders::CELL_BG)?;
         let cursor = Pipeline::new(gl, &shaders::CURSOR)?;
+        let text = Pipeline::new(gl, &shaders::CELL_TEXT)?;
 
         let background_buffer = Buffer::new(gl, glow::ARRAY_BUFFER)?;
         let background_array = VertexArray::new(gl)?;
@@ -83,6 +104,23 @@ impl Passes {
             background_array.float(index, 4, glow::UNSIGNED_BYTE, true, stride, offset);
         }
 
+        // The sprite record's layout, from `cells::SPRITE_BYTES` and from the
+        // vertex shader's own attribute list: the rectangle in the atlas, the
+        // mask's size, its offset in the cell, the cell it belongs to, its
+        // colour, its flags and the cells it spans.
+        let text_buffer = Buffer::new(gl, glow::ARRAY_BUFFER)?;
+        let text_array = VertexArray::new(gl)?;
+        text_buffer.bind();
+        let sprite_stride = SPRITE_BYTES as i32;
+        text_array.integer(0, 2, glow::UNSIGNED_SHORT, sprite_stride, 0);
+        text_array.integer(1, 2, glow::UNSIGNED_SHORT, sprite_stride, 4);
+        text_array.integer(2, 2, glow::SHORT, sprite_stride, 8);
+        text_array.integer(3, 2, glow::UNSIGNED_SHORT, sprite_stride, 12);
+        text_array.float(4, 4, glow::UNSIGNED_BYTE, true, sprite_stride, 16);
+        text_array.integer(5, 1, glow::UNSIGNED_SHORT, sprite_stride, 20);
+        text_array.integer(6, 1, glow::UNSIGNED_SHORT, sprite_stride, 22);
+
+        let atlas_sampler = Sampler::atlas(gl)?;
         let empty_array = VertexArray::new(gl)?;
 
         // The terminal draws over its own background, and a transparent background
@@ -100,10 +138,17 @@ impl Passes {
             surface,
             cells,
             cursor,
+            text,
             background_buffer,
             background_array,
+            text_buffer,
+            text_array,
             empty_array,
             background_bytes: 0,
+            sprite_bytes: 0,
+            atlas_texture: None,
+            atlas_sampler,
+            gl: Arc::clone(gl),
         })
     }
 
@@ -119,17 +164,8 @@ impl Passes {
             Pass::Surface { colour } => Ok(self.surface(gl, colour, &uniforms)),
             Pass::Backgrounds { cells, damage } => self.backgrounds(gl, cells, damage, &uniforms),
             Pass::Cursor { cursor } => Ok(self.cursor(gl, cursor, &uniforms)),
-            Pass::Text { cells, .. } => {
-                // The sprite buffer has nowhere to go: a texture needs the atlas's
-                // masks, and the rasteriser that makes them is the next piece of
-                // work. Refusing names it rather than drawing last frame's glyphs.
-                if cells.sprite_count() == 0 {
-                    Ok(PassReport::default())
-                } else {
-                    Err(GlError::Gl(
-                        "the glyph atlas is not wired into the GL passes yet".to_owned(),
-                    ))
-                }
+            Pass::Text { cells, upload, atlas } => {
+                self.text(gl, options, cells, &upload, atlas)
             }
             // The programs for these exist; the data to draw them does not yet.
             Pass::ColorGlyphs | Pass::Images { .. } | Pass::Bell { .. } => Ok(PassReport::default()),
@@ -185,6 +221,117 @@ impl Passes {
         self.background_array.bind();
         unsafe { gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, instances as i32) };
         Ok(PassReport { draw_calls: 1, drawn: instances })
+    }
+
+    /// One instanced quad per glyph, sampled from the atlas.
+    ///
+    /// The sprites are the pass's vertices: a sprite record is a glyph's
+    /// rectangle in the atlas, its size, where it sits in its cell and what
+    /// colour it is. So there is no vertex buffer per frame — only the records
+    /// the packer wrote — and a row that did not change is not uploaded again.
+    fn text(
+        &mut self,
+        gl: &glow::Context,
+        options: Options,
+        cells: &Cells,
+        upload: &Range<usize>,
+        atlas: Option<AtlasUpload<'_>>,
+    ) -> Result<PassReport, GlError> {
+        let instances = cells.sprite_count();
+        if instances == 0 {
+            return Ok(PassReport::default());
+        }
+        let Some(atlas) = atlas else {
+            return Err(GlError::Gl(
+                "the text pass has sprites but no glyph atlas".to_owned(),
+            ));
+        };
+
+        self.upload_atlas(&atlas)?;
+        self.upload_sprites(cells, upload)?;
+
+        // The atlas's own numbers, not the frame's: the mask's size and the
+        // amount it was scaled are what turn a texel into a pixel.
+        let size = SizeInfo::new(options.width, options.height, options.cell);
+        let uniforms = shaders::uniforms_for(&Attributes {
+            size,
+            atlas_px: atlas.size,
+            atlas_scale: atlas.scale,
+            blink_alpha: 1.0,
+        });
+
+        self.text.bind();
+        self.text.apply(&uniforms);
+        self.text_buffer.bind();
+        self.text_array.bind();
+        if let Some(texture) = self.atlas_texture.as_ref() {
+            texture.bind();
+        }
+        self.atlas_sampler.bind(0);
+        unsafe { gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, instances as i32) };
+        Ok(PassReport { draw_calls: 1, drawn: instances })
+    }
+
+    /// Send the atlas rows that changed to the texture.
+    ///
+    /// The atlas is four megabytes; uploading all of it whenever a glyph was
+    /// added is a frame's worth of bandwidth for a few hundred bytes, and every
+    /// size change would pay it again. So only the rows that changed go up.
+    fn upload_atlas(&mut self, atlas: &AtlasUpload<'_>) -> Result<(), GlError> {
+        let side = atlas.size;
+        if side == 0 {
+            return Err(GlError::Gl("the glyph atlas has no size".to_owned()));
+        }
+        // The texture follows the atlas's size: a reset atlas is the same size,
+        // and a size that changed is a texture that cannot hold the masks.
+        let needs_texture = match self.atlas_texture.as_ref() {
+            Some(texture) => texture.size() != [side, side],
+            None => true,
+        };
+        if needs_texture {
+            self.atlas_texture = Some(Texture::new(&self.gl, side, side, Format::Gray)?);
+            self.atlas_sampler.bind(0);
+            if let Some(texture) = self.atlas_texture.as_ref() {
+                texture.bind();
+            }
+        }
+
+        let Some(ref rows) = atlas.dirty else {
+            return Ok(());
+        };
+        if rows.start >= rows.end || rows.end > side {
+            return Ok(());
+        }
+        let start = rows.start as usize * side as usize;
+        let end = rows.end as usize * side as usize;
+        let Some(data) = atlas.pixels.get(start..end) else {
+            return Err(GlError::Gl(format!(
+                "the atlas has {} texels, not {end}",
+                atlas.pixels.len()
+            )));
+        };
+        let rect = Rect { x: 0, y: rows.start, width: side, height: rows.end - rows.start };
+        match self.atlas_texture.as_mut() {
+            Some(texture) => texture.upload(rect, data),
+            None => Ok(()),
+        }
+    }
+
+    /// Send the sprite records, whole the first time and by range after.
+    fn upload_sprites(&mut self, cells: &Cells, upload: &Range<usize>) -> Result<(), GlError> {
+        let sprites = cells.sprites();
+        if self.sprite_bytes != sprites.len() {
+            // A new grid shape is a new buffer: the records are at new places,
+            // and a partial write into the old buffer would leave the rest of
+            // the screen where it was.
+            self.text_buffer.upload(sprites);
+            self.sprite_bytes = sprites.len();
+            return Ok(());
+        }
+        if upload.start >= upload.end || upload.end > sprites.len() {
+            return Ok(());
+        }
+        self.text_buffer.upload_at(upload.start, &sprites[upload.clone()])
     }
 
     /// The cursor: one quad, filled or hollow.

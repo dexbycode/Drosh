@@ -56,8 +56,8 @@ pub trait Target: Send + 'static {
     /// The surface has a new size.
     fn resize(&mut self, options: Options) -> Result<(), Self::Error>;
 
-    /// The font changed: every sprite has to be built again.
-    fn rebuild(&mut self) -> Result<(), Self::Error>;
+    /// The font changed to `size_px`: every sprite has to be built again.
+    fn rebuild(&mut self, size_px: f32) -> Result<(), Self::Error>;
 
     /// The values a frame is drawn with changed.
     fn set_state(&mut self, state: State) -> Result<(), Self::Error>;
@@ -205,7 +205,9 @@ fn run<T: Target>(mut target: T, shared: Arc<Shared>, health: Health) {
                 }
             }
             Message::Resize(options) => report(&health, target.resize(options), "resize"),
-            Message::Rebuild => report(&health, target.rebuild(), "rebuild"),
+            Message::Rebuild(size_px) => {
+                report(&health, target.rebuild(size_px), "rebuild")
+            }
             Message::State(state) => report(&health, target.set_state(state), "set state"),
             Message::SurfaceLost => report(&health, target.surface_lost(), "surface lost"),
         }
@@ -259,7 +261,7 @@ mod tests {
             Ok(())
         }
 
-        fn rebuild(&mut self) -> Result<(), Self::Error> {
+        fn rebuild(&mut self, _size_px: f32) -> Result<(), Self::Error> {
             self.record("rebuild");
             Ok(())
         }
@@ -326,7 +328,7 @@ mod tests {
 
         thread.post(Message::Resize(Options::default()));
         thread.post(Message::State(State::default()));
-        thread.post(Message::Rebuild);
+        thread.post(Message::Rebuild(30.0));
         thread.post(Message::Draw);
         thread.join();
 
