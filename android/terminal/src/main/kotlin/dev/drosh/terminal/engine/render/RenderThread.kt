@@ -49,7 +49,7 @@ import kotlin.concurrent.withLock
  */
 class RenderThread(
     private val onFrame: (FrameTiming) -> Unit = {},
-) {
+) : TerminalRenderLoop {
 
     /** Something the loop has to apply before the next frame. */
     sealed interface Command {
@@ -195,7 +195,7 @@ class RenderThread(
      * where it is without pretending to be the place the user is typing.
      */
     @Volatile
-    var focused: Boolean = true
+    override var focused: Boolean = true
 
     /**
      * Where the cells come from. Set before [start], cleared after [stop].
@@ -213,7 +213,7 @@ class RenderThread(
      *   buffer was too small.
      */
     @Volatile
-    var frameSource: ((java.nio.ByteBuffer) -> Int)? = null
+    override var frameSource: ((java.nio.ByteBuffer) -> Int)? = null
 
     /**
      * The buffer the frames are written into.
@@ -231,7 +231,7 @@ class RenderThread(
      * The pixels come once per picture generation, so a frame that shows the
      * same picture again carries only where it is.
      */
-    var imageSource: (() -> ByteArray?)? = null
+    override var imageSource: (() -> ByteArray?)? = null
 
     /** The renderer's own GL state, created on the loop thread. */
     private var renderer: FrameRenderer? = null
@@ -244,7 +244,7 @@ class RenderThread(
      * the two cannot disagree about how wide a character is.
      */
     @Volatile
-    var typeface: android.graphics.Typeface? = null
+    override var typeface: android.graphics.Typeface? = null
 
     /** The face the current renderer was last told to draw with. */
     private var appliedTypeface: android.graphics.Typeface? = null
@@ -285,7 +285,7 @@ class RenderThread(
      * picture is not where the grid is.
      */
     @Volatile
-    var scrollOffsetPx: Float = 0f
+    override var scrollOffsetPx: Float = 0f
 
     /**
      * The font's own pixel size, from the newest cell command that carried one.
@@ -309,7 +309,7 @@ class RenderThread(
      * No `@Volatile` of its own: it has no backing field, and `renderer` — the
      * field it reads — is already volatile.
      */
-    val rendererFailure: String? get() = renderer?.failure
+    override val rendererFailure: String? get() = renderer?.failure
 
     /**
      * Told the shape of every frame the loop is about to draw.
@@ -319,7 +319,7 @@ class RenderThread(
      * drawing nothing.
      */
     @Volatile
-    var onFrameShape: (
+    override var onFrameShape: (
         (
             columns: Int,
             rows: Int,
@@ -340,7 +340,14 @@ class RenderThread(
         get() = running.get()
 
     /** Start the loop. Safe to call twice; the second call is a no-op. */
-    fun start() {
+    /**
+     * Nothing to do: this loop reads a frame through [frameSource], so the
+     * session's handle is the caller's to hold.
+     */
+    override fun attach(session: Long) {
+    }
+
+    override fun start() {
         if (!running.compareAndSet(false, true)) return
         val created = Thread({ loop() }, "drosh-render")
         thread = created
@@ -353,7 +360,7 @@ class RenderThread(
      * Cheap and thread-safe: a flag and a signal. The loop coalesces them, so
      * a hundred invalidations between frames cost one frame.
      */
-    fun invalidate() {
+    override fun invalidate() {
         dirty = true
         signal()
     }
@@ -367,7 +374,7 @@ class RenderThread(
      * a selection are painted on no frame at all, and a long press highlights
      * nothing even though the engine says it selected something.
      */
-    fun invalidateFull() {
+    override fun invalidateFull() {
         forceFullFrame = true
         dirty = true
         signal()
@@ -377,7 +384,7 @@ class RenderThread(
     private var forceFullFrame = false
 
     /** Post a command for the loop to apply. */
-    fun post(command: Command) {
+    override fun post(command: RenderThread.Command) {
         lock.withLock { pending.addLast(command) }
         signal()
     }
@@ -392,7 +399,7 @@ class RenderThread(
      * Joins the thread, so a caller that returns from this knows nothing is
      * touching GL any more.
      */
-    fun stop() {
+    override fun stop() {
         if (!running.compareAndSet(true, false)) return
         post(Command.Quit)
         thread?.let { runCatching { it.join(STOP_TIMEOUT_MS) } }
@@ -648,7 +655,7 @@ class RenderThread(
      * The session is resized from here rather than from a caller: the loop is
      * the only thread that knows the grid and the surface agree.
      */
-    var onGridChange: ((columns: Int, rows: Int) -> Unit)? = null
+    override var onGridChange: ((columns: Int, rows: Int) -> Unit)? = null
 
     private fun drawFrame() {
         val started = System.nanoTime()

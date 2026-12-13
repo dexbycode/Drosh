@@ -16,8 +16,10 @@ import dev.drosh.terminal.engine.input.SelectionText
 import dev.drosh.terminal.engine.native.NativeInput
 import dev.drosh.terminal.engine.native.NativePty
 import dev.drosh.terminal.engine.native.NativeSelection
+import dev.drosh.terminal.engine.native.NativeRenderLoop
 import dev.drosh.terminal.engine.native.NativeSession
 import dev.drosh.terminal.engine.render.RenderThread
+import dev.drosh.terminal.engine.render.TerminalRenderLoop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,12 +81,17 @@ class TerminalSurface(context: Context) :
      * without a surface draws into nothing, and a surface without a loop is a
      * black rectangle.
      */
-    private val renderThread = RenderThread { timing ->
-        if (timing.swapped) {
-            framesDrawn += 1
-            lastCellsDrawn = timing.cellsDrawn
+    private val renderThread: TerminalRenderLoop =
+        if (NATIVE_RENDERER) {
+            NativeRenderLoop(context)
+        } else {
+            RenderThread { timing ->
+                if (timing.swapped) {
+                    framesDrawn += 1
+                    lastCellsDrawn = timing.cellsDrawn
+                }
+            }
         }
-    }
 
     /** The last frame's shape, as the engine reported it. */
     @Volatile
@@ -244,6 +251,10 @@ class TerminalSurface(context: Context) :
     fun attach(session: Long, pty: Long, cellWidthPx: Float, cellHeightPx: Float) {
         sessionHandle = session
         ptyHandle = pty
+        // The renderer is told which session's frames are its own: a handle
+        // made for another session would draw that session's screen in this
+        // pane.
+        renderThread.attach(session)
         cellWidth = cellWidthPx
         cellHeight = cellHeightPx
         // A new session, a new viewport: the fraction the last one was left at
@@ -395,6 +406,7 @@ class TerminalSurface(context: Context) :
     fun detach() {
         ptyHandle = 0
         sessionHandle = 0
+        renderThread.attach(0)
         // An in-flight drag belonged to the old session: its press was never
         // released, and a release sent to the next one would be a click the
         // new program never asked for.
@@ -1812,6 +1824,17 @@ class TerminalSurface(context: Context) :
     // here would stop the moment the pane showed something else.
 
     private companion object {
+        /**
+         * Whether the terminal draws through the Rust renderer.
+         *
+         * One line, so a build that draws wrong can be put back on the Kotlin
+         * renderer without touching the surface: the two paths take the same
+         * commands and the same lifetime calls, and only the drawing differs.
+         * The Kotlin renderer is deleted when the Rust path has drawn the same
+         * picture on a phone.
+         */
+        const val NATIVE_RENDERER = true
+
         /** DEL (0x7f), what a terminal expects for backspace. */
         const val DEL: Byte = 0x7f
 
