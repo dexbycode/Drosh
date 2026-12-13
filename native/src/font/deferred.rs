@@ -13,6 +13,8 @@
 //! session that never prints a Chinese character should not pay for it. A face
 //! is parsed when a codepoint first asks for it, and never before.
 
+use std::path::{Path, PathBuf};
+
 use super::codepoint_map::CodepointMap;
 use super::{FontBook, FontError};
 
@@ -26,13 +28,24 @@ pub type FaceId = u16;
 /// The primary face's id. Its metrics define the cell.
 pub const PRIMARY: FaceId = 0;
 
+/// Where a face's bytes come from.
+#[derive(Clone)]
+enum Source {
+    /// Bytes already in memory: the app's own face, which Kotlin hands over.
+    Memory(Vec<u8>),
+    /// A file the system ships. Read on first use, because a CJK face is
+    /// sixteen megabytes and reading it to find out whether a shell printed a
+    /// Chinese character is the wrong order of operations.
+    File(PathBuf),
+}
+
 /// A face, as the bytes that hold it and the index of the face inside them.
 ///
 /// The bytes are owned: a fallback may be read from a file that changes under
 /// us, and a face that half-exists is a crash inside a font parser.
 #[derive(Clone)]
 pub struct DeferredFace {
-    bytes: Vec<u8>,
+    source: Source,
     index: u32,
 }
 
@@ -40,7 +53,15 @@ impl DeferredFace {
     /// A face from bytes that are already in memory.
     pub fn new(bytes: impl Into<Vec<u8>>, index: u32) -> Self {
         Self {
-            bytes: bytes.into(),
+            source: Source::Memory(bytes.into()),
+            index,
+        }
+    }
+
+    /// A face from a file on disk, read when the face is first needed.
+    pub fn from_file(path: impl Into<PathBuf>, index: u32) -> Self {
+        Self {
+            source: Source::File(path.into()),
             index,
         }
     }
@@ -55,22 +76,47 @@ impl DeferredFace {
         self.index
     }
 
-    /// The bytes this face came from.
-    pub fn bytes(&self) -> &[u8] {
-        &self.bytes
+    /// The file this face will be read from, when it is a file.
+    pub fn path(&self) -> Option<&Path> {
+        match &self.source {
+            Source::Memory(_) => None,
+            Source::File(path) => Some(path),
+        }
+    }
+
+    /// The bytes this face will be parsed from, read from disk if needed.
+    ///
+    /// Reading is a disk round trip inside a frame, so the collection holds the
+    /// parsed face afterwards: this is called once per face, not once per
+    /// frame.
+    fn read(&self) -> Option<Vec<u8>> {
+        match &self.source {
+            Source::Memory(bytes) => Some(bytes.clone()),
+            Source::File(path) => match std::fs::read(path) {
+                Ok(bytes) => Some(bytes),
+                Err(error) => {
+                    log::warn!(
+                        "drosh-native: fallback font {} could not be read: {error}",
+                        path.display()
+                    );
+                    None
+                }
+            },
+        }
     }
 
     /// Parse the face. The bytes are leaked: [`FontBook`] holds two views of
     /// them and uses both for the process's lifetime.
     pub fn load(&self) -> Result<FontBook, FontError> {
-        FontBook::load_index(&self.bytes, self.index)
+        let bytes = self.read().ok_or(FontError::Face)?;
+        FontBook::load_index(&bytes, self.index)
     }
 }
 
 impl std::fmt::Debug for DeferredFace {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         out.debug_struct("DeferredFace")
-            .field("bytes", &self.bytes.len())
+            .field("path", &self.path().map(|path| path.display().to_string()))
             .field("index", &self.index)
             .finish()
     }
@@ -117,7 +163,12 @@ impl Collection {
     /// A user who picks another terminal font has not changed their mind about
     /// wanting Chinese on screen, so the list survives the choice.
     pub fn set_primary(&mut self, bytes: &[u8], index: u32) -> Result<(), FontError> {
-        let deferred = DeferredFace::from_slice(bytes, index);
+        self.set_primary_face(DeferredFace::from_slice(bytes, index))
+    }
+
+    /// Replace the primary with an already described face, keeping the
+    /// fallbacks.
+    pub fn set_primary_face(&mut self, deferred: DeferredFace) -> Result<(), FontError> {
         let loaded = deferred.load()?;
         let slot = Slot {
             deferred,
@@ -143,9 +194,9 @@ impl Collection {
     ///
     /// The bytes are not parsed here: a fallback that no frame needs must not
     /// cost a parse. A face that fails to parse later is simply skipped.
-    pub fn add_fallback(&mut self, bytes: impl Into<Vec<u8>>, index: u32) -> FaceId {
+    pub fn add_fallback(&mut self, face: DeferredFace) -> FaceId {
         self.slots.push(Slot {
-            deferred: DeferredFace::new(bytes, index),
+            deferred: face,
             loaded: None,
             tried: false,
         });
@@ -259,7 +310,7 @@ mod tests {
         collection
             .set_primary(FONT_BYTES, 0)
             .expect("the bundled font must load");
-        let fallback = collection.add_fallback(FONT_BYTES.to_vec(), 0);
+        let fallback = collection.add_fallback(DeferredFace::from_slice(FONT_BYTES, 0));
 
         assert_eq!(fallback, 1, "a fallback is never the primary's id");
         assert_eq!(collection.len(), 2);
@@ -270,7 +321,7 @@ mod tests {
     fn a_deferred_face_loads_only_when_it_is_asked_for() {
         let mut collection = Collection::new();
         collection.set_primary(FONT_BYTES, 0).unwrap();
-        let fallback = collection.add_fallback(FONT_BYTES.to_vec(), 0);
+        let fallback = collection.add_fallback(DeferredFace::from_slice(FONT_BYTES, 0));
 
         assert!(!collection.is_loaded(fallback), "adding a face parses nothing");
 
@@ -282,7 +333,7 @@ mod tests {
     fn a_face_that_will_not_parse_is_tried_once() {
         let mut collection = Collection::new();
         collection.set_primary(FONT_BYTES, 0).unwrap();
-        let broken = collection.add_fallback(b"not a font".to_vec(), 0);
+        let broken = collection.add_fallback(DeferredFace::from_slice(b"not a font", 0));
 
         assert!(collection.face(broken).is_none());
         assert!(
@@ -295,7 +346,7 @@ mod tests {
     fn a_new_primary_face_keeps_the_fallbacks() {
         let mut collection = Collection::new();
         collection.set_primary(FONT_BYTES, 0).unwrap();
-        collection.add_fallback(FONT_BYTES.to_vec(), 0);
+        collection.add_fallback(DeferredFace::from_slice(FONT_BYTES, 0));
 
         collection.set_primary(FONT_BYTES, 0).unwrap();
 
@@ -317,7 +368,7 @@ mod tests {
     fn a_codepoint_the_primary_lacks_is_found_in_the_fallback() {
         let mut collection = Collection::new();
         collection.set_primary(ONE_LETTER, 0).unwrap();
-        let fallback = collection.add_fallback(ONE_OMEGA.to_vec(), 0);
+        let fallback = collection.add_fallback(DeferredFace::from_slice(ONE_OMEGA, 0));
 
         assert_eq!(collection.face_for('A'), Some(PRIMARY));
         assert_eq!(collection.face_for('Ω'), Some(fallback));
@@ -327,7 +378,7 @@ mod tests {
     fn a_codepoint_no_face_has_is_a_remembered_miss() {
         let mut collection = Collection::new();
         collection.set_primary(ONE_LETTER, 0).unwrap();
-        collection.add_fallback(ONE_OMEGA.to_vec(), 0);
+        collection.add_fallback(DeferredFace::from_slice(ONE_OMEGA, 0));
 
         assert_eq!(collection.face_for('Ж'), None);
         assert_eq!(collection.face_for('Ж'), None);
@@ -345,7 +396,7 @@ mod tests {
         collection.set_primary(ONE_LETTER, 0).unwrap();
         assert_eq!(collection.face_for('Ω'), None);
 
-        let fallback = collection.add_fallback(ONE_OMEGA.to_vec(), 0);
+        let fallback = collection.add_fallback(DeferredFace::from_slice(ONE_OMEGA, 0));
 
         assert_eq!(
             collection.face_for('Ω'),
