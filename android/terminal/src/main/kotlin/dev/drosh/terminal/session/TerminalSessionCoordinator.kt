@@ -522,12 +522,9 @@ class TerminalSessionCoordinator(
     private fun applyCursorBlinkRate(rate: Int) {
         cursorBlinkRateMs = rate
         blinkJob?.cancel()
-        // One clock for every pane's renderer: the rate a settings change sets
-        // is the rate the loop wakes on and the rate the cursor's phase is
-        // measured against. Out of range means the user asked for a steady
-        // cursor, which is zero on that clock.
-        dev.drosh.terminal.engine.render.RenderClock.blinkMillis =
-            if (rate in VALID_BLINK_RANGE) rate.toLong() else 0L
+        // The Rust renderer draws the cursor itself and does not blink it yet,
+        // so the rate is only remembered here. It is the value a blink becomes
+        // when the renderer is told about the clock.
     }
 
     /** The pane's view, or null when the pane is not on screen. */
