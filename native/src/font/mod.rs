@@ -32,6 +32,7 @@
 //! renderer decides where the glyphs land on the grid.
 
 pub mod atlas;
+pub mod codepoint_map;
 pub mod deferred;
 pub mod shaper;
 

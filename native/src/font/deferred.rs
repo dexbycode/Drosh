@@ -13,6 +13,7 @@
 //! session that never prints a Chinese character should not pay for it. A face
 //! is parsed when a codepoint first asks for it, and never before.
 
+use super::codepoint_map::CodepointMap;
 use super::{FontBook, FontError};
 
 /// The index of a face in a [`Collection`].
@@ -94,12 +95,21 @@ struct Slot {
 /// parsed until it is asked for, so registering a list of faces costs nothing.
 pub struct Collection {
     slots: Vec<Slot>,
+    /// The remembered answer per codepoint.
+    map: CodepointMap,
+    /// How many codepoints were looked up by walking the faces. A cached answer
+    /// does not count, so a frame that draws the same line twice searches once.
+    searches: u64,
 }
 
 impl Collection {
     /// An empty collection: no face, nothing to draw.
     pub fn new() -> Self {
-        Self { slots: Vec::new() }
+        Self {
+            slots: Vec::new(),
+            map: CodepointMap::new(),
+            searches: 0,
+        }
     }
 
     /// Replace the primary face, keeping the fallbacks.
@@ -118,12 +128,15 @@ impl Collection {
             Some(first) => *first = slot,
             None => self.slots.push(slot),
         }
+        // Every glyph id the map remembers is an id of the old face.
+        self.map.clear();
         Ok(())
     }
 
     /// Drop every face.
     pub fn clear(&mut self) {
         self.slots.clear();
+        self.map.clear();
     }
 
     /// Add a fallback face and return its id.
@@ -136,6 +149,8 @@ impl Collection {
             loaded: None,
             tried: false,
         });
+        // A new face can answer questions the old list could not.
+        self.map.clear();
         (self.slots.len() - 1) as FaceId
     }
 
@@ -169,6 +184,43 @@ impl Collection {
     /// broken fallback is not re-parsed on every frame. `None` means "this id
     /// has no usable face", now or ever.
     pub fn face(&mut self, id: FaceId) -> Option<&FontBook> {
+        self.load(id)
+    }
+
+    /// The face that covers [character], searching the list once per codepoint.
+    ///
+    /// The primary is asked first, then each fallback in the order it was
+    /// registered. A `None` answer is remembered as firmly as a face id: a
+    /// private-use codepoint that nobody covers must cost one walk, not one
+    /// per frame.
+    pub fn face_for(&mut self, character: char) -> Option<FaceId> {
+        let codepoint = u32::from(character);
+        if let Some(answer) = self.map.get(codepoint) {
+            return answer;
+        }
+        self.searches += 1;
+        let mut answer = None;
+        for id in 0..self.slots.len() as FaceId {
+            let covers = match self.load(id) {
+                Some(face) => face.glyph_id(character).is_some(),
+                None => false,
+            };
+            if covers {
+                answer = Some(id);
+                break;
+            }
+        }
+        self.map.insert(codepoint, answer);
+        answer
+    }
+
+    /// How many codepoints have been searched, cached answers excluded.
+    pub fn searches(&self) -> u64 {
+        self.searches
+    }
+
+    /// One face, parsed on first use.
+    fn load(&mut self, id: FaceId) -> Option<&FontBook> {
         let slot = self.slots.get_mut(usize::from(id))?;
         if !slot.tried {
             slot.tried = true;
@@ -251,6 +303,54 @@ mod tests {
             collection.len(),
             2,
             "picking another terminal font does not drop the CJK face"
+        );
+    }
+
+    // Two subset faces: one has `A`, the other has `Ω`, and neither has the
+    // other's letter. That is the whole question the fallback list answers,
+    // asked without depending on which fonts this machine has (see
+    // `testdata/README.md`).
+    const ONE_LETTER: &[u8] = include_bytes!("../../testdata/one-letter.ttf");
+    const ONE_OMEGA: &[u8] = include_bytes!("../../testdata/one-omega.ttf");
+
+    #[test]
+    fn a_codepoint_the_primary_lacks_is_found_in_the_fallback() {
+        let mut collection = Collection::new();
+        collection.set_primary(ONE_LETTER, 0).unwrap();
+        let fallback = collection.add_fallback(ONE_OMEGA.to_vec(), 0);
+
+        assert_eq!(collection.face_for('A'), Some(PRIMARY));
+        assert_eq!(collection.face_for('Ω'), Some(fallback));
+    }
+
+    #[test]
+    fn a_codepoint_no_face_has_is_a_remembered_miss() {
+        let mut collection = Collection::new();
+        collection.set_primary(ONE_LETTER, 0).unwrap();
+        collection.add_fallback(ONE_OMEGA.to_vec(), 0);
+
+        assert_eq!(collection.face_for('Ж'), None);
+        assert_eq!(collection.face_for('Ж'), None);
+
+        assert_eq!(
+            collection.searches(),
+            1,
+            "a second frame must not walk the faces again"
+        );
+    }
+
+    #[test]
+    fn a_face_added_later_may_answer_an_old_miss() {
+        let mut collection = Collection::new();
+        collection.set_primary(ONE_LETTER, 0).unwrap();
+        assert_eq!(collection.face_for('Ω'), None);
+
+        let fallback = collection.add_fallback(ONE_OMEGA.to_vec(), 0);
+
+        assert_eq!(
+            collection.face_for('Ω'),
+            Some(fallback),
+            "a miss is only true for the faces that were asked"
         );
     }
 
