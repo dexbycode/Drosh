@@ -60,7 +60,33 @@ use swash::FontRef as SwashFont;
 /// Built per call rather than held in a `static`: `Feature::new` is not a const
 /// fn, and one four-byte tag is not worth a lazily initialised global.
 fn features() -> [Feature; 1] {
-    [Feature::new(Tag::new(b"liga"), 1, ..)]
+    // One when the user wants ligatures, zero when they do not: a feature with
+    // value zero is how the shaper is told to leave the font's own `liga`
+    // alone, and a terminal that shows `!=` as one glyph is a preference, not
+    // a law.
+    let on = u32::from(LIGATURES.load(Ordering::Relaxed));
+    [Feature::new(Tag::new(b"liga"), on, ..)]
+}
+
+/// Whether the shaper may join characters with the font's ligatures.
+static LIGATURES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Turn the font's ligatures on or off.
+///
+/// The shaping cache is dropped: every run shaped with the old setting is an
+/// answer to a different question.
+pub fn set_ligatures(on: bool) {
+    if LIGATURES.swap(on, Ordering::Relaxed) == on {
+        return;
+    }
+    // The generation counter is what a renderer keys its shaped rows on, so the
+    // setting reaches the draw path the same way a new face does.
+    bump();
+}
+
+/// Whether ligatures are on.
+pub fn ligatures() -> bool {
+    LIGATURES.load(Ordering::Relaxed)
 }
 
 /// A glyph the renderer can draw: its id, its place in the run, and its size.
@@ -643,6 +669,17 @@ mod tests {
             mask.coverage.iter().any(|byte| *byte > 0),
             "the silhouette has ink in it"
         );
+    }
+
+    #[test]
+    fn ligatures_can_be_turned_off_and_on() {
+        assert!(ligatures(), "a terminal joins what the font can join");
+
+        set_ligatures(false);
+        assert!(!ligatures());
+
+        set_ligatures(true);
+        assert!(ligatures());
     }
 
     #[test]
