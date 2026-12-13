@@ -29,10 +29,13 @@ log = "0.4"
 # version was checked against docs.rs before use; do not float it here, a
 # decoder API change is a frame that silently stops being drawn.
 png = "=0.17.16"
-# Glyph rasterization: the coverage mask a shaped glyph is drawn from. Pinned
-# for the same reason as the shaper — the outline API is what the renderer's
-# mask arithmetic is written against.
-ab_glyph = "=0.2.32"
+# Glyph rasterization: the coverage mask a shaped glyph is drawn from, plus the
+# metrics the cell is laid out by. `ab_glyph` was here first and cannot open a
+# face inside a collection: Android's CJK fonts are `.ttc` files, and the
+# fallback list is mostly those. Swash also reads colour bitmaps (the emoji
+# face) and COLR layers, which is the same job Ghostty gives FreeType. Pinned:
+# the scaler's image and placement types are what the atlas is written against.
+swash = "=0.2.10"
 # Shaping (ligatures, graphemes, scripts). RustyBuzz is archived as of
 # 2026-07-26; HarfRust is its maintained fork and tracks HarfBuzz (v15.1.0 at
 # this version). Pinned: the glyph/position APIs are not stable across minor

@@ -6,9 +6,9 @@
 //! Adapted for Drosh — dev.drosh.
 //!
 //! Changes: Ghostty calls HarfBuzz and FreeType through Zig. Here the same two
-//! jobs are done by two pure-Rust crates — `harfrust` for shaping and
-//! `ab_glyph` for rasterization — so the Android build needs no extra native
-//! library beside the engine.
+//! jobs are done by two pure-Rust crates — `harfrust` for shaping and `swash`
+//! for rasterization — so the Android build needs no extra native library
+//! beside the engine.
 //!
 //! ## Why HarfRust and not RustyBuzz
 //!
@@ -32,17 +32,22 @@
 //! renderer decides where the glyphs land on the grid.
 
 pub mod atlas;
+pub mod deferred;
 pub mod shaper;
+
+pub use deferred::{Collection, DeferredFace, FaceId, PRIMARY};
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use ab_glyph::{Font as _, FontRef, GlyphId, PxScale, ScaleFont};
 use harfrust::{
     font::Font, shape as shape_run, Buffer, ClusterLevel, Direction, Feature, ShapeOptions,
     ShaperFont, Tag,
 };
+use swash::scale::{Render, ScaleContext, Source};
+use swash::zeno::Format;
+use swash::FontRef as SwashFont;
 
 /// The one feature a terminal asks the font for.
 ///
@@ -96,32 +101,64 @@ pub struct FontBook {
     /// is exactly the case where a leak is bounded and simpler than a
     /// self-referential struct.
     bytes: &'static [u8],
+    /// The face's index inside those bytes: zero for a plain font file, and
+    /// the entry's number when the file is a collection (`.ttc`).
+    index: u32,
     /// The shaping face, at the font's default instance.
     font: Font,
-    /// The same bytes as an outline font, for rasterization.
-    outlines: FontRef<'static>,
+    /// The same face for metrics and rasterization.
+    view: SwashFont<'static>,
+    /// The face's metrics, in font units, taken once at load.
+    metrics: swash::Metrics,
+    /// The same metrics per glyph: the advances, in font units.
+    glyphs: swash::GlyphMetrics<'static>,
+    /// The scaler's context: hinting and outline caches, and the scratch space
+    /// a mask is built in. Held rather than made per glyph — a frame asks for
+    /// hundreds of glyphs, and a fresh context per call would rebuild every
+    /// cache for each one.
+    scaler: Mutex<ScaleContext>,
 }
 
 impl FontBook {
-    /// Parse a font.
+    /// Parse a font's first face.
     pub fn load(bytes: &[u8]) -> Result<Self, FontError> {
+        Self::load_index(bytes, 0)
+    }
+
+    /// Parse one face of a font, or one entry of a collection.
+    pub fn load_index(bytes: &[u8], index: u32) -> Result<Self, FontError> {
         let owned: &'static [u8] = Box::leak(bytes.to_vec().into_boxed_slice());
-        // `Blob::Static` borrows the slice rather than copying it, so the font
-        // and the outlines are two views of the one allocation.
-        let base = Font::new(owned, 0).ok_or(FontError::Face)?;
+        // `Blob::Static` borrows the slice rather than copying it, so the
+        // shaper and the scaler are two views of the one allocation.
+        let base = Font::new(owned, index).ok_or(FontError::Face)?;
         let font = base.instance_builder().build();
-        let outlines =
-            FontRef::try_from_slice(owned).map_err(|_| FontError::Face)?;
+        let view = SwashFont::from_index(owned, index as usize).ok_or(FontError::Face)?;
+        let metrics = view.metrics(&[]);
+        let glyphs = view.glyph_metrics(&[]);
         Ok(Self {
             bytes: owned,
+            index,
             font,
-            outlines,
+            view,
+            metrics,
+            glyphs,
+            scaler: Mutex::new(ScaleContext::new()),
         })
     }
 
     /// The face's design size, in font units.
     pub fn units_per_em(&self) -> u16 {
-        self.font.units_per_em()
+        self.metrics.units_per_em
+    }
+
+    /// The index of this face inside the file it was read from.
+    pub fn index(&self) -> u32 {
+        self.index
+    }
+
+    /// The bytes this face was read from, leaked for the process's lifetime.
+    pub fn bytes(&self) -> &'static [u8] {
+        self.bytes
     }
 
     /// The face's glyph id for one character, or `None` for a character it has
@@ -131,12 +168,25 @@ impl FontBook {
     /// that drew every unknown character as a box would look broken rather
     /// than blank, so the caller falls through to drawing nothing.
     pub fn glyph_id(&self, character: char) -> Option<u32> {
-        let id = self.outlines.glyph_id(character);
-        if id.0 == 0 {
+        let id = self.view.charmap().map(character);
+        if id == 0 {
             None
         } else {
-            Some(u32::from(id.0))
+            Some(u32::from(id))
         }
+    }
+
+    /// How many pixels one font unit is, at [size_px].
+    ///
+    /// The font's own units are the only ones the face knows; every number
+    /// below is a unit count multiplied by this. Size means pixels per em, the
+    /// way Android's text size and the cell both mean it.
+    fn unit(&self, size_px: f32) -> f32 {
+        let upem = self.metrics.units_per_em;
+        if upem == 0 {
+            return 0.0;
+        }
+        size_px / f32::from(upem)
     }
 
     /// How far above the baseline the face reaches at [size_px].
@@ -144,29 +194,13 @@ impl FontBook {
     /// A coverage mask is positioned from the pen on the baseline; without the
     /// ascent there is nothing to turn a cell's top edge into a baseline.
     pub fn ascent(&self, size_px: f32) -> f32 {
-        self.outlines.as_scaled(self.scale_for(size_px)).ascent()
+        self.metrics.ascent * self.unit(size_px)
     }
 
     /// How far the face's line box reaches below the baseline, as a positive
     /// number of pixels. A descent is stored as a negative number.
     pub fn descent(&self, size_px: f32) -> f32 {
-        -self.outlines.as_scaled(self.scale_for(size_px)).descent()
-    }
-
-    /// The scale that makes the face's em [size_px] pixels tall.
-    ///
-    /// `ab_glyph` scales by the face's ascent minus descent — its "height" —
-    /// and not by the em. On the bundled face that is 1320 units against an em
-    /// of 1000, so a 20px request drew a 15px glyph and advanced the pen 24%
-    /// less than the cell the app had measured. Android's text size and the
-    /// cell both mean the em, so the request is converted here, once.
-    fn scale_for(&self, size_px: f32) -> PxScale {
-        let upem = self.outlines.units_per_em().unwrap_or(0.0);
-        let height = self.outlines.height_unscaled();
-        if upem <= 0.0 || height <= 0.0 {
-            return PxScale::from(size_px);
-        }
-        PxScale::from(size_px * height / upem)
+        -self.metrics.descent * self.unit(size_px)
     }
 
     /// Shape one run of text at [size_px].
@@ -207,7 +241,7 @@ impl FontBook {
 
         let infos = buffer.glyph_infos();
         let positions = buffer.glyph_positions();
-        let scale = size_px / self.font.units_per_em() as f32;
+        let scale = self.unit(size_px);
 
         let mut out = Vec::with_capacity(infos.len());
         let mut pen = 0f32;
@@ -237,12 +271,8 @@ impl FontBook {
         // In font units, scaled by the em: the same arithmetic the shaper does
         // for [`FontBook::shape`], so one glyph's advance and a shaped run's
         // advance cannot disagree.
-        let upem = self.outlines.units_per_em()?;
-        if upem <= 0.0 {
-            return None;
-        }
-        let units = self.outlines.h_advance_unscaled(GlyphId(glyph_id as u16));
-        let advance = units * size_px / upem;
+        let units = self.glyphs.advance_width(glyph_id as u16);
+        let advance = units * self.unit(size_px);
         if advance > 0.0 {
             Some(advance)
         } else {
@@ -260,38 +290,31 @@ impl FontBook {
         if glyph_id > u16::MAX as u32 || size_px <= 0f32 {
             return None;
         }
-        let size = self.scale_for(size_px);
-        let scaled = self.outlines.as_scaled(size);
-        let glyph = ab_glyph::Glyph {
-            id: GlyphId(glyph_id as u16),
-            position: ab_glyph::point(0f32, 0f32),
-            scale: size,
-        };
-        let outlined = scaled.outline_glyph(glyph)?;
-        let bounds = outlined.px_bounds();
-        let width = (bounds.max.x - bounds.min.x).ceil().max(0f32) as u32;
-        let height = (bounds.max.y - bounds.min.y).ceil().max(0f32) as u32;
+        let mut scaler = self.scaler.lock().ok()?;
+        let mut scaler = scaler.builder(self.view).size(size_px).hint(false).build();
+        // Alpha only: a colour face is drawn as its coverage for now, and the
+        // colour pass takes the RGBA image instead (see `rasterize_colour`).
+        let mut render = Render::new(&[Source::Outline]);
+        render.format(Format::Alpha);
+        let image = render.render(&mut scaler, glyph_id as u16)?;
+
+        let width = image.placement.width;
+        let height = image.placement.height;
         if width == 0 || height == 0 || width > MAX_MASK || height > MAX_MASK {
             return None;
         }
+        if image.data.len() < (width * height) as usize {
+            return None;
+        }
 
-        let mut coverage = vec![0u8; (width * height) as usize];
-        // `draw` reports each pixel of the bounds rect: x across its width, y
-        // down its height, row-major from the top-left. That is already the
-        // mask's own grid, so there is no offset to subtract — the bounds are
-        // the mask.
-        outlined.draw(|x, y, alpha| {
-            if x < width && y < height {
-                let index = (y as usize) * width as usize + x as usize;
-                coverage[index] = (alpha.clamp(0f32, 1f32) * 255f32).round() as u8;
-            }
-        });
         Some(GlyphMask {
             width,
             height,
-            left: bounds.min.x.floor() as i32,
-            top: bounds.min.y.floor() as i32,
-            coverage,
+            left: image.placement.left,
+            // Swash measures the top edge up from the baseline; a mask is
+            // placed down from it, the way the cell's rows run.
+            top: -image.placement.top,
+            coverage: image.data[..(width * height) as usize].to_vec(),
         })
     }
 }
@@ -303,10 +326,13 @@ pub enum FontError {
     Face,
 }
 
-/// The process-wide font.
+/// The process-wide faces.
 ///
-/// A Drosh session always draws with the same face, so one book is enough.
-static FONT: OnceLock<Mutex<Option<FontBook>>> = OnceLock::new();
+/// A Drosh session draws with one primary face and a list of fallbacks that
+/// answer for the codepoints it lacks. The collection is one lock rather than
+/// one per face: a frame walks faces rarely, and a face is parsed under the
+/// same lock that guards the list.
+static FONT: OnceLock<Mutex<Collection>> = OnceLock::new();
 
 /// How many times the face has been replaced.
 ///
@@ -320,74 +346,139 @@ pub fn generation() -> u64 {
     FONT_GENERATION.load(Ordering::Relaxed)
 }
 
-fn book() -> &'static Mutex<Option<FontBook>> {
-    FONT.get_or_init(|| Mutex::new(None))
+fn faces() -> &'static Mutex<Collection> {
+    FONT.get_or_init(|| Mutex::new(Collection::new()))
 }
 
-/// Replace the terminal's font, or clear it with an empty byte slice.
+/// Run [body] on the faces, or [fallback] when the lock is poisoned.
+///
+/// A poisoned lock means another thread panicked mid-frame. The faces are still
+/// the faces — nothing is half-written, because every mutation is one
+/// assignment under this lock — so the state is recovered rather than lost.
+fn with_faces<T>(body: impl FnOnce(&mut Collection) -> T) -> T {
+    match faces().lock() {
+        Ok(mut guard) => body(&mut guard),
+        Err(poisoned) => body(&mut poisoned.into_inner()),
+    }
+}
+
+/// Replace the terminal's primary font, or clear every face with an empty byte
+/// slice.
+///
 pub fn set_font(bytes: &[u8]) -> bool {
-    let loaded = if bytes.is_empty() {
-        None
-    } else {
-        match FontBook::load(bytes) {
-            Ok(book) => Some(book),
-            Err(error) => {
-                log::warn!("drosh-native: the terminal font could not be loaded: {error:?}");
-                return false;
-            }
-        }
+    let mut guard = match faces().lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
     };
-    let mut guard = book().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    *guard = loaded;
+    if bytes.is_empty() {
+        guard.clear();
+    } else if let Err(error) = guard.set_primary(bytes, 0) {
+        log::warn!("drosh-native: the terminal font could not be loaded: {error:?}");
+        return false;
+    }
     // A new face is a new set of glyph ids; the old answers are wrong now.
+    bump();
+    true
+}
+
+/// Register a fallback face: the bytes of a font file, and the index of the
+/// face inside it.
+///
+/// The bytes are parsed on the first codepoint that needs them, so a list of
+/// faces that no frame uses costs only its bytes. Returns the face's id, or
+/// `None` when there is no primary face to fall back from.
+pub fn add_fallback(bytes: &[u8], index: u32) -> Option<FaceId> {
+    let mut guard = match faces().lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if guard.primary().is_none() {
+        return None;
+    }
+    let id = guard.add_fallback(bytes.to_vec(), index);
+    bump();
+    Some(id)
+}
+
+/// How many faces are registered, the primary included.
+pub fn face_count() -> usize {
+    with_faces(|faces| faces.len())
+}
+
+/// Whether a registered face has been parsed yet.
+pub fn face_loaded(id: FaceId) -> bool {
+    with_faces(|faces| faces.is_loaded(id))
+}
+
+/// Drop every fallback, keeping the primary face.
+pub fn clear_fallbacks() {
+    // Rebuilding the collection is simpler than a truncate that has to keep
+    // slot zero's book: take the primary's bytes out, then put them back.
+    let mut guard = match faces().lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    let primary = guard
+        .deferred(PRIMARY)
+        .map(|face| (face.bytes().to_vec(), face.index()));
+    guard.clear();
+    if let Some((bytes, index)) = primary {
+        if let Err(error) = guard.set_primary(&bytes, index) {
+            log::warn!("drosh-native: the primary face could not be restored: {error:?}");
+        }
+    }
+    bump();
+}
+
+/// A change of faces changes every cached answer.
+fn bump() {
     FONT_GENERATION.fetch_add(1, Ordering::Relaxed);
     clear_cache();
-    true
 }
 
 /// Whether a font has been installed.
 pub fn has_font() -> bool {
-    book()
-        .lock()
-        .map(|guard| guard.is_some())
-        .unwrap_or(false)
+    with_faces(|faces| faces.primary().is_some())
 }
 
-/// Shape a line with the installed font.
+/// Shape a line with the primary face.
 pub fn shape(text: &str, size_px: f32) -> Vec<ShapedGlyph> {
-    match book().lock() {
-        Ok(guard) => guard
-            .as_ref()
-            .map(|font| font.shape(text, size_px))
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
-    }
+    with_faces(|faces| match faces.primary() {
+        Some(font) => font.shape(text, size_px),
+        None => Vec::new(),
+    })
 }
 
-/// Rasterize a glyph with the installed font.
+/// Rasterize a glyph with the primary face.
 pub fn rasterize(glyph_id: u32, size_px: f32) -> Option<GlyphMask> {
-    book().lock().ok()?.as_ref()?.rasterize(glyph_id, size_px)
+    with_faces(|faces| {
+        faces.primary()?.rasterize(glyph_id, size_px)
+    })
 }
 
-/// The installed font's advance for one glyph at [size_px], in pixels.
+/// The primary face's advance for one glyph at [size_px], in pixels.
 pub fn advance(glyph_id: u32, size_px: f32) -> Option<f32> {
-    book().lock().ok()?.as_ref()?.advance(glyph_id, size_px)
+    with_faces(|faces| {
+        faces.primary()?.advance(glyph_id, size_px)
+    })
 }
 
-/// The installed font's ascent at [size_px], in pixels above the baseline.
+/// The primary face's ascent at [size_px], in pixels above the baseline.
 pub fn ascent(size_px: f32) -> Option<f32> {
-    book().lock().ok()?.as_ref().map(|book| book.ascent(size_px))
+    with_faces(|faces| faces.primary().map(|book| book.ascent(size_px)))
 }
 
-/// The installed font's descent at [size_px], in pixels below the baseline.
+/// The primary face's descent at [size_px], in pixels below the baseline.
 pub fn descent(size_px: f32) -> Option<f32> {
-    book().lock().ok()?.as_ref().map(|book| book.descent(size_px))
+    with_faces(|faces| {
+        faces.primary().map(|book| book.descent(size_px))
+    })
 }
 
-/// The installed font's glyph id for one character, or `None` when no font is
-/// installed or the face has no outline for it.
+/// The primary face's glyph id for one character, or `None` when no face is
+/// installed or it has no outline for it.
 pub fn glyph_id(character: char) -> Option<u32> {
-    book().lock().ok()?.as_ref()?.glyph_id(character)
+    with_faces(|faces| faces.primary()?.glyph_id(character))
 }
 
 /// A guard against a font whose outline would need an unreasonable mask.

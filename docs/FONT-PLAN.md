@@ -40,21 +40,13 @@ from, so a disagreement is settled by reading their source.
 - Nothing is removed from the current draw path until the new one draws the
   same picture in a host test.
 
-## Open Decision: rasteriser for colour
+## Decided: the rasteriser is `swash`
 
-`ab_glyph` reads outlines only. It cannot read an emoji font's embedded bitmaps
-(CBDT/sbix) or a COLR layer stack, so colour emoji is not reachable with it.
-Two ways forward, decided before Task 5:
-
-1. **Add `swash` (pinned) as the one rasteriser.** It reads outlines, bitmap
-   strikes, COLR v0/v1 and SVG; shaping stays with `harfrust`. Cost: one new
-   pinned dependency, and `font/rasterize` grows a colour return.
-2. **Stay on `ab_glyph`; emoji draw monochrome** from Noto Emoji. Cost: emoji
-   look wrong next to the rest of Android, and the work is redone later.
-
-Recommendation: (1). Ghostty spends this exact cost on FreeType, which is the
-C library `swash` reimplements. Keeping `ab_glyph` would mean two raster paths
-in the same file later anyway.
+`ab_glyph` reads outlines only, and it cannot open a face inside a collection
+(`.ttc`) — Android's CJK and emoji fonts are collections. `swash` (`=0.2.10`)
+reads outlines, embedded bitmaps, COLR layers and collections, which is the set
+of jobs Ghostty gives FreeType. It replaced `ab_glyph` in Task 1; shaping stays
+with `harfrust`.
 
 ---
 
