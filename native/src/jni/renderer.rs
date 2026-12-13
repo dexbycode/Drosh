@@ -291,7 +291,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
                     state: Mutex::new(State::default()),
                 };
                 let id = next_id();
-                let registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 registry.insert(id, Arc::new(Mutex::new(Some(handle))));
                 drop(registry);
                 id
