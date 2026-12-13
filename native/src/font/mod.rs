@@ -34,6 +34,7 @@
 pub mod atlas;
 pub mod codepoint_map;
 pub mod deferred;
+pub mod discovery;
 pub mod shaper;
 
 pub use deferred::{Collection, DeferredFace, FaceId, PRIMARY};
@@ -155,11 +156,6 @@ impl FontBook {
     /// The index of this face inside the file it was read from.
     pub fn index(&self) -> u32 {
         self.index
-    }
-
-    /// The bytes this face was read from, leaked for the process's lifetime.
-    pub fn bytes(&self) -> &'static [u8] {
-        self.bytes
     }
 
     /// The face's glyph id for one character, or `None` for a character it has
@@ -377,6 +373,9 @@ pub fn set_font(bytes: &[u8]) -> bool {
         log::warn!("drosh-native: the terminal font could not be loaded: {error:?}");
         return false;
     }
+    drop(guard);
+    // The device's own faces answer for the codepoints the app's face lacks.
+    install_system_fallbacks(std::path::Path::new(discovery::SYSTEM_FONT_DIR));
     // A new face is a new set of glyph ids; the old answers are wrong now.
     bump();
     true
@@ -396,9 +395,45 @@ pub fn add_fallback(bytes: &[u8], index: u32) -> Option<FaceId> {
     if guard.primary().is_none() {
         return None;
     }
-    let id = guard.add_fallback(bytes.to_vec(), index);
+    let id = guard.add_fallback(DeferredFace::from_slice(bytes, index));
     bump();
     Some(id)
+}
+
+/// Register the faces the system ships, after the primary.
+///
+/// Called when the app installs its own font: the fallback list is not a
+/// preference yet, so a session gets the faces the device has without asking.
+/// Nothing is read here — discovery lists names, and a face is parsed when a
+/// codepoint first needs it — so this costs a handful of `stat` calls.
+///
+/// Returns how many faces were registered.
+pub fn install_system_fallbacks(dir: &std::path::Path) -> usize {
+    let candidates = discovery::candidates(dir);
+    if candidates.is_empty() {
+        return 0;
+    }
+    let mut guard = match faces().lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if guard.primary().is_none() {
+        return 0;
+    }
+    if guard.len() > 1 {
+        // Already installed: a font change must not add the device's list a
+        // second time, or the search would ask the same face twice per glyph.
+        return 0;
+    }
+    let mut added = 0;
+    for candidate in candidates {
+        guard.add_fallback(deferred::DeferredFace::from_file(candidate.path, candidate.index));
+        added += 1;
+    }
+    if added > 0 {
+        bump();
+    }
+    added
 }
 
 /// How many faces are registered, the primary included.
@@ -419,12 +454,10 @@ pub fn clear_fallbacks() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     };
-    let primary = guard
-        .deferred(PRIMARY)
-        .map(|face| (face.bytes().to_vec(), face.index()));
+    let primary = guard.deferred(PRIMARY).cloned();
     guard.clear();
-    if let Some((bytes, index)) = primary {
-        if let Err(error) = guard.set_primary(&bytes, index) {
+    if let Some(face) = primary {
+        if let Err(error) = guard.set_primary_face(face) {
             log::warn!("drosh-native: the primary face could not be restored: {error:?}");
         }
     }
