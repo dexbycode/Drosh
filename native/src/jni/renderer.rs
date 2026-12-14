@@ -326,14 +326,15 @@ fn colour(argb: jint) -> [f32; 4] {
 
 /// The engine's cursor shape as the renderer draws it.
 ///
-/// The engine reports 1 block, 2 bar, 3 underline, 4 hollow block. Anything else
-/// is a shape this build does not know — an engine newer than the renderer — and
-/// a block is the shape every terminal starts with, so that is the answer.
+/// The engine reports Ghostty's own numbers: 0 bar, 1 block, 2 underline,
+/// 3 hollow block. Anything else is a shape this build does not know — an
+/// engine newer than the renderer — and a block is the shape every terminal
+/// starts with, so that is the answer.
 fn shape(shape: jint) -> CursorShape {
     match shape {
-        2 => CursorShape::Bar,
-        3 => CursorShape::Underline,
-        4 => CursorShape::HollowBlock,
+        0 => CursorShape::Bar,
+        2 => CursorShape::Underline,
+        3 => CursorShape::HollowBlock,
         _ => CursorShape::Block,
     }
 }

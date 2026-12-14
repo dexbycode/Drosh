@@ -26,6 +26,8 @@
     <string name="settings_cursor_blink_off">Kapalı</string>
     <string name="settings_cursor_blink_value">%1$d ms</string>
     <string name="settings_cursor_style_block_desc">Dolu blok</string>
+    <string name="settings_cursor_style_hollow">Çerçeve</string>
+    <string name="settings_cursor_style_hollow_desc">İçi boş, çerçeveli blok</string>
     <string name="settings_cursor_style_underline_desc">Karakterin altında çizgi</string>
     <string name="settings_cursor_style_beam_desc">İnce dikey çubuk</string>
     <string name="settings_startup_command">Açılış komutu</string>

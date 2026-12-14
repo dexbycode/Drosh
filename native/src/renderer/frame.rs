@@ -767,6 +767,28 @@ impl FrameSource {
             false
         };
 
+        // The search's matches: the one the user is on, and the rest of them.
+        //
+        // The active match is drawn like the selection — its two colours
+        // swapped — so the place the find bar will go is unmistakable. The
+        // other matches get a band a quarter of the way from the cell's own
+        // background to its foreground: visible on any theme, and never the
+        // same colour as the cell it marks.
+        let on_match = |row: u16, from: u16, length: u16| {
+            viewport_row_for_app == row as i64
+                && cell_column_for_app >= from as usize
+                && cell_column_for_app < (from as usize) + length as usize
+        };
+        let active_match = self
+            .highlight
+            .map(|(row, from, length)| on_match(row, from, length))
+            .unwrap_or(false);
+        let other_match = !active_match
+            && self
+                .highlights
+                .iter()
+                .any(|&(row, from, length)| on_match(row, from, length));
+
         // The colours the cell is drawn with, by Ghostty's own rule.
         //
         // Reverse video is a *rendering* instruction the engine hands to the
@@ -806,8 +828,17 @@ impl FrameSource {
         // Swapping per cell is also what keeps a coloured background cell — a
         // status bar, a `diff` highlight — selectable: it inverts to its own
         // colours rather than to the theme's.
-        if selected || app_selected {
+        if selected || app_selected || active_match {
             std::mem::swap(&mut colors.foreground, &mut colors.background);
+        } else if other_match {
+            // Three parts the cell's ground, one part its ink: a band that
+            // reads as a marking and keeps the letters legible on top of it.
+            let band = |ground: u8, ink: u8| (u16::from(ground) * 3 + u16::from(ink)) / 4;
+            colors.background = crate::renderer::cell::Rgb {
+                r: band(colors.background.r, colors.foreground.r) as u8,
+                g: band(colors.background.g, colors.foreground.g) as u8,
+                b: band(colors.background.b, colors.foreground.b) as u8,
+            };
         }
         let fg = crate::renderer::cell::Rgb {
             r: colors.foreground.r,
@@ -856,41 +887,13 @@ impl FrameSource {
             flags |= CELL_FLAG_APP_SELECTED;
         }
 
-        // The search match, if this cell is part of it.
-        //
-        // The range is in viewport rows and the cell's own row is its index in
-        // the frame minus the overscan rows above the viewport — the same
-        // space, so the two can be compared directly. The cell's place is
-        // computed once: the active range and the others are marked from the
-        // same answer, so the two cannot disagree about where a cell is.
-        let cell_index = (at - HEADER_BYTES) / CELL_BYTES;
-        let viewport_row = self.viewport_row(cell_index);
-        if let Some((row, from, length)) = self.highlight {
-            let end = from as u32 + length as u32;
-            if viewport_row == row as i64
-                && column as u32 >= from as u32
-                && (column as u32) < end
-            {
-                flags |= CELL_FLAG_HIGHLIGHT;
-            }
+        // The search's matches, marked from the same answer their colours
+        // were: a cell cannot be painted as a match and not carry the flag.
+        if active_match {
+            flags |= CELL_FLAG_HIGHLIGHT;
         }
-
-        // The search's other matches, if this cell is part of one.
-        //
-        // The active match is marked above and wins: a cell that is both is
-        // the one the user is on, and it keeps the stronger flag. The list is
-        // the find bar's scan result — at most a few hundred short ranges —
-        // so a linear pass per cell is the cheap answer, and a range on a row
-        // the viewport does not show simply never matches.
-        for &(row, from, length) in &self.highlights {
-            let end = from as u32 + length as u32;
-            if viewport_row == row as i64
-                && column as u32 >= from as u32
-                && (column as u32) < end
-            {
-                flags |= CELL_FLAG_HIGHLIGHT_ALL;
-                break;
-            }
+        if other_match {
+            flags |= CELL_FLAG_HIGHLIGHT_ALL;
         }
         if grapheme_len > 1 {
             flags |= CELL_FLAG_GRAPHEME;

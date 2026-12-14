@@ -1033,6 +1033,7 @@ class TerminalSessionCoordinator(
                 engineCursorStyle = when (style.trim().lowercase()) {
                     "beam", "bar" -> CURSOR_STYLE_BAR
                     "underline" -> CURSOR_STYLE_UNDERLINE
+                    "hollow" -> CURSOR_STYLE_HOLLOW
                     else -> CURSOR_STYLE_BLOCK
                 }
                 applyEngineCursor()
@@ -2776,6 +2777,7 @@ class TerminalSessionCoordinator(
         const val CURSOR_STYLE_BAR = 0
         const val CURSOR_STYLE_BLOCK = 1
         const val CURSOR_STYLE_UNDERLINE = 2
+        const val CURSOR_STYLE_HOLLOW = 3
 
         /**
          * The rates the vendored view accepts, mirroring its own

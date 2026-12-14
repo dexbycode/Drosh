@@ -26,6 +26,8 @@
     <string name="settings_cursor_blink_off">Off</string>
     <string name="settings_cursor_blink_value">%1$dms</string>
     <string name="settings_cursor_style_block_desc">A solid block</string>
+    <string name="settings_cursor_style_hollow">Hollow</string>
+    <string name="settings_cursor_style_hollow_desc">An outlined block</string>
     <string name="settings_cursor_style_underline_desc">An underline under the character</string>
     <string name="settings_cursor_style_beam_desc">A thin vertical bar</string>
     <string name="settings_startup_command">Startup command</string>

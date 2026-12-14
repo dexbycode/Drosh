@@ -956,6 +956,48 @@ mod tests {
     }
 
     #[test]
+    fn an_emoji_reaches_the_colour_atlas_in_its_own_colours() {
+        let _fonts = crate::font::test_lock();
+        install_font();
+        let Ok(bytes) = std::fs::read("/system/fonts/NotoColorEmoji.ttf") else {
+            return;
+        };
+        crate::font::add_fallback(&bytes, 0).expect("a fallback face");
+        let frame = row(&[0x1F600]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let mut out = [0u8; SPRITE_BYTES];
+        {
+            let mut glyphs = Glyphs::new(&mut writer, &grid);
+            assert!(glyphs.write(&mut out, 0, 0, 0) > 0);
+        }
+        let flags = u16::from_le_bytes([out[20], out[21]]);
+        assert_eq!(flags & FLAG_COLOUR, FLAG_COLOUR, "the sprite names the colour atlas");
+        let x = u16::from_le_bytes([out[0], out[1]]) as usize;
+        let y = u16::from_le_bytes([out[2], out[3]]) as usize;
+        let w = u16::from_le_bytes([out[4], out[5]]) as usize;
+        let h = u16::from_le_bytes([out[6], out[7]]) as usize;
+        assert!(w > 4 && h > 4, "{w}x{h}");
+        let atlas = writer.colour_atlas().expect("a colour atlas");
+        assert!(atlas.dirty.is_some(), "the picture's rows have to be uploaded");
+        let side = atlas.size as usize;
+        let mut opaque = 0;
+        let mut colours = std::collections::HashSet::new();
+        for row in y..(y + h) {
+            for column in x..(x + w) {
+                let at = (row * side + column) * 4;
+                let texel = &atlas.pixels[at..at + 4];
+                if texel[3] > 200 {
+                    opaque += 1;
+                    colours.insert([texel[0], texel[1], texel[2]]);
+                }
+            }
+        }
+        assert!(opaque > 20, "the picture is opaque somewhere: {opaque}");
+        assert!(colours.len() > 2, "and painted in more than one colour: {}", colours.len());
+    }
+
+    #[test]
     fn a_frame_with_no_glyphs_hands_the_pass_no_atlas() {
         let _fonts = crate::font::test_lock();
         install_font();

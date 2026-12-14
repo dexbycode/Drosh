@@ -143,6 +143,7 @@ fun TerminalCategory(
                             CursorStyle.Block -> R.string.settings_cursor_style_block_desc
                             CursorStyle.Beam -> R.string.settings_cursor_style_beam_desc
                             CursorStyle.Underline -> R.string.settings_cursor_style_underline_desc
+                            CursorStyle.Hollow -> R.string.settings_cursor_style_hollow_desc
                         },
                     ),
                 ) {
@@ -151,6 +152,7 @@ fun TerminalCategory(
                             CursorStyle.Block to stringResource(R.string.settings_cursor_style_block),
                             CursorStyle.Beam to stringResource(R.string.settings_cursor_style_thin),
                             CursorStyle.Underline to stringResource(R.string.settings_cursor_style_underline),
+                            CursorStyle.Hollow to stringResource(R.string.settings_cursor_style_hollow),
                         ),
                         selected = settings.terminal.cursorStyle,
                         onSelect = { style ->
