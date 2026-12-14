@@ -452,3 +452,21 @@ git commit -m "feat(native): add the grayscale glyph atlas"
 - **Order:** Tasks 1–8 are host-testable and need no device; 9–14 need a phone. Nothing depends on a later task.
 - **Types:** `Rect`, `Options`, `Damage`, `Cells`, `GridSource`, `RunKey`, `DrawResult`, `Message` are defined once, in the task that first needs them, and referenced by the same name afterwards.
 - **Open by design:** the exact shader bodies are not in this plan; they are moved verbatim from `Shaders.kt` in Task 10 so the picture cannot change.
+
+## After the plan: the fixes the phone asked for
+
+A device session found six things the plan's tasks did not name. All are in
+`native/src/renderer` and the Kotlin path that drives it.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| An emoji drew a black block two rows below its cell | `color_v1` returned the box's *top* as a positive distance, as if it were measured down from the baseline; the sprite places it down from the baseline | The top is now negative (`-y_max`), the same convention `GlyphMask` uses from swash; a test holds it |
+| The screen flashed black while the keyboard opened and closed | The surface being lost destroyed the render thread and its GL context, and the new surface built a new one | `Message::Attach` re-attaches a new `ANativeWindow` to the live context; the atlas and the programs stay. The target owns the window reference and releases it on the render thread |
+| The cursor was invisible, and never blinked | Nothing on the native path ever woke the thread for the cursor, and the frame's blinking flag was read and dropped | `WireCursor` carries `blinking`; the render thread waits with a timeout while something animates (`Target::frame_interval`, `Target::animate`), and `Producer` blinks and fades on its own clock |
+| A bell on an empty prompt beeped | Bash/readline rings the terminal's bell for a backspace with nothing to delete; the app played every BEL aloud | The bell is heard only when the app is not on screen; on screen it is the flash and the buzz |
+| Scrolling moved the text a row at a time and jittered | `RenderCommand.ScrollOffset` was ignored, and a shift repainted nothing | `Message::ScrollOffset` reaches `Options::scroll_offset_px`, the projection moves the grid by it, and `Renderer::redraw` repaints every row without rebuilding its sprites |
+| A selection or a highlight did not appear | `invalidateFull` asked for a frame; the engine had marked no row dirty, so the frame drew nothing | `Message::Repaint` rebuilds the rows from the cells the engine has now |
+
+Still not drawn on the Rust path: the kitty graphics pictures (`Pass::Images`
+returns an empty report; the engine's image buffer is not read yet) and the tint
+a search match is drawn in.

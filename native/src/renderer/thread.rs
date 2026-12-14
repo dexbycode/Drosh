@@ -32,7 +32,7 @@
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::backend::Options;
 use super::generic::{DrawResult, State};
@@ -65,8 +65,48 @@ pub trait Target: Send + 'static {
     /// The values a frame is drawn with changed.
     fn set_state(&mut self, state: State) -> Result<(), Self::Error>;
 
+    /// A program rang the bell: the flash starts.
+    fn bell(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    /// The picture's sub-row shift changed, in pixels.
+    fn scroll(&mut self, offset_px: f32) -> Result<(), Self::Error> {
+        let _ = offset_px;
+        Ok(())
+    }
+
+    /// Paint the whole picture again, from the cells the target has now.
+    fn repaint(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    /// A new window to draw into, at `options`. The old one is gone.
+    fn attach(&mut self, window: usize, options: Options) -> Result<(), Self::Error> {
+        let _ = (window, options);
+        Ok(())
+    }
+
     /// The surface is gone. Everything that does not belong to it stays.
     fn surface_lost(&mut self) -> Result<(), Self::Error>;
+
+    /// How soon the target needs a frame of its own, or `None` when it only
+    /// draws when it is asked.
+    ///
+    /// The bell's flash and a blinking cursor are the two things that change
+    /// without a message: nothing outside the renderer knows they are running,
+    /// so the thread has to wake itself for them.
+    fn frame_interval(&self) -> Option<Duration> {
+        None
+    }
+
+    /// Draw the frame an animation reached, and present it.
+    ///
+    /// `None` means nothing changed and no frame was drawn. Called on the render
+    /// thread, so the target may draw and present itself.
+    fn animate(&mut self) -> Result<Option<DrawResult>, Self::Error> {
+        Ok(None)
+    }
 
     /// Draw one frame.
     fn draw(&mut self) -> Result<DrawResult, Self::Error>;
@@ -175,10 +215,39 @@ impl Drop for RenderThread {
     }
 }
 
-/// The thread body: wait for a message, do it, wait again.
+/// The thread body: wait for a message or a frame, do it, wait again.
 fn run<T: Target>(mut target: T, shared: Arc<Shared>, health: Health) {
     loop {
-        let message = {
+        // A message first, whatever the animation is doing: it is the newest
+        // fact about the window, and the frame it asks for paints it.
+        let message = lock(&shared.mailbox).pop();
+        if let Some(message) = message {
+            match message {
+                Message::Shutdown => {
+                    log::debug!("drosh-native: the render thread is stopping");
+                    break;
+                }
+                Message::Draw => draw(&mut target, &health),
+                Message::Resize(options) => report(&health, target.resize(options), "resize"),
+                Message::Rebuild(size_px) => report(&health, target.rebuild(size_px), "rebuild"),
+                Message::Ligatures(enabled) => report(&health, target.ligatures(enabled), "ligatures"),
+                Message::State(state) => report(&health, target.set_state(state), "set state"),
+                Message::Bell => report(&health, target.bell(), "bell"),
+                Message::ScrollOffset(offset) => {
+                    report(&health, target.scroll(offset), "scroll offset")
+                }
+                Message::Repaint => report(&health, target.repaint(), "repaint"),
+                Message::Attach { window, options } => {
+                    report(&health, target.attach(window, options), "attach")
+                }
+                Message::SurfaceLost => report(&health, target.surface_lost(), "surface lost"),
+            }
+            continue;
+        }
+
+        // Nothing waiting. An animating target gets a frame when its own clock
+        // says one is due; anything else waits for a message.
+        let Some(interval) = target.frame_interval() else {
             let mut mailbox = lock(&shared.mailbox);
             while mailbox.is_empty() {
                 mailbox = shared
@@ -186,37 +255,41 @@ fn run<T: Target>(mut target: T, shared: Arc<Shared>, health: Health) {
                     .wait(mailbox)
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
             }
-            // The loop above only exits when something is waiting.
-            mailbox.pop().unwrap_or(Message::Shutdown)
+            continue;
         };
 
-        match message {
-            Message::Shutdown => {
-                log::debug!("drosh-native: the render thread is stopping");
-                break;
-            }
-            Message::Draw => {
-                health.record_draw();
-                let start = Instant::now();
-                match target.draw() {
-                    Ok(result) => match target.present() {
-                        Ok(()) => health
-                            .record_frame(start.elapsed().as_nanos() as u64, result.uploaded_bytes),
-                        Err(error) => report(&health, Err(error), "present"),
-                    },
-                    Err(error) => report(&health, Err(error), "draw"),
-                }
-            }
-            Message::Resize(options) => report(&health, target.resize(options), "resize"),
-            Message::Rebuild(size_px) => {
-                report(&health, target.rebuild(size_px), "rebuild")
-            }
-            Message::Ligatures(enabled) => {
-                report(&health, target.ligatures(enabled), "ligatures")
-            }
-            Message::State(state) => report(&health, target.set_state(state), "set state"),
-            Message::SurfaceLost => report(&health, target.surface_lost(), "surface lost"),
+        let mailbox = lock(&shared.mailbox);
+        let (mailbox, timeout) = shared
+            .wake
+            .wait_timeout(mailbox, interval)
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let due = timeout.timed_out() && mailbox.is_empty();
+        drop(mailbox);
+        if !due {
+            continue;
         }
+        let start = Instant::now();
+        match target.animate() {
+            Ok(Some(result)) => {
+                health.record_draw();
+                health.record_frame(start.elapsed().as_nanos() as u64, result.uploaded_bytes);
+            }
+            Ok(None) => {}
+            Err(error) => report(&health, Err(error), "animate"),
+        }
+    }
+}
+
+/// Draw one frame and show it.
+fn draw<T: Target>(target: &mut T, health: &Health) {
+    health.record_draw();
+    let start = Instant::now();
+    match target.draw() {
+        Ok(result) => match target.present() {
+            Ok(()) => health.record_frame(start.elapsed().as_nanos() as u64, result.uploaded_bytes),
+            Err(error) => report(health, Err(error), "present"),
+        },
+        Err(error) => report(health, Err(error), "draw"),
     }
 }
 
@@ -247,11 +320,14 @@ mod tests {
         calls: Arc<StdMutex<Vec<&'static str>>>,
         fail: bool,
         uploaded: usize,
+        /// Whether the target asks for frames of its own, as a bell's flash or a
+        /// blinking cursor does.
+        animating: bool,
     }
 
     impl Counter {
         fn new(calls: &Arc<StdMutex<Vec<&'static str>>>) -> Self {
-            Self { calls: Arc::clone(calls), fail: false, uploaded: 0 }
+            Self { calls: Arc::clone(calls), fail: false, uploaded: 0, animating: false }
         }
 
         fn record(&self, call: &'static str) {
@@ -298,6 +374,15 @@ mod tests {
         fn present(&mut self) -> Result<(), Self::Error> {
             self.record("present");
             Ok(())
+        }
+
+        fn frame_interval(&self) -> Option<Duration> {
+            self.animating.then(|| Duration::from_millis(5))
+        }
+
+        fn animate(&mut self) -> Result<Option<DrawResult>, Self::Error> {
+            self.record("animate");
+            Ok(Some(DrawResult::default()))
         }
     }
 
@@ -375,6 +460,24 @@ mod tests {
         assert_eq!(health.draws(), 1);
         assert_eq!(health.frames(), 0, "a frame that failed is not a frame shown");
         assert!(!log.lock().unwrap().contains(&"present"), "nothing to show after a failed draw");
+    }
+
+    #[test]
+    fn a_target_that_animates_is_woken_without_a_message() {
+        let log = calls();
+        let mut target = Counter::new(&log);
+        target.animating = true;
+        let thread = RenderThread::spawn(target).unwrap();
+
+        std::thread::sleep(Duration::from_millis(60));
+        thread.join();
+
+        // The bell's flash and a blinking cursor change with nothing posted;
+        // the thread has to wake itself for them.
+        assert!(
+            log.lock().unwrap().contains(&"animate"),
+            "the animation was never drawn"
+        );
     }
 
     #[test]

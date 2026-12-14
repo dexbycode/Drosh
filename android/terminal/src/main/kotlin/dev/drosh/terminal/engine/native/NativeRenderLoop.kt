@@ -20,12 +20,12 @@ import dev.drosh.terminal.engine.render.TerminalRenderLoop
  *
  * ## What it does not have yet
  *
- * The Rust path draws the surface, the cell backgrounds, the glyphs and the
- * cursor. It does not draw pictures, colour glyphs or the bell's flash, it does
- * not shape ligature runs, and it does not shift the picture by a sub-row
- * scroll remainder. Those commands are accepted and ignored here rather than
- * refused: a terminal that draws its text is more useful than one that refuses
- * to start because a feature is missing.
+ * The Rust path draws the surface, the cell backgrounds, the glyphs, the colour
+ * glyphs, the cursor, the bell's flash and the sub-row scroll remainder. It does
+ * not draw the pictures a program sends with the kitty graphics protocol, and it
+ * does not tint a search match: the engine resolves the cell colours, and a
+ * highlight is a tint the app adds on top. Those commands are accepted and
+ * ignored here rather than refused.
  *
  * ## Why there is no thread here
  *
@@ -49,9 +49,9 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
     @Volatile
     override var onGridChange: ((columns: Int, rows: Int) -> Unit)? = null
 
-    /** No sub-row shift: the Rust path draws on whole rows for now. */
+    /** The picture's sub-row shift, as the last command left it. */
     override val scrollOffsetPx: Float
-        get() = 0f
+        get() = scrollOffset
 
     @Volatile
     private var failure: String? = null
@@ -66,6 +66,10 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
     @Volatile
     private var session: Long = 0L
 
+    /** The picture's sub-row shift, in pixels. */
+    @Volatile
+    private var scrollOffset = 0f
+
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
@@ -77,6 +81,7 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
 
     private var background = 0
     private var transparent = false
+    private var bellColour = 0
 
     /** The grid's shape as last reported, so a change is reported once. */
     private var columns = 0
@@ -103,9 +108,11 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
     }
 
     override fun invalidateFull() {
-        // The Rust renderer decides what changed from the engine's own dirty
-        // rows; it has no "everything changed" switch on this side, and a
-        // selection that the engine does not call dirty is the gap that costs.
+        // A selection swaps a cell's colours without the engine marking the row
+        // dirty. The picture the renderer holds is out of date, so it is built
+        // again from the cells the engine has now.
+        val current = handle
+        if (current != 0L) NativeRenderer.repaint(current)
         draw()
     }
 
@@ -113,28 +120,40 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
         when (command) {
             is RenderCommand.Surface -> {
                 val next = command.surface
+                val current = handle
                 if (next == null) {
-                    // The window is gone. A new one arrives as a new Surface,
-                    // and the renderer is made again for it.
-                    release()
+                    // The window is gone, not the session: the context, the
+                    // programs and the atlas stay. Rebuilding them for the next
+                    // frame is the black rectangle a keyboard opening used to
+                    // show.
+                    surface = null
+                    if (current != 0L) NativeRenderer.surfaceLost(current)
                 } else {
-                    if (next !== surface) {
-                        release()
-                    }
+                    // The same window at a new size (a rotation, an insets
+                    // change) is a resize; a new window is an attach. Rebuilding
+                    // the EGL window surface for every size a keyboard animation
+                    // reports is a black frame per step.
+                    val sameWindow = next === surface
                     surface = next
                     width = command.width
                     height = command.height
-                    create()
-                    // The same Surface object with a new size (a rotation, an
-                    // insets change) does not recreate the renderer, so the size
-                    // has to be sent: the viewport follows the window, and a
-                    // stale one clips the picture or leaves a band.
-                    val current = handle
                     if (current != 0L) {
-                        NativeRenderer.resize(current, width, height, density)
+                        if (sameWindow) {
+                            // The viewport follows the window, and a stale one
+                            // clips the picture or leaves a band.
+                            NativeRenderer.resize(current, width, height, density)
+                        } else {
+                            // A new window for the same renderer. EGL makes it
+                            // current again and the first frame repaints the
+                            // screen from the cells the engine already has.
+                            NativeRenderer.attach(current, next, width, height, density)
+                        }
+                    } else {
+                        create()
                     }
+                    reportGrid()
+                    draw()
                 }
-                reportGrid()
             }
 
             is RenderCommand.Cell -> {
@@ -167,15 +186,40 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
                 draw()
             }
 
-            // Accepted and not drawn yet. The surface sends these because the
-            // Kotlin renderer draws them; the Rust path does not, and dropping
-            // them here keeps the two paths' call sites identical.
-            is RenderCommand.ScrollOffset,
-            is RenderCommand.Scroll,
+            is RenderCommand.ScrollOffset -> {
+                // The engine's rows did not move; only the picture's shift did.
+                // The renderer paints every row at the new offset, which is what
+                // makes the drag follow the finger instead of a row at a time.
+                scrollOffset = command.pixels
+                val current = handle
+                if (current != 0L) NativeRenderer.setScroll(current, command.pixels)
+                draw()
+            }
+
+            is RenderCommand.Bell -> {
+                // The flash runs on the render thread's own clock: it fades by
+                // itself, with no frame posted for each step.
+                val current = handle
+                if (current != 0L) NativeRenderer.bell(current)
+                draw()
+            }
+
+            is RenderCommand.BellColour -> {
+                bellColour = command.argb
+                val current = handle
+                if (current != 0L) NativeRenderer.setBellColour(current, command.argb)
+            }
+
+            // The tint a search match is drawn in is the app's, and the Rust
+            // path draws the engine's resolved colours; the match's cells are
+            // still marked, and the tint is not applied yet.
             is RenderCommand.HighlightColour,
             is RenderCommand.HighlightAllColour,
-            is RenderCommand.Bell,
-            is RenderCommand.BellColour,
+
+            // A scroll is the engine's own move and arrives as a new frame; a
+            // clear, an invalidate and a selection change are all "paint what
+            // the engine has now".
+            is RenderCommand.Scroll,
             RenderCommand.Clear,
             RenderCommand.Invalidate,
             -> draw()
@@ -233,6 +277,7 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
         handle = created
         failure = null
         if (fontPx > 0f) NativeRenderer.setFont(created, fontPx)
+        if (bellColour != 0) NativeRenderer.setBellColour(created, bellColour)
         applyPalette()
         reportGrid()
     }

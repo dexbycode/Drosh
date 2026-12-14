@@ -71,6 +71,80 @@ object NativeRenderer {
         }
     }
 
+    /**
+     * A window came back: draw into it, without rebuilding the context.
+     *
+     * A keyboard opening destroys and recreates the `Surface`, and a renderer
+     * that rebuilt its context for it would show a black rectangle for every
+     * frame it took. The atlas and the programs stay.
+     */
+    fun attach(
+        handle: Long,
+        surface: Surface,
+        widthPx: Int,
+        heightPx: Int,
+        scale: Float,
+    ) {
+        if (handle <= 0L || widthPx <= 0 || heightPx <= 0 || scale <= 0f) return
+        if (!NativeLibraries.ensureLoaded()) return
+        try {
+            nativeAttach(handle, surface, widthPx, heightPx, scale)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
+    /** A program rang the bell: the screen flashes. */
+    fun bell(handle: Long) {
+        if (handle <= 0L) return
+        if (!NativeLibraries.ensureLoaded()) return
+        try {
+            nativeBell(handle)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
+    /** The colour the bell's wash is in, as packed ARGB. */
+    fun setBellColour(handle: Long, argb: Int) {
+        if (handle <= 0L) return
+        if (!NativeLibraries.ensureLoaded()) return
+        try {
+            nativeSetBellColour(handle, argb)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
+    /**
+     * The picture's sub-row shift, in pixels.
+     *
+     * A finger dragging between two rows moves the whole picture by a fraction
+     * of a row. The engine has already scrolled to the nearest row; this is the
+     * part that makes the motion smooth instead of a line at a time.
+     */
+    fun setScroll(handle: Long, offsetPx: Float) {
+        if (handle <= 0L) return
+        if (!NativeLibraries.ensureLoaded()) return
+        try {
+            nativeSetScroll(handle, offsetPx)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
+    /**
+     * Paint the whole screen again from the cells the engine has now.
+     *
+     * A selection swaps a cell's colours without the engine marking the row
+     * dirty, so the renderer has to be told that the picture it holds is out of
+     * date.
+     */
+    fun repaint(handle: Long) {
+        if (handle <= 0L) return
+        if (!NativeLibraries.ensureLoaded()) return
+        try {
+            nativeRepaint(handle)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
     /** Ask for one frame. Drawing happens on the render thread. */
     fun draw(handle: Long) {
         if (handle <= 0L) return
@@ -162,7 +236,23 @@ object NativeRenderer {
 
     private external fun nativeResize(handle: Long, widthPx: Int, heightPx: Int, scale: Float)
 
+    private external fun nativeAttach(
+        handle: Long,
+        surface: Surface,
+        widthPx: Int,
+        heightPx: Int,
+        scale: Float,
+    )
+
     private external fun nativeDraw(handle: Long)
+
+    private external fun nativeBell(handle: Long)
+
+    private external fun nativeSetBellColour(handle: Long, argb: Int)
+
+    private external fun nativeSetScroll(handle: Long, offsetPx: Float)
+
+    private external fun nativeRepaint(handle: Long)
 
     private external fun nativeSetFont(handle: Long, sizePx: Float)
 

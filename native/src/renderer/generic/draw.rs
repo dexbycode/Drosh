@@ -22,7 +22,7 @@ impl<B: Backend> Renderer<B> {
         source: &impl GridSource,
         writer: &mut impl SpriteWriter,
     ) -> Result<DrawResult, B::Error> {
-        let Self { state, cells, damage, rebuild_all, content_dirty, backend } = self;
+        let Self { state, cells, damage, rebuild_all, content_dirty, text_dirty, backend } = self;
 
         // The grid and the damage array follow each other: a row that exists in
         // one and not the other is a row drawn from whatever was left in it.
@@ -31,8 +31,11 @@ impl<B: Backend> Renderer<B> {
 
         let rebuild = std::mem::take(rebuild_all);
         let content = std::mem::take(content_dirty) || rebuild;
+        // A frame that only moves the picture still draws the text: the glyphs
+        // are the same, and they are drawn at the new offset by the projection.
+        let text = std::mem::take(text_dirty) || content;
 
-        if damage.is_empty() && !content {
+        if damage.is_empty() && !text {
             return Ok(DrawResult::default());
         }
 
@@ -68,7 +71,7 @@ impl<B: Backend> Renderer<B> {
         result.add(backend.draw(Pass::Backgrounds { cells, damage })?);
         result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowText })?);
 
-        if content {
+        if text {
             let upload = cells.sprite_upload();
             // The atlas the writer filled this frame, taken after the sprites
             // were built: a glyph that was rasterised for this frame is in it.
@@ -91,7 +94,10 @@ impl<B: Backend> Renderer<B> {
             result.add(backend.draw(Pass::Cursor { cursor })?);
         }
         if state.bell_alpha > 0.0 {
-            result.add(backend.draw(Pass::Bell { alpha: state.bell_alpha })?);
+            result.add(backend.draw(Pass::Bell {
+                alpha: state.bell_alpha,
+                colour: state.bell_colour,
+            })?);
         }
 
         damage.clear();

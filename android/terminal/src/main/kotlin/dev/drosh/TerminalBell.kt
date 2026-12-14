@@ -63,6 +63,17 @@ object TerminalBell {
     var onBell: (() -> Unit)? = null
 
     /**
+     * Whether the bell is heard as well as seen.
+     *
+     * A user who is looking at the terminal has the flash, which says the same
+     * thing without a sound over whatever is playing. The beep is for a user who
+     * is not looking: a program that rings the bell in the background is the one
+     * the sound is for. The screen sets this from whether the app is on screen.
+     */
+    @Volatile
+    var audible: Boolean = false
+
+    /**
      * The bell, rung.
      *
      * `@JvmStatic` is what makes the method reachable as
@@ -74,7 +85,7 @@ object TerminalBell {
         main.post {
             runCatching {
                 handler()
-                beep()
+                if (audible) beep()
             }.onFailure { Log.w(TAG, "the bell could not be answered", it) }
         }
     }

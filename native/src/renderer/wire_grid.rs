@@ -112,6 +112,8 @@ pub struct WireCursor {
     pub style: u16,
     /// The cursor's own colour, or the frame's ink when the terminal set none.
     pub colour: u32,
+    /// Whether the engine wants the cursor to blink.
+    pub blinking: bool,
 }
 
 /// One frame, borrowed, as the grid the renderer packs.
@@ -228,6 +230,7 @@ impl<'a> WireGrid<'a> {
             row,
             style: u16_at(self.frame, 26)?,
             colour: u32_at(self.frame, 44)?,
+            blinking: flags & super::wire::CURSOR_BLINKING != 0,
         })
     }
 
