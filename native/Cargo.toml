@@ -36,6 +36,14 @@ png = "=0.17.16"
 # face) and COLR layers, which is the same job Ghostty gives FreeType. Pinned:
 # the scaler's image and placement types are what the atlas is written against.
 swash = "=0.2.10"
+# The colour font itself. swash paints COLR v0 and bitmap strikes; Android 15's
+# emoji are COLR v1, which is a small paint program (`skrifa`) over glyph
+# outlines, so the two crates are needed together. Both are already in the
+# build through swash; naming them here is what makes the paint ours to write.
+skrifa = "=0.44.0"
+# The scan converter the colour paint is filled with: the same one swash uses,
+# so a filled outline and a pixel mask land on the same anti-aliased grid.
+zeno = "=0.3.3"
 # Shaping (ligatures, graphemes, scripts). RustyBuzz is archived as of
 # 2026-07-26; HarfRust is its maintained fork and tracks HarfBuzz (v15.1.0 at
 # this version). Pinned: the glyph/position APIs are not stable across minor
