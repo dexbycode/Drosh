@@ -172,7 +172,7 @@ impl Passes {
                 self.text(gl, options, cells, &upload, atlas, colour)
             }
             // The programs for these exist; the data to draw them does not yet.
-            Pass::ColorGlyphs | Pass::Images { .. } | Pass::Bell { .. } => Ok(PassReport::default()),
+            Pass::Images { .. } | Pass::Bell { .. } => Ok(PassReport::default()),
         }
     }
 
