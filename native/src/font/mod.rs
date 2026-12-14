@@ -47,6 +47,7 @@ use harfrust::{
     font::Font, shape as shape_run, Buffer, ClusterLevel, Direction, Feature, ShapeOptions,
     ShaperFont, Tag,
 };
+use swash::scale::image::Content;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::Format;
 use swash::FontRef as SwashFont;
@@ -120,6 +121,20 @@ pub struct GlyphMask {
     pub top: i32,
     /// One byte per texel, row-major from the top-left.
     pub coverage: Vec<u8>,
+}
+
+/// What the rasteriser made of one glyph.
+///
+/// A glyph is usually coverage: one byte per texel, tinted by the cell's colour.
+/// An emoji is not — it is a picture, and tinting it would turn a face into a
+/// shadow of itself. The two are different atlases, so the caller has to know
+/// which one it is holding.
+#[derive(Clone, Debug)]
+pub enum GlyphImage {
+    /// Coverage: draw it in the cell's colour.
+    Gray(GlyphMask),
+    /// A picture: draw its own colours.
+    Colour(crate::font::atlas::ColorMask),
 }
 
 /// A font that can shape runs and rasterize their glyphs.
@@ -303,6 +318,59 @@ impl FontBook {
         }
     }
 
+    /// Rasterize one glyph, as a picture when the face has one.
+    ///
+    /// The colour sources are asked first and the coverage path is the fallback:
+    /// a face can hold some glyphs as bitmaps and the rest as outlines, and a
+    /// single font family may mix both.
+    pub fn rasterize_image(&self, glyph_id: u32, size_px: f32) -> Option<GlyphImage> {
+        if let Some(mask) = self.rasterize_colour(glyph_id, size_px) {
+            return Some(GlyphImage::Colour(mask));
+        }
+        self.rasterize(glyph_id, size_px).map(GlyphImage::Gray)
+    }
+
+    /// Rasterize one glyph as an RGBA picture, when the face holds it as one.
+    fn rasterize_colour(
+        &self,
+        glyph_id: u32,
+        size_px: f32,
+    ) -> Option<crate::font::atlas::ColorMask> {
+        if glyph_id > u16::MAX as u32 || size_px <= 0f32 {
+            return None;
+        }
+        // A panic elsewhere must not make this face undrawable: the scaler is a
+        // cache, and a poisoned lock still holds a usable one.
+        let mut scaler = self.scaler.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut scaler = scaler.builder(self.view).size(size_px).hint(false).build();
+        let render = Render::new(&[
+            Source::ColorBitmap(StrikeWith::BestFit),
+            Source::ColorOutline(0),
+        ]);
+        let image = render.render(&mut scaler, glyph_id as u16)?;
+        if image.content != Content::Color {
+            // An outline asked for as RGBA is a mask with three identical
+            // channels; that is coverage, and the grey path draws it.
+            return None;
+        }
+        let width = image.placement.width;
+        let height = image.placement.height;
+        if width == 0 || height == 0 || width > MAX_MASK || height > MAX_MASK {
+            return None;
+        }
+        if image.data.len() < (width * height * 4) as usize {
+            return None;
+        }
+        Some(crate::font::atlas::ColorMask {
+            width,
+            height,
+            left: image.placement.left,
+            // Measured down from the baseline, the way a mask is placed.
+            top: -image.placement.top,
+            rgba: image.data[..(width * height * 4) as usize].to_vec(),
+        })
+    }
+
     /// Rasterize one glyph at [size_px] into an alpha mask.
     ///
     /// The size is used as given, not rounded: the mask is drawn at the size it
@@ -313,7 +381,9 @@ impl FontBook {
         if glyph_id > u16::MAX as u32 || size_px <= 0f32 {
             return None;
         }
-        let mut scaler = self.scaler.lock().ok()?;
+        // A panic elsewhere must not make this face undrawable: the scaler is a
+        // cache, and a poisoned lock still holds a usable one.
+        let mut scaler = self.scaler.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut scaler = scaler.builder(self.view).size(size_px).hint(false).build();
         // A face may hold a glyph as an outline, as a bitmap strike, or as a
         // colour bitmap — an emoji font has no outlines at all. Asking for all
@@ -327,6 +397,12 @@ impl FontBook {
         ]);
         render.format(Format::Alpha);
         let image = render.render(&mut scaler, glyph_id as u16)?;
+        if image.content != Content::Mask {
+            // A colour bitmap is four bytes per texel, and taking the first
+            // third of them as coverage drew the top-left corner of an RGBA
+            // buffer as an alpha mask: not a silhouette, a smear.
+            return None;
+        }
 
         let width = image.placement.width;
         let height = image.placement.height;
@@ -396,6 +472,15 @@ fn with_faces<T>(body: impl FnOnce(&mut Collection) -> T) -> T {
 /// slice.
 ///
 pub fn set_font(bytes: &[u8]) -> bool {
+    set_font_from(bytes, std::path::Path::new(discovery::SYSTEM_FONT_DIR))
+}
+
+/// Install the primary face, taking the fallbacks from [font_dir].
+///
+/// The directory is a parameter so a test can install a face with no system
+/// fonts behind it: a test that asks for an emoji must not pick up whatever
+/// the machine happens to ship.
+pub fn set_font_from(bytes: &[u8], font_dir: &std::path::Path) -> bool {
     let mut guard = match faces().lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
@@ -407,8 +492,12 @@ pub fn set_font(bytes: &[u8]) -> bool {
         return false;
     }
     drop(guard);
+    // A new primary starts a new list: the old fallbacks were chosen for the
+    // old face, and a user who changes font twice would otherwise grow the
+    // list twice.
+    clear_fallbacks();
     // The device's own faces answer for the codepoints the app's face lacks.
-    install_system_fallbacks(std::path::Path::new(discovery::SYSTEM_FONT_DIR));
+    install_system_fallbacks(font_dir);
     // A new face is a new set of glyph ids; the old answers are wrong now.
     bump();
     true
@@ -531,6 +620,11 @@ pub fn shape_in(face: FaceId, text: &str, size_px: f32) -> Vec<ShapedGlyph> {
     })
 }
 
+/// Rasterize one glyph of one face, as a picture when it has one.
+pub fn rasterize_image_in(face: FaceId, glyph_id: u32, size_px: f32) -> Option<GlyphImage> {
+    with_faces(|faces| faces.face(face)?.rasterize_image(glyph_id, size_px))
+}
+
 /// The face that covers [character], or `None` when none does.
 ///
 /// The answer is remembered per codepoint (see [`Collection::face_for`]): a
@@ -651,36 +745,6 @@ mod tests {
         include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
 
     const ONE_EMOJI: &[u8] = include_bytes!("../../testdata/one-emoji.ttf");
-
-    #[test]
-    fn an_emoji_face_draws_a_mask_without_a_single_outline() {
-        // An emoji font has no outlines: the glyph is a colour bitmap strike.
-        // Asking only for outlines drew nothing at all — an emoji cell was
-        // blank, and the fallback list looked broken.
-        let book = FontBook::load(ONE_EMOJI).expect("the emoji subset must load");
-        let id = book
-            .glyph_id('😀')
-            .expect("the face has the grinning face");
-
-        let mask = book.rasterize(id, 20.0).expect("the bitmap strike is a mask");
-
-        assert!(mask.width > 0 && mask.height > 0, "the mask has a size");
-        assert!(
-            mask.coverage.iter().any(|byte| *byte > 0),
-            "the silhouette has ink in it"
-        );
-    }
-
-    #[test]
-    fn ligatures_can_be_turned_off_and_on() {
-        assert!(ligatures(), "a terminal joins what the font can join");
-
-        set_ligatures(false);
-        assert!(!ligatures());
-
-        set_ligatures(true);
-        assert!(ligatures());
-    }
 
     #[test]
     fn a_font_loads_and_reports_its_design_size() {

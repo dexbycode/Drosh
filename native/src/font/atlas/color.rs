@@ -53,7 +53,7 @@ pub struct ColorAtlas {
     size: u32,
     pixels: Vec<u8>,
     skyline: Skyline,
-    slots: HashMap<(u32, u32), ColorGlyph>,
+    slots: HashMap<(u16, u32), ColorGlyph>,
     dirty: Option<(u32, u32)>,
 }
 
@@ -67,6 +67,11 @@ impl ColorAtlas {
             slots: HashMap::new(),
             dirty: None,
         }
+    }
+
+    /// Whether nothing has been packed yet.
+    pub fn is_empty(&self) -> bool {
+        self.slots.is_empty()
     }
 
     /// The texture's width and height, in texels.
@@ -97,13 +102,16 @@ impl ColorAtlas {
         self.dirty = None;
     }
 
-    /// The slot of `codepoint` at `span` cells wide, uploading it if it is new.
+    /// The slot of one face's glyph, uploading it if it is new.
+    ///
+    /// The key is `(face, glyph)` for the reason the coverage atlas uses it:
+    /// two faces number their glyphs independently.
     ///
     /// `None` means the atlas has no room, which is the caller's cue to reset
     /// and try again. A failed reservation is not remembered: room that is
     /// missing now may exist after a reset.
-    pub fn glyph(&mut self, codepoint: u32, span: u32, mask: &ColorMask) -> Option<ColorGlyph> {
-        if let Some(glyph) = self.slots.get(&(codepoint, span)) {
+    pub fn glyph(&mut self, key: (u16, u32), mask: &ColorMask) -> Option<ColorGlyph> {
+        if let Some(glyph) = self.slots.get(&key) {
             return Some(*glyph);
         }
         if mask.width == 0 || mask.height == 0 || mask.rgba.len() < 4 {
@@ -119,7 +127,7 @@ impl ColorAtlas {
             bearing_x: mask.left as f32,
             bearing_y: mask.top as f32,
         };
-        self.slots.insert((codepoint, span), glyph);
+        self.slots.insert(key, glyph);
         Some(glyph)
     }
 
@@ -163,8 +171,8 @@ mod tests {
     #[test]
     fn a_colour_glyph_is_placed_once_and_looked_up_after() {
         let mut atlas = ColorAtlas::new(64);
-        let first = atlas.glyph(0x1F600, 1, &mask(4, 4, 200)).expect("room");
-        let second = atlas.glyph(0x1F600, 1, &mask(4, 4, 200)).expect("cached");
+        let first = atlas.glyph((0, 0x1F600), &mask(4, 4, 200)).expect("room");
+        let second = atlas.glyph((0, 0x1F600), &mask(4, 4, 200)).expect("cached");
 
         assert_eq!(first, second);
         let at = ((first.rect.y as usize) * 64 + first.rect.x as usize) * 4;
@@ -172,29 +180,30 @@ mod tests {
     }
 
     #[test]
-    fn the_same_codepoint_at_a_wider_span_is_a_different_glyph() {
-        // A wide emoji is not the narrow one stretched; it is its own bitmap, so
-        // the two must not share a slot.
+    fn the_same_glyph_number_in_two_faces_is_two_pictures() {
+        // Two faces number their glyphs independently: glyph 42 of the emoji
+        // face is not glyph 42 of a symbol face, and one slot for both would
+        // draw one of them as the other.
         let mut atlas = ColorAtlas::new(64);
-        let narrow = atlas.glyph(0x1F600, 1, &mask(4, 4, 1)).expect("room");
-        let wide = atlas.glyph(0x1F600, 2, &mask(8, 4, 2)).expect("room");
+        let first = atlas.glyph((0, 42), &mask(4, 4, 1)).expect("room");
+        let second = atlas.glyph((1, 42), &mask(8, 4, 2)).expect("room");
 
-        assert_ne!(narrow.rect, wide.rect);
-        assert_eq!(wide.width, 8.0);
+        assert_ne!(first.rect, second.rect);
+        assert_eq!(second.width, 8.0);
     }
 
     #[test]
     fn a_failed_reservation_is_not_cached() {
         let mut atlas = ColorAtlas::new(8);
-        assert!(atlas.glyph(0x1F600, 1, &mask(16, 16, 255)).is_none());
-        assert!(atlas.glyph(0x1F600, 1, &mask(16, 16, 255)).is_none());
+        assert!(atlas.glyph((0, 0x1F600), &mask(16, 16, 255)).is_none());
+        assert!(atlas.glyph((0, 0x1F600), &mask(16, 16, 255)).is_none());
         assert_eq!(atlas.dirty_rows(), None);
     }
 
     #[test]
     fn the_dirty_range_covers_the_rows_that_changed() {
         let mut atlas = ColorAtlas::new(64);
-        atlas.glyph(0x1F600, 1, &mask(4, 6, 255)).expect("room");
+        atlas.glyph((0, 0x1F600), &mask(4, 6, 255)).expect("room");
 
         assert_eq!(atlas.dirty_rows(), Some(0..6));
     }
@@ -202,7 +211,7 @@ mod tests {
     #[test]
     fn clearing_the_dirty_range_leaves_no_upload() {
         let mut atlas = ColorAtlas::new(64);
-        atlas.glyph(0x1F600, 1, &mask(4, 4, 255)).expect("room");
+        atlas.glyph((0, 0x1F600), &mask(4, 4, 255)).expect("room");
         atlas.clear_dirty();
 
         assert_eq!(atlas.dirty_rows(), None);
