@@ -208,13 +208,15 @@ machine has no colour font, which is why the device checklist still matters.
 
 ### Task 7: The knob and the docs
 
-**Part done.** `font::set_ligatures(false)` turns the font's ligatures off and
-the row planner stops joining: a setting is a preference, not a law. The docs
-row for the font stack is in `ARCHITECTURE.md`.
-
-**Still open:** the settings screen and the JNI call that sets it. The plumbing
-is domain setting → data → `RenderCommand` → `NativeRenderLoop` → this
-function, and it is better done where the switch can be pressed and seen.
+**Done.** `font::set_ligatures(false)` turns the font's ligatures off and the
+row planner stops joining, and the setting now reaches it on the Rust path:
+`DroshSettings.terminal.ligatures` → `TerminalViewModel` → the host's
+`LaunchedEffect` → `TerminalSurface.setLigatures` → `RenderCommand.Ligatures` →
+`NativeRenderer.nativeSetLigatures` → `Message::Ligatures` → `Producer` →
+`font::set_ligatures`, then a rebuild so every row is shaped again with the new
+answer. A waiting toggle is folded on the mailbox, so a drag of the switch
+leaves one rebuild and not ten. The docs row for the font stack is in
+`ARCHITECTURE.md`.
 
 ## Device checklist (owner: the user)
 
@@ -231,3 +233,6 @@ function, and it is better done where the switch can be pressed and seen.
 - Downloading fonts. The system's faces and the app's own are the whole list.
 - Per-script font choice beyond the ordered list (a user preference per family).
 - Emoji as SVG-in-OpenType when the system font is COLR v1 with gradients.
+- The exotic half of COLR v1: `PaintCachedColorGlyph`, `CompositeMode` values
+  beyond the six in `canvas::Blend` (drawn as `Over`), and non-affine sweeps.
+  Emoji do not use them; a font that does draws, just not exactly.

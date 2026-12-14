@@ -161,6 +161,12 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
                 draw()
             }
 
+            is RenderCommand.Ligatures -> {
+                val current = handle
+                if (current != 0L) NativeRenderer.setLigatures(current, command.enabled)
+                draw()
+            }
+
             // Accepted and not drawn yet. The surface sends these because the
             // Kotlin renderer draws them; the Rust path does not, and dropping
             // them here keeps the two paths' call sites identical.
@@ -170,7 +176,6 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
             is RenderCommand.HighlightAllColour,
             is RenderCommand.Bell,
             is RenderCommand.BellColour,
-            is RenderCommand.Ligatures,
             RenderCommand.Clear,
             RenderCommand.Invalidate,
             -> draw()

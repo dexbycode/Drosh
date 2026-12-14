@@ -91,6 +91,21 @@ object NativeRenderer {
         }
     }
 
+    /**
+     * Whether adjacent cells may shape into the font's ligatures.
+     *
+     * Every row is shaped again, so this is a rebuild and not a redraw of the
+     * rows that changed: the setting is a fact about the font.
+     */
+    fun setLigatures(handle: Long, enabled: Boolean) {
+        if (handle <= 0L) return
+        if (!NativeLibraries.ensureLoaded()) return
+        try {
+            nativeSetLigatures(handle, enabled)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
     /** The terminal's own colours changed. Both are packed ARGB. */
     fun setPalette(handle: Long, background: Int, foreground: Int) {
         if (handle <= 0L) return
@@ -150,6 +165,8 @@ object NativeRenderer {
     private external fun nativeDraw(handle: Long)
 
     private external fun nativeSetFont(handle: Long, sizePx: Float)
+
+    private external fun nativeSetLigatures(handle: Long, enabled: Boolean)
 
     private external fun nativeSetPalette(handle: Long, background: Int, foreground: Int)
 

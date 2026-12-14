@@ -84,6 +84,9 @@ struct SurfaceTarget {
     size: Options,
     /// The pixel size glyphs are rasterised at, as the app last asked.
     font_px: f32,
+    /// Whether ligatures are on, as the app last said. Kept here because the
+    /// global in `font` only learns it when there is a producer to tell.
+    ligatures: bool,
     /// True while there is no window to draw into.
     lost: bool,
 }
@@ -97,6 +100,7 @@ impl SurfaceTarget {
             state: State::default(),
             size,
             font_px: 0.0,
+            ligatures: false,
             lost: false,
         }
     }
@@ -112,6 +116,7 @@ impl SurfaceTarget {
             unsafe { backend.attach(self.window as *mut c_void) }?;
             backend.resize(self.size)?;
             let mut producer = Producer::new(self.session, backend, self.font_px);
+            producer.ligatures(self.ligatures);
             producer.resize(self.size)?;
             *producer.state() = self.state;
             self.producer = Some(producer);
@@ -142,6 +147,16 @@ impl Target for SurfaceTarget {
         }
         let size_px = self.font_px;
         self.gl()?.font(size_px);
+        Ok(())
+    }
+
+    fn ligatures(&mut self, enabled: bool) -> Result<(), Self::Error> {
+        // Remembered with no surface too: the first frame after one arrives
+        // must be shaped with the setting the user chose, not the default.
+        self.ligatures = enabled;
+        if let Some(producer) = self.producer.as_mut() {
+            producer.ligatures(enabled);
+        }
         Ok(())
     }
 
@@ -352,6 +367,23 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
             return;
         }
         let _ = with(handle, |renderer| renderer.thread.post(Message::Rebuild(size_px)));
+    });
+}
+
+/// Whether adjacent cells may shape into the font's ligatures.
+///
+/// A fact about the font, so it reaches the renderer as a message rather than a
+/// flag read per frame: the rows are shaped again on the render thread.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetLigatures(
+    _env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+    enabled: jni::sys::jboolean,
+) {
+    let enabled = enabled != 0;
+    let _ = catch_unwind(|| {
+        let _ = with(handle, |renderer| renderer.thread.post(Message::Ligatures(enabled)));
     });
 }
 
