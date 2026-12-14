@@ -56,11 +56,21 @@ pub struct State {
     pub color_glyphs: bool,
     /// How strong the bell's flash is, `0.0`..`1.0`. Zero is no flash.
     pub bell_alpha: f32,
+    /// The colour the bell's wash is in, from the theme.
+    pub bell_colour: [f32; 4],
 }
 
 impl Default for State {
     fn default() -> Self {
-        Self { surface: [0.0, 0.0, 0.0, 1.0], cursor: None, color_glyphs: false, bell_alpha: 0.0 }
+        Self {
+            surface: [0.0, 0.0, 0.0, 1.0],
+            cursor: None,
+            color_glyphs: false,
+            bell_alpha: 0.0,
+            // The app's accent, so a bell with no colour of its own is still a
+            // flash rather than an invisible one.
+            bell_colour: [0.23, 0.51, 0.96, 1.0],
+        }
     }
 }
 
@@ -99,6 +109,11 @@ pub struct Renderer<B: Backend> {
     /// be painted again, which is what a blinking cursor marks. A frame whose
     /// cells did not change leaves the glyphs where they are.
     content_dirty: bool,
+    /// Set when every row has to be painted again but no cell changed: a
+    /// sub-row scroll, a blinking cursor, the bell. The sprites are re-uploaded
+    /// as they are and the text pass runs without the row walk that builds
+    /// them.
+    text_dirty: bool,
     /// The graphics API.
     backend: B,
 }
@@ -113,6 +128,7 @@ impl<B: Backend> Renderer<B> {
             // The first frame has nothing to reuse, so it builds everything.
             rebuild_all: true,
             content_dirty: true,
+            text_dirty: false,
             // The first draw therefore builds every row, whether the caller
             // marked it or not.
             backend,
@@ -165,6 +181,16 @@ impl<B: Backend> Renderer<B> {
     /// with [`Renderer::mark`].
     pub fn mark_cursor_row(&mut self, row: u32) {
         self.damage.mark(row);
+    }
+
+    /// Paint every row again on the next draw, without building its glyphs.
+    ///
+    /// A sub-row scroll and a blinking cursor move the picture, not the cells.
+    /// The sprites are where they were; only the projection changed, so the
+    /// text pass has to run again and the rows do not have to be walked.
+    pub fn redraw(&mut self) {
+        self.damage.mark_all();
+        self.text_dirty = true;
     }
 
     /// Build every row again on the next draw: a new cell size, a new font.
@@ -325,6 +351,36 @@ mod tests {
         assert_eq!(result.rows, 3);
         assert_eq!(result.glyphs, 12);
         assert!(result.uploaded_bytes > 0, "the sprite range the backend uploads");
+    }
+
+    #[test]
+    fn a_redraw_paints_the_text_again_without_rebuilding_it() {
+        let mut renderer = renderer();
+        renderer.mark_all();
+        renderer.draw(&Grid, &mut Glyphs).unwrap();
+        renderer.backend_mut().passes.clear();
+
+        // A sub-row scroll or a blinking cursor: the cells did not change, and
+        // the picture is drawn again at a new offset.
+        renderer.redraw();
+        renderer.draw(&Grid, &mut Glyphs).unwrap();
+
+        let passes = &renderer.backend().passes;
+        assert!(passes.contains(&"text"), "the glyphs are drawn again: {passes:?}");
+        assert!(passes.contains(&"backgrounds"), "and so are the backgrounds: {passes:?}");
+    }
+
+    #[test]
+    fn a_bell_flash_is_drawn_over_everything() {
+        let mut renderer = renderer();
+        renderer.mark_all();
+        renderer.state().bell_alpha = 0.5;
+        renderer.state().bell_colour = [1.0, 0.0, 0.0, 1.0];
+
+        renderer.draw(&Grid, &mut Glyphs).unwrap();
+
+        let passes = &renderer.backend().passes;
+        assert_eq!(passes.last(), Some(&"bell"), "the flash is last: {passes:?}");
     }
 
     #[test]

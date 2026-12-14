@@ -252,6 +252,10 @@ internal fun ReadyScreen(
             bellActivity?.let { TerminalBell.notifyWith(it, title, body) }
         }
         TerminalBell.onBell = {
+            // A user looking at the terminal gets the flash and the buzz; the
+            // beep is for one who is not looking. The handler runs before the
+            // sound is decided, so the flag is set here and not once.
+            TerminalBell.audible = !appOnScreen
             if (bellEnabled) {
                 terminalManager.focusedTerminal()?.bell()
             }
@@ -266,6 +270,7 @@ internal fun ReadyScreen(
             TerminalBell.onBell = null
             TerminalBell.onNotify = null
             TerminalBell.onCommandEnd = null
+            TerminalBell.audible = false
         }
     }
 

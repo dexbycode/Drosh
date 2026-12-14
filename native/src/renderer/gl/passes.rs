@@ -13,10 +13,8 @@
 //! | backgrounds | drawn: one instanced quad per cell |
 //! | text | drawn: one instanced quad per sprite, from the glyph atlas |
 //! | cursor | drawn: one quad, filled or hollow |
-//! | colour glyphs | nothing: the colour atlas is not ported yet |
+//! | bell | drawn: the surface triangle, in the flash colour |
 //! | pictures | nothing: the program's textures are not ported yet |
-//! | bell | nothing: the flash colour is the app's, and the renderer's state has |
-//! |  | only its strength |
 //!
 //! A pass that cannot draw says so where it can: the text pass refuses when it
 //! has sprites but no atlas, because a frame of glyphs drawn from an unbound
@@ -171,14 +169,18 @@ impl Passes {
             Pass::Text { cells, upload, atlas, colour } => {
                 self.text(gl, options, cells, &upload, atlas, colour)
             }
-            // The programs for these exist; the data to draw them does not yet.
-            Pass::Images { .. } | Pass::Bell { .. } => Ok(PassReport::default()),
+            Pass::Bell { alpha, colour } => Ok(self.bell(gl, colour, alpha, &uniforms)),
+            // The program for this one exists; the data to draw it does not yet.
+            Pass::Images { .. } => Ok(PassReport::default()),
         }
     }
 
     /// The values one frame shares: the projection and the cell's size.
     fn uniforms(&self, options: Options) -> Uniforms {
-        let size = SizeInfo::new(options.width, options.height, options.cell);
+        let size = SizeInfo {
+            scroll_offset_px: options.scroll_offset_px,
+            ..SizeInfo::new(options.width, options.height, options.cell)
+        };
         shaders::uniforms_for(&Attributes { size, ..Attributes::default() })
     }
 
@@ -264,7 +266,10 @@ impl Passes {
 
         // The atlas's own numbers, not the frame's: the mask's size and the
         // amount it was scaled are what turn a texel into a pixel.
-        let size = SizeInfo::new(options.width, options.height, options.cell);
+        let size = SizeInfo {
+            scroll_offset_px: options.scroll_offset_px,
+            ..SizeInfo::new(options.width, options.height, options.cell)
+        };
         let uniforms = shaders::uniforms_for(&Attributes {
             size,
             atlas_px: atlas.size,
@@ -359,6 +364,26 @@ impl Passes {
         self.text_buffer.upload_at(upload.start, &sprites[upload.clone()])
     }
 
+    /// The bell's flash: the surface's own triangle, in the flash colour.
+    ///
+    /// The same program as the surface, because the flash is the surface:
+    /// one colour over the whole viewport, drawn after the text so it washes
+    /// what the user is reading rather than being covered by it.
+    fn bell(
+        &self,
+        gl: &glow::Context,
+        colour: [f32; 4],
+        alpha: f32,
+        uniforms: &Uniforms,
+    ) -> PassReport {
+        self.surface.bind();
+        self.surface.apply(uniforms);
+        self.surface.set_vec4("uColor", [colour[0], colour[1], colour[2], colour[3] * alpha]);
+        self.empty_array.bind();
+        unsafe { gl.draw_arrays(glow::TRIANGLES, 0, 3) };
+        PassReport { draw_calls: 1, drawn: 1 }
+    }
+
     /// The cursor: one quad, filled or hollow.
     fn cursor(
         &self,
@@ -393,6 +418,7 @@ mod tests {
             height: 2000,
             scale: 2.0,
             cell: CellMetrics { width: 10.0, height: 20.0 },
+            scroll_offset_px: 0.0,
         };
         let size = SizeInfo::new(options.width, options.height, options.cell);
 

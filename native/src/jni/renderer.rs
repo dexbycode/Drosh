@@ -28,6 +28,7 @@ use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use jni::sys::{jclass, jfloat, jint, jlong, jobject, JNIEnv as RawEnv};
 use jni::JNIEnv;
@@ -56,8 +57,6 @@ extern "C" {
 struct RendererHandle {
     /// The render thread, which owns the context and the buffers.
     thread: RenderThread,
-    /// The window the surface became, kept so its reference can be released.
-    window: usize,
     /// What the app last asked for, as one value.
     ///
     /// Kept here and not on the render thread because it is the app's, not the
@@ -89,6 +88,18 @@ struct SurfaceTarget {
     ligatures: bool,
     /// True while there is no window to draw into.
     lost: bool,
+}
+
+impl Drop for SurfaceTarget {
+    fn drop(&mut self) {
+        // The window reference is this target's: the thread releases it when it
+        // stops, and a window released by the UI thread could be released while
+        // the drawing thread is still using it.
+        if self.window != 0 {
+            unsafe { ANativeWindow_release(self.window as *mut c_void) };
+            self.window = 0;
+        }
+    }
 }
 
 impl SurfaceTarget {
@@ -168,6 +179,55 @@ impl Target for SurfaceTarget {
         Ok(())
     }
 
+    fn bell(&mut self) -> Result<(), Self::Error> {
+        if self.lost {
+            return Ok(());
+        }
+        if let Some(producer) = self.producer.as_mut() {
+            producer.bell();
+        }
+        Ok(())
+    }
+
+    fn scroll(&mut self, offset_px: f32) -> Result<(), Self::Error> {
+        self.size.scroll_offset_px = offset_px;
+        if self.lost {
+            return Ok(());
+        }
+        self.gl()?.scroll(offset_px)
+    }
+
+    fn repaint(&mut self) -> Result<(), Self::Error> {
+        if self.lost {
+            return Ok(());
+        }
+        if let Some(producer) = self.producer.as_mut() {
+            producer.repaint();
+        }
+        Ok(())
+    }
+
+    fn attach(&mut self, window: usize, options: Options) -> Result<(), Self::Error> {
+        if window == 0 {
+            return Ok(());
+        }
+        self.size = Options { scroll_offset_px: 0.0, ..options };
+        self.lost = false;
+        let previous = self.window;
+        self.window = window;
+        let producer = self.gl()?;
+        // The new window is attached before the old one is released: EGL's own
+        // surface still names the old window until the attach destroys it, and
+        // releasing an `ANativeWindow` under a live EGL surface is a driver
+        // crash rather than an error.
+        unsafe { producer.attach(window as *mut c_void)? };
+        producer.resize(self.size)?;
+        if previous != 0 && previous != window {
+            unsafe { ANativeWindow_release(previous as *mut c_void) };
+        }
+        Ok(())
+    }
+
     fn surface_lost(&mut self) -> Result<(), Self::Error> {
         self.lost = true;
         if let Some(producer) = self.producer.as_mut() {
@@ -175,7 +235,28 @@ impl Target for SurfaceTarget {
             // keyboard opening or a rotation is this, many times a session.
             producer.detach();
         }
+        if self.window != 0 {
+            unsafe { ANativeWindow_release(self.window as *mut c_void) };
+            self.window = 0;
+        }
         Ok(())
+    }
+
+    fn frame_interval(&self) -> Option<Duration> {
+        if self.lost {
+            return None;
+        }
+        self.producer.as_ref()?.frame_interval()
+    }
+
+    fn animate(&mut self) -> Result<Option<DrawResult>, Self::Error> {
+        if self.lost {
+            return Ok(None);
+        }
+        match self.producer.as_mut() {
+            Some(producer) => producer.animate(),
+            None => Ok(None),
+        }
     }
 
     fn draw(&mut self) -> Result<DrawResult, Self::Error> {
@@ -294,17 +375,14 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
             height: height as u32,
             scale,
             cell: CellMetrics::default(),
+            scroll_offset_px: 0.0,
         };
         match RenderThread::spawn(SurfaceTarget::new(window as usize, session, size)) {
             Ok(thread) => {
                 log::info!(
                     "drosh-native: renderer up for a {width}x{height} surface at {scale}"
                 );
-                let handle = RendererHandle {
-                    thread,
-                    window: window as usize,
-                    state: Mutex::new(State::default()),
-                };
+                let handle = RendererHandle { thread, state: Mutex::new(State::default()) };
                 let id = next_id();
                 let mut registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 registry.insert(id, Arc::new(Mutex::new(Some(handle))));
@@ -339,6 +417,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
             height: height as u32,
             scale,
             cell: CellMetrics::default(),
+            scroll_offset_px: 0.0,
         };
         let _ = with(handle, |renderer| renderer.thread.post(Message::Resize(options)));
     });
@@ -435,6 +514,106 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
     });
 }
 
+/// A program rang the bell: the flash starts on the render thread's clock.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeBell(
+    _env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+) {
+    let _ = catch_unwind(|| {
+        let _ = with(handle, |renderer| renderer.thread.post(Message::Bell));
+    });
+}
+
+/// The colour the bell's wash is in, as packed ARGB.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetBellColour(
+    _env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+    argb: jint,
+) {
+    let _ = catch_unwind(|| {
+        let _ = with(handle, |renderer| {
+            post_state(renderer, |state| state.bell_colour = colour(argb))
+        });
+    });
+}
+
+/// The picture's sub-row shift, in pixels.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetScroll(
+    _env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+    offset_px: jfloat,
+) {
+    let _ = catch_unwind(|| {
+        if !offset_px.is_finite() {
+            return;
+        }
+        let _ = with(handle, |renderer| {
+            renderer.thread.post(Message::ScrollOffset(offset_px))
+        });
+    });
+}
+
+/// Paint the whole picture again: a selection or a highlight changed the cells
+/// without the engine marking their rows dirty.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeRepaint(
+    _env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+) {
+    let _ = catch_unwind(|| {
+        let _ = with(handle, |renderer| renderer.thread.post(Message::Repaint));
+    });
+}
+
+/// A window came back — the keyboard closed, the view was re-attached — and the
+/// renderer draws into it without rebuilding its context or its atlas.
+///
+/// The window is released here when the message could not be queued, so a
+/// renderer that died between the two calls does not leak the reference.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeAttach(
+    env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+    surface: jobject,
+    width: jint,
+    height: jint,
+    scale: jfloat,
+) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if surface.is_null() || width <= 0 || height <= 0 || scale <= 0.0 {
+            return;
+        }
+        let window = unsafe { ANativeWindow_fromSurface(env.get_raw(), surface) };
+        if window.is_null() {
+            log::error!("drosh-native: the surface has no native window");
+            return;
+        }
+        let options = Options {
+            width: width as u32,
+            height: height as u32,
+            scale,
+            cell: CellMetrics::default(),
+            scroll_offset_px: 0.0,
+        };
+        let queued = with(handle, |renderer| {
+            renderer
+                .thread
+                .post(Message::Attach { window: window as usize, options })
+        });
+        if queued != Some(true) {
+            unsafe { ANativeWindow_release(window) };
+        }
+    }));
+}
+
 #[no_mangle]
 pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeDestroy(
     _env: JNIEnv,
@@ -459,10 +638,8 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
             let mut guard = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             guard.take()
         };
-        if let Some(renderer) = taken {
-            let window = renderer.window;
-            drop(renderer);
-            unsafe { ANativeWindow_release(window as *mut c_void) };
-        }
+        // The render thread's target releases the window as it stops: a window
+        // released here could be one the thread is still drawing into.
+        drop(taken);
     });
 }

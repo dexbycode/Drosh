@@ -53,11 +53,21 @@ pub struct Options {
     /// put every glyph a fraction off its cell on the phone whose font differs from
     /// the one it was written on.
     pub cell: CellMetrics,
+    /// The picture's sub-row shift, in pixels. The whole grid is drawn moved
+    /// down by this, so a drag follows the finger between rows instead of
+    /// stepping a line at a time.
+    pub scroll_offset_px: f32,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { width: 0, height: 0, scale: 1.0, cell: CellMetrics::default() }
+        Self {
+            width: 0,
+            height: 0,
+            scale: 1.0,
+            cell: CellMetrics::default(),
+            scroll_offset_px: 0.0,
+        }
     }
 }
 
@@ -148,6 +158,8 @@ pub enum Pass<'a> {
     Bell {
         /// How strong the flash is this frame, `0.0`..`1.0`.
         alpha: f32,
+        /// The colour the wash is in: the app's accent, from the theme.
+        colour: [f32; 4],
     },
 }
 

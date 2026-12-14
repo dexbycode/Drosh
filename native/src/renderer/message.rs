@@ -64,6 +64,26 @@ pub enum Message {
     /// cursor drawn in the old colour on the new background is a torn frame like
     /// any other.
     State(State),
+    /// A program rang the bell: the flash starts now.
+    Bell,
+    /// The picture's sub-row shift, in pixels: a finger dragged between two
+    /// rows. The grid did not move, so no row is dirty; every row is painted
+    /// again at the new offset by the projection.
+    ScrollOffset(f32),
+    /// Paint the whole picture again with the cells the engine has now. A
+    /// selection changes no row the engine marks dirty, so the app asks for the
+    /// whole screen rather than for the rows it does not know about.
+    Repaint,
+    /// A window came back: `window` is the new `ANativeWindow`, and `options`
+    /// is the surface it draws into. The context, the atlas and the glyphs are
+    /// the render thread's and are kept: a keyboard opening is not a new GPU.
+    Attach {
+        /// The window, as an address. See `jni::renderer` for why it is not a
+        /// pointer.
+        window: usize,
+        /// The surface's size and scale.
+        options: Options,
+    },
     /// The surface is gone — the view was destroyed or the activity stopped.
     ///
     /// The context and everything drawn from it stay alive: a surface that comes
@@ -84,6 +104,10 @@ impl Message {
             Self::Rebuild(_) => "rebuild",
             Self::Ligatures(_) => "ligatures",
             Self::State(_) => "state",
+            Self::Bell => "bell",
+            Self::ScrollOffset(_) => "scroll offset",
+            Self::Repaint => "repaint",
+            Self::Attach { .. } => "attach",
             Self::SurfaceLost => "surface lost",
             Self::Draw => "draw",
             Self::Shutdown => "shutdown",

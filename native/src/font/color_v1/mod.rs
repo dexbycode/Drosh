@@ -96,11 +96,16 @@ pub fn render(font: &FontRef<'_>, glyph_id: u32, size_px: f32) -> Option<ColorMa
         painter.pop_layer_with_mode(CompositeMode::SrcOver);
     }
     let layer = &painter.layers[0].0;
+    // The mask's origin is the sprite's: the left edge measured right from the
+    // pen, and the top edge measured *down* from the baseline. `y_max` is the
+    // box's top in font units, which is up, so the value the sprite needs is
+    // its negative. Getting the sign wrong put every emoji a whole glyph
+    // height below its cell, which is the black block two rows down.
     Some(ColorMask {
         width,
         height,
         left: (x_min * scale).floor() as i32 - PAD as i32,
-        top: (y_max * scale).ceil() as i32 + PAD as i32,
+        top: -((y_max * scale).ceil() as i32 + PAD as i32),
         rgba: layer.to_straight_rgba(),
     })
 }
@@ -415,6 +420,25 @@ mod tests {
             .map(|texel| [texel[0], texel[1], texel[2]])
             .collect();
         assert!(colours.len() > 4, "a face is more than one colour: {}", colours.len());
+    }
+
+    #[test]
+    fn a_picture_sits_above_its_baseline() {
+        let Ok(bytes) = std::fs::read(COLRV1) else {
+            return;
+        };
+        let font = FontRef::new(&bytes).expect("a colour font");
+        let glyph = font.charmap().map('\u{1F600}').expect("a grinning face");
+
+        let mask = render(&font, glyph.to_u32(), 40.0).expect("a picture");
+
+        // The sprite places the mask by its top edge, measured down from the
+        // baseline. An emoji stands on the baseline, so its top is above it —
+        // negative — and its bottom is at or just below the baseline. A
+        // positive top put the whole face a second glyph height lower.
+        assert!(mask.top < 0, "the picture's top is above the baseline: {}", mask.top);
+        let bottom = mask.top + mask.height as i32;
+        assert!(bottom.abs() < mask.height as i32, "the picture crosses the baseline: {bottom}");
     }
 
     #[test]
