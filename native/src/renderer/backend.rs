@@ -94,8 +94,10 @@ pub struct AtlasUpload<'a> {
     pub scale: f32,
     /// The rows that changed since the last upload, or `None` when nothing did.
     pub dirty: Option<Range<u32>>,
-    /// Every texel, row-major, one byte each.
+    /// Every texel, row-major.
     pub pixels: &'a [u8],
+    /// Bytes per texel: one for coverage, four for a colour atlas.
+    pub channels: u8,
 }
 
 /// One pass a backend can draw.
@@ -133,9 +135,10 @@ pub enum Pass<'a> {
         /// The atlas the sprites' texels come from, or `None` when the writer
         /// has no atlas — a frame with no glyphs needs none.
         atlas: Option<AtlasUpload<'a>>,
+        /// The colour atlas, for the sprites drawn from a picture rather than
+        /// from coverage. A sprite's flag says which of the two it is.
+        colour: Option<AtlasUpload<'a>>,
     },
-    /// The colour glyphs — emoji, colour icons — from the colour atlas.
-    ColorGlyphs,
     /// The cursor, as one quad in cell units.
     Cursor {
         /// Where and how it is drawn.
@@ -156,7 +159,6 @@ impl Pass<'_> {
             Self::Images { .. } => "images",
             Self::Backgrounds { .. } => "backgrounds",
             Self::Text { .. } => "text",
-            Self::ColorGlyphs => "color glyphs",
             Self::Cursor { .. } => "cursor",
             Self::Bell { .. } => "bell",
         }

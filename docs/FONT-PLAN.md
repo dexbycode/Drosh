@@ -141,6 +141,12 @@ An emoji now draws as its silhouette. Colour is Task 6b.
 
 ### Task 6b: Colour glyphs
 
+**Done (host-tested, not seen on a device).** `font::rasterize_image` answers
+with `GlyphImage::Colour`, `GlyphWriter` packs it into `ColorAtlas`, the sprite's
+`FLAG_COLOUR` bit says which atlas its rectangle is in, and the text pass binds
+a second texture on sampler unit one with its own size uniform. `Pass::ColorGlyphs`
+is gone: one draw, one sprite list, a branch per sprite in the shader.
+
 **Files:** `native/src/renderer/glyphs.rs`, `native/src/renderer/cells.rs`,
 `native/src/renderer/gl/passes.rs`, `native/src/renderer/shaders/`
 
@@ -156,6 +162,42 @@ commit as a verified font one.
 
 **Test:** a colour mask goes to the colour atlas, not the grey one (host, with
 the same emoji fixture).
+
+#### Design decisions for 6b (checked against Ghostty's `renderer/generic`)
+
+1. **Two atlases, one sprite list.** Ghostty keeps a separate sprite list per
+   pass. Here the sprite record already carries `flags`, so one bit says which
+   atlas the rectangle is in and one buffer serves both. Reason: the row and
+   damage machinery in `cells.rs` is per-row bookkeeping, and a second copy of
+   it is a second place for a damaged row to be missed.
+2. **The shader branches once per sprite, not per fragment.** The branch is on
+   a flat varying, so every fragment of a quad takes the same path and the cost
+   is one texture fetch either way. `cell_text.f.glsl` gains `uColorAtlas` and
+   picks `texture(uColorAtlas, uv).rgba` when the flag is set, instead of
+   tinting by the cell's colour (which would turn an emoji into a silhouette).
+3. **The rasteriser answers with an enum, not an option.**
+   `font::rasterize_image` returns `GlyphImage::Gray(GlyphMask)` or
+   `GlyphImage::Colour(ColorMask)`; `rasterize` stays as the grey-only entry
+   point so nothing that means "coverage" silently starts getting colour.
+4. **`ColorAtlas` keys on `(face, glyph)`** like the grey one, and grows a
+   `dirty_rows` in the same shape, so the two uploads are the same code path.
+5. **The span of a colour glyph is the cell's own width** (usually two for an
+   emoji): the shader's squeeze already fits a wide glyph to its columns, and a
+   colour glyph is drawn from its own bitmap, not from the pen.
+
+#### Known gap: Android 15's emoji are COLRv1
+
+`/system/fonts/NotoColorEmoji.ttf` on Android 15 is COLR **version 1**: it has a
+`COLR`/`CPAL` pair, `glyf` outlines that are empty for the emoji, and no `CBDT`
+bitmap strike. `swash 0.2.10` paints COLR v0 only, and its bitmap path finds no
+colour bitmap here, so it answers `None` for both the picture and the mask —
+an emoji cell on that device still draws empty. The colour pipeline above is
+correct (the host fixture is a bitmap emoji), the rasteriser is what is missing.
+
+Two ways out, both a task of their own:
+- paint the COLRv1 graph from `skrifa`'s `colr`/`cpal` and fill it with the
+  existing scan converter (clips, gradients and composites are the work);
+- or ask FreeType, as Ghostty does, for a colour bitmap at the cell's size.
 
 ### Task 7: The knob and the docs
 

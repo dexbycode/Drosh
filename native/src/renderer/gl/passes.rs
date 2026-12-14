@@ -77,6 +77,9 @@ pub struct Passes {
     atlas_texture: Option<Texture>,
     /// How the atlas is read: soft, clamped at its edge.
     atlas_sampler: Sampler,
+    /// The pictures: a second texture, bound beside the coverage atlas in the
+    /// text pass. A sprite's flag says which of the two it is drawn from.
+    colour_texture: Option<Texture>,
     /// The function table, for the objects made after `new`.
     gl: Arc<glow::Context>,
 }
@@ -148,6 +151,7 @@ impl Passes {
             sprite_bytes: 0,
             atlas_texture: None,
             atlas_sampler,
+            colour_texture: None,
             gl: Arc::clone(gl),
         })
     }
@@ -164,8 +168,8 @@ impl Passes {
             Pass::Surface { colour } => Ok(self.surface(gl, colour, &uniforms)),
             Pass::Backgrounds { cells, damage } => self.backgrounds(gl, cells, damage, &uniforms),
             Pass::Cursor { cursor } => Ok(self.cursor(gl, cursor, &uniforms)),
-            Pass::Text { cells, upload, atlas } => {
-                self.text(gl, options, cells, &upload, atlas)
+            Pass::Text { cells, upload, atlas, colour } => {
+                self.text(gl, options, cells, &upload, atlas, colour)
             }
             // The programs for these exist; the data to draw them does not yet.
             Pass::ColorGlyphs | Pass::Images { .. } | Pass::Bell { .. } => Ok(PassReport::default()),
@@ -236,6 +240,7 @@ impl Passes {
         cells: &Cells,
         upload: &Range<usize>,
         atlas: Option<AtlasUpload<'_>>,
+        colour: Option<AtlasUpload<'_>>,
     ) -> Result<PassReport, GlError> {
         let instances = cells.sprite_count();
         if instances == 0 {
@@ -247,7 +252,14 @@ impl Passes {
             ));
         };
 
-        self.upload_atlas(&atlas)?;
+        self.upload_atlas(&atlas, false)?;
+        let colour_px = match &colour {
+            Some(colour) => {
+                self.upload_atlas(colour, true)?;
+                colour.size
+            }
+            None => 0,
+        };
         self.upload_sprites(cells, upload)?;
 
         // The atlas's own numbers, not the frame's: the mask's size and the
@@ -256,6 +268,7 @@ impl Passes {
         let uniforms = shaders::uniforms_for(&Attributes {
             size,
             atlas_px: atlas.size,
+            colour_atlas_px: colour_px,
             atlas_scale: atlas.scale,
             blink_alpha: 1.0,
         });
@@ -268,6 +281,14 @@ impl Passes {
             texture.bind();
         }
         self.atlas_sampler.bind(0);
+        // The colour atlas goes to unit one. A frame with no pictures still
+        // binds what it has, so the sampler is never left pointing at nothing:
+        // a sampler with no texture is undefined behaviour, not a black texel.
+        match self.colour_texture.as_ref().or(self.atlas_texture.as_ref()) {
+            Some(texture) => texture.bind_to(1),
+            None => return Ok(PassReport::default()),
+        }
+        self.atlas_sampler.bind(1);
         unsafe { gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, instances as i32) };
         Ok(PassReport { draw_calls: 1, drawn: instances })
     }
@@ -277,22 +298,26 @@ impl Passes {
     /// The atlas is four megabytes; uploading all of it whenever a glyph was
     /// added is a frame's worth of bandwidth for a few hundred bytes, and every
     /// size change would pay it again. So only the rows that changed go up.
-    fn upload_atlas(&mut self, atlas: &AtlasUpload<'_>) -> Result<(), GlError> {
+    fn upload_atlas(&mut self, atlas: &AtlasUpload<'_>, colour: bool) -> Result<(), GlError> {
         let side = atlas.size;
         if side == 0 {
             return Err(GlError::Gl("the glyph atlas has no size".to_owned()));
         }
+        let format = if colour { Format::Rgba } else { Format::Gray };
+        let channels = usize::from(atlas.channels.max(1));
         // The texture follows the atlas's size: a reset atlas is the same size,
         // and a size that changed is a texture that cannot hold the masks.
-        let needs_texture = match self.atlas_texture.as_ref() {
+        let slot = if colour { &mut self.colour_texture } else { &mut self.atlas_texture };
+        let needs_texture = match slot.as_ref() {
             Some(texture) => texture.size() != [side, side],
             None => true,
         };
         if needs_texture {
-            self.atlas_texture = Some(Texture::new(&self.gl, side, side, Format::Gray)?);
-            self.atlas_sampler.bind(0);
-            if let Some(texture) = self.atlas_texture.as_ref() {
-                texture.bind();
+            *slot = Some(Texture::new(&self.gl, side, side, format)?);
+            let unit = if colour { 1 } else { 0 };
+            self.atlas_sampler.bind(unit);
+            if let Some(texture) = slot.as_ref() {
+                texture.bind_to(unit);
             }
         }
 
@@ -302,8 +327,8 @@ impl Passes {
         if rows.start >= rows.end || rows.end > side {
             return Ok(());
         }
-        let start = rows.start as usize * side as usize;
-        let end = rows.end as usize * side as usize;
+        let start = rows.start as usize * side as usize * channels;
+        let end = rows.end as usize * side as usize * channels;
         let Some(data) = atlas.pixels.get(start..end) else {
             return Err(GlError::Gl(format!(
                 "the atlas has {} texels, not {end}",
@@ -311,7 +336,7 @@ impl Passes {
             )));
         };
         let rect = Rect { x: 0, y: rows.start, width: side, height: rows.end - rows.start };
-        match self.atlas_texture.as_mut() {
+        match slot.as_mut() {
             Some(texture) => texture.upload(rect, data),
             None => Ok(()),
         }

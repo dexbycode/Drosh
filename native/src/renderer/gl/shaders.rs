@@ -95,7 +95,16 @@ pub const CELL_TEXT: ProgramSource = ProgramSource {
     name: "cell text",
     vertex: CELL_TEXT_VERTEX,
     fragment: CELL_TEXT_FRAGMENT,
-    uniforms: &["uProjection", "uCellSize", "uAtlasSize", "uAtlasScale", "uAtlas", "uBlinkAlpha"],
+    uniforms: &[
+        "uProjection",
+        "uCellSize",
+        "uAtlasSize",
+        "uColourAtlasSize",
+        "uAtlasScale",
+        "uAtlas",
+        "uColorAtlas",
+        "uBlinkAlpha",
+    ],
 };
 
 /// The pictures a program drew.
@@ -127,6 +136,8 @@ pub struct Attributes {
     pub size: SizeInfo,
     /// The grayscale atlas's side, in texels.
     pub atlas_px: u32,
+    /// The colour atlas's side, in texels. Zero when nothing is drawn from it.
+    pub colour_atlas_px: u32,
     /// How much larger the masks were rasterised than the font is.
     pub atlas_scale: f32,
     /// How much of its colour a blinking glyph keeps this frame.
@@ -135,7 +146,13 @@ pub struct Attributes {
 
 impl Default for Attributes {
     fn default() -> Self {
-        Self { size: SizeInfo::default(), atlas_px: 0, atlas_scale: 1.0, blink_alpha: 1.0 }
+        Self {
+            size: SizeInfo::default(),
+            atlas_px: 0,
+            colour_atlas_px: 0,
+            atlas_scale: 1.0,
+            blink_alpha: 1.0,
+        }
     }
 }
 
@@ -152,6 +169,8 @@ pub struct Uniforms {
     pub cell_size: [f32; 2],
     /// The atlas's size, in texels.
     pub atlas_size: [f32; 2],
+    /// The colour atlas's size, in texels.
+    pub colour_atlas_size: [f32; 2],
     /// How much larger the masks were rasterised than the font is.
     pub atlas_scale: f32,
     /// How much of its colour a blinking glyph keeps this frame.
@@ -175,6 +194,7 @@ pub fn uniforms_for(attributes: &Attributes) -> Uniforms {
         projection: size.projection(),
         cell_size: [size.step_x(), size.step_y()],
         atlas_size: [attributes.atlas_px as f32; 2],
+        colour_atlas_size: [attributes.colour_atlas_px as f32; 2],
         atlas_scale: attributes.atlas_scale,
         blink_alpha: attributes.blink_alpha,
     }
@@ -213,11 +233,15 @@ mod tests {
         let uniforms = uniforms_for(&Attributes {
             size: size(),
             atlas_px: 2048,
+            colour_atlas_px: 1024,
             atlas_scale: 2.0,
             blink_alpha: 0.0,
         });
 
         assert_eq!(uniforms.atlas_size, [2048.0, 2048.0]);
+        // The colour atlas is its own side, and the shader needs both: a texel
+        // of a 1024 atlas is not a texel of a 2048 one.
+        assert_eq!(uniforms.colour_atlas_size, [1024.0, 1024.0]);
         assert_eq!(uniforms.atlas_scale, 2.0);
         // The dark half of the blink dims a blinking glyph to nothing.
         assert_eq!(uniforms.blink_alpha, 0.0);

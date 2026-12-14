@@ -102,6 +102,9 @@ impl Pipeline {
             if let Some(at) = self.uniform("uAtlasSize") {
                 self.gl.uniform_2_f32_slice(Some(at), &uniforms.atlas_size);
             }
+            if let Some(at) = self.uniform("uColourAtlasSize") {
+                self.gl.uniform_2_f32_slice(Some(at), &uniforms.colour_atlas_size);
+            }
             if let Some(at) = self.uniform("uAtlasScale") {
                 self.gl.uniform_1_f32(Some(at), uniforms.atlas_scale);
             }
@@ -109,11 +112,15 @@ impl Pipeline {
                 self.gl.uniform_1_f32(Some(at), uniforms.blink_alpha);
             }
             // One sampler unit for every texture in the renderer: the atlas and a
-            // picture are never sampled in the same draw.
+            // picture are never sampled in the same draw. The colour atlas is the
+            // exception — the text pass samples both — so it takes unit one.
             for name in ["uAtlas", "uTexture"] {
                 if let Some(at) = self.uniform(name) {
                     self.gl.uniform_1_i32(Some(at), 0);
                 }
+            }
+            if let Some(at) = self.uniform("uColorAtlas") {
+                self.gl.uniform_1_i32(Some(at), 1);
             }
         }
     }

@@ -15,6 +15,8 @@ layout(location = 6) in uint aSpan;
 uniform vec4 uProjection;
 uniform vec2 uCellSize;
 uniform vec2 uAtlasSize;
+// The colour atlas is its own texture, and smaller than the coverage one.
+uniform vec2 uColourAtlasSize;
 // How much larger the mask was rasterised than the font is. A small font's mask
 // is rasterised at twice the size and drawn at half of it, so that a stroke one
 // pixel wide survives being sampled between texels.
@@ -28,6 +30,9 @@ out highp vec4 vColor;
 // One when the glyph is a blinking one; the fragment dims it in the dark half of
 // the blink.
 out highp float vBlink;
+// One when the sprite is a picture: its texels are its own colours, not
+// coverage to be tinted by the cell.
+out highp float vColour;
 
 void main() {
     vec2 corner = vec2(
@@ -84,10 +89,13 @@ void main() {
     // GL_LINEAR blends the four texels around every sample, and at a rectangle's
     // edge those include the neighbouring glyph's — the faint line at the letter
     // edges.
+    bool isColour = (aFlags & 4u) != 0u;
+    vec2 atlasSize = isColour ? uColourAtlasSize : uAtlasSize;
     vTexCoord = (aFlags & 1u) != 0u
-        ? (vec2(aAtlasRect) + 0.5) / uAtlasSize
-        : (vec2(aAtlasRect) + 0.5 + corner * max(natural - 1.0, vec2(0.0))) / uAtlasSize;
+        ? (vec2(aAtlasRect) + 0.5) / atlasSize
+        : (vec2(aAtlasRect) + 0.5 + corner * max(natural - 1.0, vec2(0.0))) / atlasSize;
 
     vColor = aColor;
     vBlink = float((aFlags & 2u) != 0u);
+    vColour = float(isColour);
 }
