@@ -4,6 +4,7 @@ enum class CursorStyle {
     Block,
     Beam,
     Underline,
+    Hollow,
     ;
 
     companion object {

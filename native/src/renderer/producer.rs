@@ -370,11 +370,15 @@ impl Producer {
 }
 
 /// The frame's cursor as the renderer draws it.
+///
+/// The engine's numbers are Ghostty's own: 0 is a bar, 1 a block, 2 an
+/// underline and 3 a hollow block. They were read as if they started at one,
+/// which drew an underline as a bar and a hollow block as an underline.
 fn cursor_of(cursor: WireCursor) -> Cursor {
     let shape = match cursor.style {
-        2 => CursorShape::Bar,
-        3 => CursorShape::Underline,
-        4 => CursorShape::HollowBlock,
+        0 => CursorShape::Bar,
+        2 => CursorShape::Underline,
+        3 => CursorShape::HollowBlock,
         _ => CursorShape::Block,
     };
     Cursor::new(cursor.column, cursor.row, shape, colour(cursor.colour))

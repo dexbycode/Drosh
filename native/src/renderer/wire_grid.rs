@@ -108,7 +108,8 @@ pub struct WireCursor {
     pub column: u32,
     /// The cell's row, in viewport rows.
     pub row: i32,
-    /// The engine's visual style: 1 block, 2 bar, 3 underline, 4 hollow.
+    /// The engine's visual style, in Ghostty's numbers: 0 bar, 1 block,
+    /// 2 underline, 3 hollow block.
     pub style: u16,
     /// The cursor's own colour, or the frame's ink when the terminal set none.
     pub colour: u32,

@@ -144,12 +144,18 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
                             NativeRenderer.resize(current, width, height, density)
                         } else {
                             // A new window for the same renderer. EGL makes it
-                            // current again and the first frame repaints the
-                            // screen from the cells the engine already has.
+                            // current again, and the whole screen is drawn
+                            // again: a fresh window holds whatever the last
+                            // user of that buffer left in it, so a frame that
+                            // only redrew the dirty rows would show black in
+                            // the rest until the next keystroke.
                             NativeRenderer.attach(current, next, width, height, density)
+                            NativeRenderer.repaint(current)
                         }
                     } else {
                         create()
+                        val made = handle
+                        if (made != 0L) NativeRenderer.repaint(made)
                     }
                     reportGrid()
                     draw()
