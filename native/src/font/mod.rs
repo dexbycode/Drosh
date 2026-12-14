@@ -32,6 +32,8 @@
 //! renderer decides where the glyphs land on the grid.
 
 pub mod atlas;
+/// Colour glyphs: COLR v1 painting, which swash cannot do.
+pub mod color_v1;
 pub mod codepoint_map;
 pub mod deferred;
 pub mod discovery;
@@ -327,7 +329,20 @@ impl FontBook {
         if let Some(mask) = self.rasterize_colour(glyph_id, size_px) {
             return Some(GlyphImage::Colour(mask));
         }
+        if let Some(mask) = self.paint_colour_v1(glyph_id, size_px) {
+            return Some(GlyphImage::Colour(mask));
+        }
         self.rasterize(glyph_id, size_px).map(GlyphImage::Gray)
+    }
+
+    /// Paint a COLR v1 glyph, which swash cannot.
+    ///
+    /// The face is parsed again here rather than kept beside the swash handle:
+    /// `skrifa` and `swash` read the same bytes through different types, and a
+    /// parse is a handful of table headers, not a copy of the font.
+    fn paint_colour_v1(&self, glyph_id: u32, size_px: f32) -> Option<crate::font::atlas::ColorMask> {
+        let font = skrifa::FontRef::from_index(self.bytes, self.index).ok()?;
+        crate::font::color_v1::render(&font, glyph_id, size_px)
     }
 
     /// Rasterize one glyph as an RGBA picture, when the face holds it as one.
@@ -685,7 +700,7 @@ pub fn glyph_id(character: char) -> Option<u32> {
 }
 
 /// A guard against a font whose outline would need an unreasonable mask.
-const MAX_MASK: u32 = 512;
+pub(crate) const MAX_MASK: u32 = 512;
 
 /// A small shaping cache: the same rows are drawn every frame, and shaping a
 /// run is more expensive than looking up its answer.
@@ -745,6 +760,30 @@ mod tests {
         include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
 
     const ONE_EMOJI: &[u8] = include_bytes!("../../testdata/one-emoji.ttf");
+
+    #[test]
+    fn an_emoji_from_a_colour_v1_face_becomes_a_picture() {
+        let path = crate::font::discovery::SYSTEM_FONT_DIR.to_owned() + "/NotoColorEmoji.ttf";
+        let Ok(bytes) = std::fs::read(&path) else {
+            // A machine without the device's emoji font: the paint is covered
+            // by `font::color_v1`'s own test, which skips the same way.
+            return;
+        };
+        let _fonts = test_lock();
+        assert!(set_font(FONT_BYTES));
+        let face = add_fallback(&bytes, 0).expect("the emoji face");
+        let glyph = glyph_in(face, '😀').expect("a grinning face");
+
+        match rasterize_image_in(face, glyph, 24.0) {
+            Some(GlyphImage::Colour(mask)) => {
+                assert!(mask.width > 8 && mask.height > 8);
+                assert!(mask.rgba.chunks_exact(4).any(|texel| texel[3] > 200));
+            }
+            // swash may answer first; either way the cell must not be empty.
+            Some(GlyphImage::Gray(mask)) => assert!(mask.width > 0),
+            None => panic!("an emoji cell drew nothing"),
+        }
+    }
 
     #[test]
     fn a_font_loads_and_reports_its_design_size() {

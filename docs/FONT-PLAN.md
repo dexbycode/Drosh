@@ -185,19 +185,26 @@ the same emoji fixture).
    emoji): the shader's squeeze already fits a wide glyph to its columns, and a
    colour glyph is drawn from its own bitmap, not from the pen.
 
-#### Known gap: Android 15's emoji are COLRv1
+#### COLRv1: the emoji Android actually ships
 
-`/system/fonts/NotoColorEmoji.ttf` on Android 15 is COLR **version 1**: it has a
-`COLR`/`CPAL` pair, `glyf` outlines that are empty for the emoji, and no `CBDT`
-bitmap strike. `swash 0.2.10` paints COLR v0 only, and its bitmap path finds no
-colour bitmap here, so it answers `None` for both the picture and the mask —
-an emoji cell on that device still draws empty. The colour pipeline above is
-correct (the host fixture is a bitmap emoji), the rasteriser is what is missing.
+`/system/fonts/NotoColorEmoji.ttf` on Android 15 is COLR **version 1**: a
+`COLR`/`CPAL` pair over `glyf` outlines that are empty, and no `CBDT` strike.
+`swash 0.2.10` paints COLR v0 and bitmap strikes, so it answered `None` for both
+the picture and the mask, and an emoji cell drew nothing.
 
-Two ways out, both a task of their own:
-- paint the COLRv1 graph from `skrifa`'s `colr`/`cpal` and fill it with the
-  existing scan converter (clips, gradients and composites are the work);
-- or ask FreeType, as Ghostty does, for a colour bitmap at the cell's size.
+**Done:** `font/color_v1/` is our own painter. `skrifa 0.44` walks the paint
+program and calls a `ColorPainter`; the painter applies transforms, keeps a clip
+mask per pushed clip (a glyph or a box, intersected with the one below it), fills
+with `zeno` into premultiplied RGBA layers, and merges a layer with its blend
+mode (`Over`, `Plus`, `Multiply`, `Screen`, `Darken`, `Lighten`; anything else is
+drawn as `Over`). Solid fills and the three gradients are supported. The result
+is a `ColorMask`, so the rest of the pipeline — colour atlas, `FLAG_COLOUR`,
+second sampler — is unchanged. Both crates were already in the lock file through
+`swash`; they are now named dependencies.
+
+Test: a real grinning face from the device font paints in more than four opaque
+colours, and a text glyph of that font paints nothing. Both tests skip when the
+machine has no colour font, which is why the device checklist still matters.
 
 ### Task 7: The knob and the docs
 
