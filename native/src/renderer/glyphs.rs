@@ -28,7 +28,7 @@ use super::backend::AtlasUpload;
 use super::cells::{SpriteWriter, SPRITE_BYTES};
 use super::size::CellMetrics;
 use super::wire_grid::{WireCell, WireGrid};
-use crate::font::atlas::{GrayAtlas, Rect};
+use crate::font::atlas::{ColorAtlas, GrayAtlas, Rect};
 use crate::font::FaceId;
 
 /// The atlas's side, in texels.
@@ -42,6 +42,20 @@ const ATLAS_PX: u32 = 2048;
 /// writer never sets: the mask is drawn from its own rectangle, not from the
 /// atlas's edge.
 const FLAG_BLINK: u16 = 1 << 1;
+
+/// The sprite's rectangle is in the colour atlas, not the coverage one.
+///
+/// One sprite list, two atlases: a second copy of the row and damage bookkeeping
+/// would be a second place for a damaged row to be missed, and the sprite record
+/// already had a flag word.
+const FLAG_COLOUR: u16 = 1 << 2;
+
+/// The colour atlas's side, in texels.
+///
+/// Smaller than the coverage atlas because a colour glyph is a picture of a few
+/// hundred texels with nothing to pack beside it, and four bytes a texel is four
+/// times the memory: 1024 is 4 MiB against the coverage atlas's 4 MiB at 2048.
+const COLOUR_ATLAS_PX: u32 = 1024;
 
 /// The most cells one shaped run may cover.
 ///
@@ -72,6 +86,8 @@ struct Slot {
     /// Its left bearing and its top, in pixels from the pen on the baseline.
     left: i16,
     top: i16,
+    /// Whether the rectangle is in the colour atlas.
+    colour: bool,
 }
 
 /// What a row's shaping said about one column.
@@ -93,6 +109,8 @@ enum Planned {
 #[derive(Debug)]
 pub struct GlyphWriter {
     atlas: GrayAtlas,
+    /// The pictures: an emoji is drawn from here, in its own colours.
+    colour: ColorAtlas,
     /// The slot of each glyph that has one. A glyph that did not fit is not
     /// remembered: the atlas may have room for it after a reset.
     ///
@@ -121,6 +139,7 @@ impl GlyphWriter {
     pub fn new(cell: CellMetrics, size_px: f32) -> Self {
         Self {
             atlas: GrayAtlas::new(ATLAS_PX),
+            colour: ColorAtlas::new(COLOUR_ATLAS_PX),
             slots: HashMap::new(),
             cell,
             size_px,
@@ -166,6 +185,7 @@ impl GlyphWriter {
     /// An empty atlas, and a new generation for it.
     fn recycle_atlas(&mut self) {
         self.atlas.reset();
+        self.colour.reset();
         self.slots.clear();
         self.plans.clear();
         self.generation = self.generation.wrapping_add(1);
@@ -179,6 +199,7 @@ impl GlyphWriter {
     /// The atlas as the text pass takes it.
     pub fn atlas(&self) -> AtlasUpload<'_> {
         AtlasUpload {
+            channels: 1,
             size: self.atlas.size(),
             // The masks are rasterised at the font's own size, so a texel is a
             // pixel and nothing is scaled on the way to the screen.
@@ -188,9 +209,26 @@ impl GlyphWriter {
         }
     }
 
-    /// The atlas's rows are on the GPU; the next frame uploads only new ones.
+    /// The colour atlas, when a picture was rasterised into it.
+    pub fn colour_atlas(&self) -> Option<AtlasUpload<'_>> {
+        if self.colour.is_empty() {
+            return None;
+        }
+        Some(AtlasUpload {
+            channels: 4,
+            size: self.colour.size(),
+            // A colour bitmap is drawn at the size it was rasterised at, so a
+            // texel is a pixel: the same rule as the coverage atlas.
+            scale: 1.0,
+            dirty: self.colour.dirty_rows(),
+            pixels: self.colour.pixels(),
+        })
+    }
+
+    /// The atlases' rows are on the GPU; the next frame uploads only new ones.
     pub fn clear_dirty(&mut self) {
         self.atlas.clear_dirty();
+        self.colour.clear_dirty();
     }
 
     /// Whether the atlas has anything to draw at all.
@@ -211,17 +249,35 @@ impl GlyphWriter {
         let mut retried = false;
         let size_px = self.draw_size(face, glyph_id);
         loop {
-            let mask = crate::font::rasterize_in(face, glyph_id, size_px)?;
-            if let Some(rect) = self.atlas.glyph((face, glyph_id), &mask) {
-                let slot = Slot {
-                    rect,
-                    width: mask.width.min(u16::MAX as u32) as u16,
-                    height: mask.height.min(u16::MAX as u32) as u16,
-                    left: mask.left.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
-                    top: mask.top.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
-                };
-                self.slots.insert(key, slot);
-                return Some(slot);
+            match crate::font::rasterize_image_in(face, glyph_id, size_px)? {
+                crate::font::GlyphImage::Colour(mask) => {
+                    if let Some(packed) = self.colour.glyph((face, glyph_id), &mask) {
+                        let slot = Slot {
+                            rect: packed.rect,
+                            width: mask.width.min(u16::MAX as u32) as u16,
+                            height: mask.height.min(u16::MAX as u32) as u16,
+                            left: mask.left.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+                            top: mask.top.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+                            colour: true,
+                        };
+                        self.slots.insert(key, slot);
+                        return Some(slot);
+                    }
+                }
+                crate::font::GlyphImage::Gray(mask) => {
+                    if let Some(rect) = self.atlas.glyph((face, glyph_id), &mask) {
+                        let slot = Slot {
+                            rect,
+                            width: mask.width.min(u16::MAX as u32) as u16,
+                            height: mask.height.min(u16::MAX as u32) as u16,
+                            left: mask.left.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+                            top: mask.top.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+                            colour: false,
+                        };
+                        self.slots.insert(key, slot);
+                        return Some(slot);
+                    }
+                }
             }
             if retried {
                 return None;
@@ -431,11 +487,16 @@ impl GlyphWriter {
         let left = f32::from(slot.left);
         let top = baseline + f32::from(slot.top);
 
-        let flags = if cell.attributes & super::wire::ATTR_BLINK != 0 {
+        let mut flags = if cell.attributes & super::wire::ATTR_BLINK != 0 {
             FLAG_BLINK
         } else {
             0
         };
+        if slot.colour {
+            // The shader takes this sprite's texels as its own colour, not as
+            // coverage tinted by the cell.
+            flags |= FLAG_COLOUR;
+        }
 
         put_u16(out, 0, slot.rect.x as u16);
         put_u16(out, 2, slot.rect.y as u16);
@@ -773,6 +834,46 @@ mod tests {
             2,
             12.0
         ));
+    }
+
+    const ONE_EMOJI: &[u8] = include_bytes!("../../testdata/one-emoji.ttf");
+
+    #[test]
+    fn a_picture_goes_to_the_colour_atlas_and_a_letter_does_not() {
+        let _fonts = crate::font::test_lock();
+        assert!(crate::font::set_font_from(FONT_BYTES, std::path::Path::new("/nonexistent")));
+        let face = crate::font::add_fallback(ONE_EMOJI, 0).expect("the emoji face");
+        let emoji = crate::font::glyph_in(face, '😀').unwrap();
+        let letter = crate::font::glyph_in(crate::font::PRIMARY, 'A').unwrap();
+
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let picture = writer.slot(face, emoji).expect("the emoji has a picture");
+        let coverage = writer.slot(crate::font::PRIMARY, letter).expect("an A");
+
+        assert!(picture.colour, "an emoji is drawn from the colour atlas");
+        assert!(!coverage.colour, "a letter is coverage, not a picture");
+        let atlas = writer.colour_atlas().expect("the picture's atlas");
+        assert_eq!(atlas.channels, 4, "four bytes a texel");
+    }
+
+    #[test]
+    fn a_picture_sprite_says_which_atlas_it_is_in() {
+        let _fonts = crate::font::test_lock();
+        // No system fonts: the emoji face below must be the one that draws.
+        assert!(crate::font::set_font_from(FONT_BYTES, std::path::Path::new("/nonexistent")));
+        crate::font::add_fallback(ONE_EMOJI, 0).expect("the emoji face");
+
+        let frame = row(&[u32::from('😀')]);
+        let grid = WireGrid::parse(&frame).unwrap();
+        let mut writer = GlyphWriter::new(cell(), 20.0);
+        let mut glyphs = Glyphs::new(&mut writer, &grid);
+        let mut out = [0u8; SPRITE_BYTES];
+
+        let covered = glyphs.write(&mut out, 0, 0, 0);
+
+        assert_eq!(covered, 1, "the emoji drew its cell");
+        let flags = u16::from_le_bytes([out[20], out[21]]);
+        assert_eq!(flags & FLAG_COLOUR, FLAG_COLOUR, "the shader reads the colour atlas");
     }
 
     #[test]

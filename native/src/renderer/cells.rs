@@ -35,6 +35,7 @@
 
 use std::ops::Range;
 
+use crate::renderer::backend::AtlasUpload;
 use crate::renderer::damage::Damage;
 
 /// `u16 column, u16 gridRow, vec4 colour, vec4 underline, vec4 strikethrough,
@@ -89,6 +90,12 @@ pub trait GridSource {
 /// count to keep a row's sprites contiguous while a run occupies the cells it
 /// replaces.
 pub trait SpriteWriter {
+    /// The colour atlas, when the writer has one: the sprites whose flag says
+    /// they are pictures come from here, and the rest from [`Self::atlas`].
+    fn colour_atlas(&self) -> Option<AtlasUpload<'_>> {
+        None
+    }
+
     /// Write one sprite for the cell at `index` into `out` (exactly
     /// [`SPRITE_BYTES`] long). Returns the number of cells it covers.
     fn write(&mut self, out: &mut [u8], index: u32, column: u32, grid_row: i32) -> u32;

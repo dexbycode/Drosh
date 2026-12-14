@@ -73,7 +73,13 @@ impl<B: Backend> Renderer<B> {
             // The atlas the writer filled this frame, taken after the sprites
             // were built: a glyph that was rasterised for this frame is in it.
             let atlas = writer.atlas();
-            let report = backend.draw(Pass::Text { cells, upload: upload.clone(), atlas })?;
+            let colour = writer.colour_atlas();
+            let report = backend.draw(Pass::Text {
+                cells,
+                upload: upload.clone(),
+                atlas,
+                colour,
+            })?;
             result.glyphs = report.drawn;
             result.uploaded_bytes = upload.len();
             result.add(report);
@@ -81,9 +87,6 @@ impl<B: Backend> Renderer<B> {
 
         result.add(backend.draw(Pass::Images { layer: ImageLayer::AboveText })?);
 
-        if state.color_glyphs {
-            result.add(backend.draw(Pass::ColorGlyphs)?);
-        }
         if let Some(cursor) = &state.cursor {
             result.add(backend.draw(Pass::Cursor { cursor })?);
         }

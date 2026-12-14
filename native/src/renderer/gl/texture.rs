@@ -88,8 +88,13 @@ impl Texture {
 
     /// Make this the texture unit 0 reads.
     pub fn bind(&self) {
+        self.bind_to(0);
+    }
+
+    /// Make this the texture the given unit reads.
+    pub fn bind_to(&self, unit: u32) {
         unsafe {
-            self.gl.active_texture(glow::TEXTURE0);
+            self.gl.active_texture(glow::TEXTURE0 + unit);
             self.gl.bind_texture(glow::TEXTURE_2D, Some(self.id));
         }
     }
