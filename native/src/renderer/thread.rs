@@ -59,6 +59,9 @@ pub trait Target: Send + 'static {
     /// The font changed to `size_px`: every sprite has to be built again.
     fn rebuild(&mut self, size_px: f32) -> Result<(), Self::Error>;
 
+    /// Ligatures are on or off: every row is shaped again.
+    fn ligatures(&mut self, enabled: bool) -> Result<(), Self::Error>;
+
     /// The values a frame is drawn with changed.
     fn set_state(&mut self, state: State) -> Result<(), Self::Error>;
 
@@ -208,6 +211,9 @@ fn run<T: Target>(mut target: T, shared: Arc<Shared>, health: Health) {
             Message::Rebuild(size_px) => {
                 report(&health, target.rebuild(size_px), "rebuild")
             }
+            Message::Ligatures(enabled) => {
+                report(&health, target.ligatures(enabled), "ligatures")
+            }
             Message::State(state) => report(&health, target.set_state(state), "set state"),
             Message::SurfaceLost => report(&health, target.surface_lost(), "surface lost"),
         }
@@ -263,6 +269,11 @@ mod tests {
 
         fn rebuild(&mut self, _size_px: f32) -> Result<(), Self::Error> {
             self.record("rebuild");
+            Ok(())
+        }
+
+        fn ligatures(&mut self, _enabled: bool) -> Result<(), Self::Error> {
+            self.record("ligatures");
             Ok(())
         }
 
@@ -335,6 +346,18 @@ mod tests {
         // The draw is last, so it paints the palette and the font that were sent
         // before it rather than the ones from the frame before.
         assert_eq!(*log.lock().unwrap(), vec!["resize", "state", "rebuild", "draw", "present"]);
+    }
+
+    #[test]
+    fn a_ligature_toggle_reaches_the_renderer_before_the_next_draw() {
+        let log = calls();
+        let thread = RenderThread::spawn(Counter::new(&log)).unwrap();
+
+        thread.post(Message::Ligatures(false));
+        thread.post(Message::Draw);
+        thread.join();
+
+        assert_eq!(*log.lock().unwrap(), vec!["ligatures", "draw", "present"]);
     }
 
     #[test]

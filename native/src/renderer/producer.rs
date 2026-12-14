@@ -81,6 +81,16 @@ impl Producer {
         self.renderer.rebuild();
     }
 
+    /// Whether adjacent cells may shape into the font's ligatures.
+    ///
+    /// The setting lives in the font, which every renderer shapes through, so
+    /// the switch is thrown there and kept here only as a rebuild: a row shaped
+    /// with the old answer is a row that has to be shaped again.
+    pub fn ligatures(&mut self, enabled: bool) {
+        crate::font::set_ligatures(enabled);
+        self.renderer.rebuild();
+    }
+
     /// The app's own settings: the surface colour, the cursor.
     pub fn state(&mut self) -> &mut State {
         self.renderer.state()

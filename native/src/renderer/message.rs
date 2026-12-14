@@ -52,6 +52,13 @@ pub enum Message {
     /// separately could read the new font with the old size, which is a screen
     /// of glyphs at one scale and cells at another.
     Rebuild(f32),
+    /// Whether adjacent cells may shape into the font's ligatures.
+    ///
+    /// The setting is a fact about the font, not about a cell: every row is
+    /// shaped again with the new answer. It carries no size, because the size
+    /// did not change and a ligature toggled at the wrong size is a screen of
+    /// glyphs at one scale and cells at another.
+    Ligatures(bool),
     /// The values a frame is drawn with: the surface colour, the cursor, the
     /// bell. Sent as one message because they are read as one picture, and a
     /// cursor drawn in the old colour on the new background is a torn frame like
@@ -75,6 +82,7 @@ impl Message {
         match self {
             Self::Resize(_) => "resize",
             Self::Rebuild(_) => "rebuild",
+            Self::Ligatures(_) => "ligatures",
             Self::State(_) => "state",
             Self::SurfaceLost => "surface lost",
             Self::Draw => "draw",
@@ -122,6 +130,12 @@ impl Mailbox {
         // twice.
         if message == Message::Draw && self.queue.back() == Some(&Message::Draw) {
             return false;
+        }
+
+        // One answer per question: only the newest toggle is still true, so the
+        // older one goes before the queue fills with them.
+        if let Message::Ligatures(_) = message {
+            self.queue.retain(|waiting| !matches!(waiting, Message::Ligatures(_)));
         }
 
         if self.queue.len() >= self.capacity && !self.make_room() {
@@ -189,6 +203,16 @@ mod tests {
 
         assert_eq!(mailbox.len(), 1);
         assert_eq!(mailbox.dropped(), 0, "a folded draw is not a lost message");
+    }
+
+    #[test]
+    fn only_the_newest_ligature_answer_is_kept() {
+        let mut mailbox = Mailbox::new();
+        mailbox.push(Message::Ligatures(true));
+        mailbox.push(Message::Ligatures(false));
+
+        assert_eq!(mailbox.len(), 1, "the first answer is not true any more");
+        assert_eq!(mailbox.pop(), Some(Message::Ligatures(false)));
     }
 
     #[test]
