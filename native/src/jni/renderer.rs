@@ -215,13 +215,14 @@ impl Target for SurfaceTarget {
         self.lost = false;
         let previous = self.window;
         self.window = window;
+        let size = self.size;
         let producer = self.gl()?;
         // The new window is attached before the old one is released: EGL's own
         // surface still names the old window until the attach destroys it, and
         // releasing an `ANativeWindow` under a live EGL surface is a driver
         // crash rather than an error.
         unsafe { producer.attach(window as *mut c_void)? };
-        producer.resize(self.size)?;
+        producer.resize(size)?;
         if previous != 0 && previous != window {
             unsafe { ANativeWindow_release(previous as *mut c_void) };
         }
