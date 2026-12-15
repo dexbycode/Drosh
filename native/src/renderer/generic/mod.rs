@@ -114,6 +114,8 @@ pub struct Renderer<B: Backend> {
     /// as they are and the text pass runs without the row walk that builds
     /// them.
     text_dirty: bool,
+    /// The pictures a program drew, and their pixels.
+    images: crate::renderer::images::ImageStore,
     /// The graphics API.
     backend: B,
 }
@@ -129,6 +131,7 @@ impl<B: Backend> Renderer<B> {
             rebuild_all: true,
             content_dirty: true,
             text_dirty: false,
+            images: Default::default(),
             // The first draw therefore builds every row, whether the caller
             // marked it or not.
             backend,
@@ -153,6 +156,11 @@ impl<B: Backend> Renderer<B> {
     /// The backend, for a call the renderer does not own.
     pub fn backend(&self) -> &B {
         &self.backend
+    }
+
+    /// The pictures a program drew, to be replaced by the frame's own.
+    pub fn images_mut(&mut self) -> &mut crate::renderer::images::ImageStore {
+        &mut self.images
     }
 
     /// The backend, to be changed.

@@ -127,6 +127,8 @@ pub enum Pass<'a> {
     Images {
         /// Which layer's pictures.
         layer: ImageLayer,
+        /// Every picture of the frame, in paint order.
+        images: &'a [super::images::ImageDraw],
     },
     /// The cell backgrounds and their decoration rules.
     Backgrounds {

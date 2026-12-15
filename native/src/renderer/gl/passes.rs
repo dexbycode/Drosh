@@ -14,7 +14,7 @@
 //! | text | drawn: one instanced quad per sprite, from the glyph atlas |
 //! | cursor | drawn: one quad, filled or hollow |
 //! | bell | drawn: the surface triangle, in the flash colour |
-//! | pictures | nothing: the program's textures are not ported yet |
+//! | pictures | drawn: one quad per placement, from a texture per picture |
 //!
 //! A pass that cannot draw says so where it can: the text pass refuses when it
 //! has sprites but no atlas, because a frame of glyphs drawn from an unbound
@@ -40,7 +40,8 @@ use super::sampler::Sampler;
 use super::shaders::{self, Attributes, Uniforms};
 use super::texture::{Format, Texture};
 use crate::font::atlas::Rect;
-use crate::renderer::backend::{AtlasUpload, Options, Pass, PassReport};
+use crate::renderer::backend::{AtlasUpload, ImageLayer, Options, Pass, PassReport};
+use crate::renderer::images::{ImageDraw, ImageTexture};
 use crate::renderer::cells::{Cells, BACKGROUND_BYTES, SPRITE_BYTES};
 use crate::renderer::damage::Damage;
 use crate::renderer::size::SizeInfo;
@@ -80,6 +81,16 @@ pub struct Passes {
     colour_texture: Option<Texture>,
     /// The function table, for the objects made after `new`.
     gl: Arc<glow::Context>,
+    /// The pictures a program drew.
+    pictures: Pipeline,
+    /// One quad per picture, rewritten for each placement.
+    picture_buffer: Buffer,
+    /// The quad's layout: the destination rectangle and the source rectangle.
+    picture_array: VertexArray,
+    /// How a picture is read: sharp, clamped at its edge.
+    picture_sampler: Sampler,
+    /// One texture per (image id, generation).
+    picture_textures: std::collections::HashMap<(u32, u64), Texture>,
 }
 
 impl Passes {
@@ -124,6 +135,16 @@ impl Passes {
         let atlas_sampler = Sampler::atlas(gl)?;
         let empty_array = VertexArray::new(gl)?;
 
+        // The pictures: two vec4 per vertex — where it goes and what part of
+        // the texture it shows — and the same four corners for all of them.
+        let pictures = Pipeline::new(gl, &shaders::IMAGE)?;
+        let picture_buffer = Buffer::new(gl, glow::ARRAY_BUFFER)?;
+        let picture_array = VertexArray::new(gl)?;
+        picture_buffer.bind();
+        picture_array.float(0, 4, glow::FLOAT, false, 32, 0);
+        picture_array.float(1, 4, glow::FLOAT, false, 32, 16);
+        let picture_sampler = Sampler::picture(gl)?;
+
         // The terminal draws over its own background, and a transparent background
         // has to let the picture behind it through: one blend function for every
         // pass, set once with the context.
@@ -151,6 +172,11 @@ impl Passes {
             atlas_sampler,
             colour_texture: None,
             gl: Arc::clone(gl),
+            pictures,
+            picture_buffer,
+            picture_array,
+            picture_sampler,
+            picture_textures: std::collections::HashMap::new(),
         })
     }
 
@@ -170,8 +196,7 @@ impl Passes {
                 self.text(gl, options, cells, &upload, atlas, colour)
             }
             Pass::Bell { alpha, colour } => Ok(self.bell(gl, colour, alpha, &uniforms)),
-            // The program for this one exists; the data to draw it does not yet.
-            Pass::Images { .. } => Ok(PassReport::default()),
+            Pass::Images { layer, images } => self.images(gl, layer, images, &uniforms),
         }
     }
 
@@ -182,6 +207,75 @@ impl Passes {
             ..SizeInfo::new(options.width, options.height, options.cell)
         };
         shaders::uniforms_for(&Attributes { size, ..Attributes::default() })
+    }
+
+    /// One quad per picture of one layer.
+    ///
+    /// The pixels go up once per (image, generation): a frame that moves a
+    /// picture only rewrites the quad's rectangle. A picture whose part is
+    /// outside the surface is clipped by the projection — the quad is simply
+    /// outside the clip volume, or cut by it.
+    fn images(
+        &mut self,
+        gl: &glow::Context,
+        layer: ImageLayer,
+        images: &[ImageDraw],
+        uniforms: &Uniforms,
+    ) -> Result<PassReport, GlError> {
+        let mut draw_calls = 0;
+        let mut drawn = 0;
+        for image in images.iter().filter(|image| image.layer == layer) {
+            let key = (image.id, image.generation);
+            if !self.picture_textures.contains_key(&key) {
+                let texture = self.upload_picture(&image.texture)?;
+                self.picture_textures.insert(key, texture);
+            }
+
+            // Four vertices, the same pair of rectangles: the vertex shader
+            // takes the corner from gl_VertexID.
+            let mut quad = [0f32; 32];
+            for vertex in 0..4 {
+                quad[vertex * 8..vertex * 8 + 4].copy_from_slice(&image.rect);
+                quad[vertex * 8 + 4..vertex * 8 + 8].copy_from_slice(&image.source);
+            }
+            // SAFETY: `quad` is 32 f32, 128 bytes, and the slice borrows it
+            // only for the call.
+            let bytes: &[u8] =
+                unsafe { std::slice::from_raw_parts(quad.as_ptr() as *const u8, 128) };
+            self.picture_buffer.upload(bytes);
+
+            self.pictures.bind();
+            self.pictures.apply(uniforms);
+            self.picture_buffer.bind();
+            self.picture_array.bind();
+            if let Some(texture) = self.picture_textures.get(&key) {
+                texture.bind();
+            }
+            self.picture_sampler.bind(0);
+            unsafe { gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4) };
+            draw_calls += 1;
+            drawn += 1;
+        }
+        Ok(PassReport { draw_calls, drawn })
+    }
+
+    /// Make the GPU texture for one picture and send its pixels.
+    fn upload_picture(&self, source: &ImageTexture) -> Result<Texture, GlError> {
+        let mut texture =
+            Texture::new(&self.gl, source.width.max(1), source.height.max(1), Format::Rgba)?;
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            width: source.width.max(1),
+            height: source.height.max(1),
+        };
+        if rect.right() <= source.width.max(1)
+            && rect.bottom() <= source.height.max(1)
+            && source.pixels.len() == 4 * source.width as usize * source.height as usize
+        {
+            texture.upload(rect, &source.pixels)?;
+        }
+        Ok(texture)
     }
 
     /// The terminal's own background, over the whole surface.

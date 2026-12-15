@@ -39,6 +39,7 @@ pub mod wire_grid;
 pub mod frame;
 #[cfg(feature = "engine")]
 pub mod image;
+pub mod images;
 #[cfg(feature = "engine")]
 pub mod row;
 // The snapshot takes the frame's flat buffer and gives back pixels, so it needs
