@@ -22,7 +22,7 @@ impl<B: Backend> Renderer<B> {
         source: &impl GridSource,
         writer: &mut impl SpriteWriter,
     ) -> Result<DrawResult, B::Error> {
-        let Self { state, cells, damage, rebuild_all, content_dirty, text_dirty, backend } = self;
+        let Self { state, cells, damage, rebuild_all, content_dirty, text_dirty, images, backend } = self;
 
         // The grid and the damage array follow each other: a row that exists in
         // one and not the other is a row drawn from whatever was left in it.
@@ -67,9 +67,9 @@ impl<B: Backend> Renderer<B> {
         result.add(backend.draw(Pass::Surface { colour: state.surface })?);
 
         // Ghostty's picture layers, around the passes they belong between.
-        result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowBackground })?);
+        result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowBackground, images: images.draws() })?);
         result.add(backend.draw(Pass::Backgrounds { cells, damage })?);
-        result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowText })?);
+        result.add(backend.draw(Pass::Images { layer: ImageLayer::BelowText, images: images.draws() })?);
 
         if text {
             let upload = cells.sprite_upload();
@@ -88,7 +88,7 @@ impl<B: Backend> Renderer<B> {
             result.add(report);
         }
 
-        result.add(backend.draw(Pass::Images { layer: ImageLayer::AboveText })?);
+        result.add(backend.draw(Pass::Images { layer: ImageLayer::AboveText, images: images.draws() })?);
 
         if let Some(cursor) = &state.cursor {
             result.add(backend.draw(Pass::Cursor { cursor })?);

@@ -31,17 +31,6 @@ pub struct ImageDraw {
     pub z: i32,
 }
 
-impl ImageLayer {
-    /// Where the layer sits, low to high.
-    fn rank(self) -> u8 {
-        match self {
-            Self::BelowBackground => 0,
-            Self::BelowText => 1,
-            Self::AboveText => 2,
-        }
-    }
-}
-
 /// Put the pictures in the order they are painted.
 ///
 /// Layer first, then z, and the sort is stable so two pictures that agree on both

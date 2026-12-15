@@ -229,7 +229,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
     let capacity = env.get_direct_buffer_capacity(&buffer).unwrap_or(0);
     let address = env.get_direct_buffer_address(&buffer).ok();
     session
-        .with_frame(|bytes| {
+        .with_frame(|bytes, _images| {
             let Some(address) = address else {
                 return -1;
             };

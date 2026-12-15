@@ -1780,7 +1780,7 @@ impl SessionHandle {
     /// the row iteration that follows it work on the render state's own
     /// memory, and the terminal is free to be written to while they run.
     pub fn render_frame(&self) -> Option<Vec<u8>> {
-        self.with_frame(|bytes| bytes.to_vec())
+        self.with_frame(|bytes, _images| bytes.to_vec())
     }
 
     /// The last screenful as a PNG, for the session grid's card.
@@ -1797,7 +1797,7 @@ impl SessionHandle {
     /// Blocking: this is a frame iteration plus, when the screen changed, a
     /// rasterization. Callers off the main thread only.
     pub fn snapshot_png(&self, max_width: u32) -> Option<Vec<u8>> {
-        self.with_frame(|frame| {
+        self.with_frame(|frame, _images| {
             let key = preview_key(frame, max_width);
             {
                 let cache = self
@@ -1834,17 +1834,24 @@ impl SessionHandle {
     /// The terminal's lock is held for the begin phase only. The end phase and
     /// the row iteration that follows it work on the render state's own
     /// memory, and the terminal is free to be written to while they run.
-    pub fn with_frame<R>(&self, f: impl FnOnce(&[u8]) -> R) -> Option<R> {
+    /// The second slice is the frame's pictures, in the same wire format
+    /// `NativeSession.images` returns. It is read here, with the terminal's
+    /// lock held, because the engine's pixels are only valid until the next
+    /// write to the terminal.
+    pub fn with_frame<R>(&self, f: impl FnOnce(&[u8], &[u8]) -> R) -> Option<R> {
         let session = self.lock();
         let mut frames = self.frames_lock();
         if frames.begin_update().is_err() {
             return None;
         }
+        // The pictures need the terminal's lock for their pixels, so they are
+        // read before the lock is let go; the frame bytes come after it.
+        let images = frames.images();
         // The terminal is free again. Everything below is the renderer's own
         // work and does not need it.
         drop(session);
         match frames.end_update() {
-            Ok(bytes) => Some(f(bytes)),
+            Ok(bytes) => Some(f(bytes, &images)),
             Err(error) => {
                 log::debug!("drosh-native: no frame: {error:?}");
                 None

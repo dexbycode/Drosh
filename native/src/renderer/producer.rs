@@ -251,7 +251,7 @@ impl Producer {
         // `with_frame` answers `None` when the engine has no grid yet — a
         // surface that arrived before the first layout. That is not a failure:
         // there is nothing to draw and the next draw will have it.
-        match session.with_frame(|bytes| self.frame(bytes, options)) {
+        match session.with_frame(|bytes, images| self.frame(bytes, images, options)) {
             Some(result) => result,
             None => Ok(DrawResult::default()),
         }
@@ -269,7 +269,12 @@ impl Producer {
     }
 
     /// One frame, from the engine's own bytes.
-    fn frame(&mut self, bytes: &[u8], options: Options) -> Result<DrawResult, GlError> {
+    fn frame(
+        &mut self,
+        bytes: &[u8],
+        images: &[u8],
+        options: Options,
+    ) -> Result<DrawResult, GlError> {
         let Some(grid) = WireGrid::parse(bytes) else {
             return Ok(DrawResult::default());
         };
@@ -294,6 +299,12 @@ impl Producer {
             self.renderer.rebuild();
         }
         self.glyphs.set_cell(cell);
+
+        // The pictures a program drew: where they are and, when new, their
+        // pixels. A frame whose pictures changed is a frame to draw again.
+        if self.renderer.images_mut().update(images, cell) {
+            self.renderer.redraw();
+        }
 
         // The cursor is the frame's answer, not the app's: the app does not
         // parse frames any more, so the engine's own five values are the only
