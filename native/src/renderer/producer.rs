@@ -302,7 +302,7 @@ impl Producer {
 
         // The pictures a program drew: where they are and, when new, their
         // pixels. A frame whose pictures changed is a frame to draw again.
-        if self.renderer.images_mut().update(images, cell) {
+        if self.renderer.images_mut().update_clipped(images, cell, Some((options.width, options.height))) {
             self.renderer.redraw();
         }
 
