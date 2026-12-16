@@ -71,6 +71,16 @@ impl ImageStore {
     /// Answers true when the pictures on screen changed, so the frame has to
     /// be drawn again.
     pub fn update(&mut self, bytes: &[u8], cell: CellMetrics) -> bool {
+        self.update_clipped(bytes, cell, None)
+    }
+
+    /// Like [`ImageStore::update`], but clips each picture to the surface.
+    pub fn update_clipped(
+        &mut self,
+        bytes: &[u8],
+        cell: CellMetrics,
+        surface: Option<(u32, u32)>,
+    ) -> bool {
         let mut at = 0usize;
         let Some(count) = read_u32(bytes, &mut at) else {
             return false;
@@ -107,6 +117,45 @@ impl ImageStore {
 
             let image_w = texture.width.max(1) as f32;
             let image_h = texture.height.max(1) as f32;
+            let x = p.col as f32 * cell.width + p.offset_x as f32;
+            let y = p.row as f32 * cell.height + p.offset_y as f32;
+            let w = p.width as f32;
+            let h = p.height as f32;
+            let mut rect = [x, y, w, h];
+            let mut source = [
+                p.src_x as f32 / image_w,
+                p.src_y as f32 / image_h,
+                p.src_width as f32 / image_w,
+                p.src_height as f32 / image_h,
+            ];
+            if let Some((sw, sh)) = surface {
+                if sw == 0 || sh == 0 || w <= 0.0 || h <= 0.0 {
+                    continue;
+                }
+                // Source pixels are clamped to their own image rectangle too.
+                let rect_w = p.src_width as f32;
+                let rect_h = p.src_height as f32;
+                let left = x.max(0.0).min(sw as f32);
+                let top = y.max(0.0).min(sh as f32);
+                let right = (x + w).min(sw as f32).max(0.0);
+                let bottom = (y + h).min(sh as f32).max(0.0);
+                if right <= left || bottom <= top {
+                    continue;
+                }
+                let fw = (right - left) / w;
+                let fh = (bottom - top) / h;
+                rect = [left, top, right - left, bottom - top];
+                if rect_w > 0.0 && rect_h > 0.0 {
+                    let frac_u = (left - x) / w;
+                    let frac_v = (top - y) / h;
+                    source = [
+                        (p.src_x as f32 + frac_u * rect_w) / image_w,
+                        (p.src_y as f32 + frac_v * rect_h) / image_h,
+                        rect_w * fw / image_w,
+                        rect_h * fh / image_h,
+                    ];
+                }
+            }
             draws.push(ImageDraw {
                 id: p.id,
                 generation: p.generation,
@@ -116,18 +165,8 @@ impl ImageStore {
                     _ => ImageLayer::AboveText,
                 },
                 z: p.z,
-                rect: [
-                    p.col as f32 * cell.width + p.offset_x as f32,
-                    p.row as f32 * cell.height + p.offset_y as f32,
-                    p.width as f32,
-                    p.height as f32,
-                ],
-                source: [
-                    p.src_x as f32 / image_w,
-                    p.src_y as f32 / image_h,
-                    p.src_width as f32 / image_w,
-                    p.src_height as f32 / image_h,
-                ],
+                rect,
+                source,
                 texture,
             });
         }
