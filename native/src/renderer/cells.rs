@@ -81,6 +81,10 @@ pub trait GridSource {
     fn first_row_y(&self) -> i32;
     /// The background record of the cell at `index` (`row * columns + column`).
     fn background(&self, index: u32) -> CellRecord;
+    /// The cell's resolved foreground, used to invert the block cursor cell.
+    fn foreground(&self, _index: u32) -> u32 { 0 }
+    /// 1 narrow, 2 wide, 0 spacer tail.
+    fn cell_width(&self, _index: u32) -> u8 { 1 }
 }
 
 /// Writes one sprite into a 24-byte record.
@@ -116,6 +120,9 @@ pub trait SpriteWriter {
     fn generation(&self) -> u64 {
         0
     }
+
+    /// Tell the writer which cells the block cursor inverts.
+    fn set_cursor(&mut self, _cursor: Option<crate::renderer::generic::cursor::Cursor>, _columns: u32) {}
 }
 
 /// The cell buffers of one frame.
