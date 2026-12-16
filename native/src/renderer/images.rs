@@ -222,15 +222,22 @@ impl Parsed {
             let raw = &bytes[*at..*at + data_len];
             *at += data_len;
             // The GPU wants RGBA; an RGB picture gets its alpha filled in here.
+            // The length must match the picture's own pixel count: a short or
+            // overlong payload would otherwise be unpacked into a texture of
+            // the wrong shape, or read past its logical end.
+            let pixels = image_width as usize * image_height as usize;
+            if pixels == 0 {
+                return None;
+            }
             let rgba = match format {
-                0 if raw.len() % 3 == 0 => {
-                    let mut out = Vec::with_capacity(raw.len() / 3 * 4);
+                0 if raw.len() == pixels * 3 => {
+                    let mut out = Vec::with_capacity(pixels * 4);
                     for px in raw.chunks_exact(3) {
                         out.extend_from_slice(&[px[0], px[1], px[2], 0xff]);
                     }
                     out
                 }
-                1 => raw.to_vec(),
+                1 if raw.len() == pixels * 4 => raw.to_vec(),
                 _ => return None,
             };
             Some(rgba)

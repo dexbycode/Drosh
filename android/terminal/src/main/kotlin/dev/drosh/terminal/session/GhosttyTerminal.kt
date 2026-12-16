@@ -301,7 +301,7 @@ class GhosttyTerminal(context: Context) : TerminalEngine {
         if (text.length > PASTE_LIMIT) {
             Log.w(TAG, "paste truncated to $PASTE_LIMIT characters")
         }
-        write(text.take(PASTE_LIMIT).toByteArray(Charsets.UTF_8))
+        session?.paste(text.take(PASTE_LIMIT))
     }
 
     /**
@@ -374,6 +374,10 @@ class GhosttyTerminal(context: Context) : TerminalEngine {
     override fun focus() {
         view.requestFocus()
         view.requestKeyboard()
+    }
+
+    override fun notifyFocus(focused: Boolean) {
+        session?.notifyFocus(focused)
     }
 
     override fun hasViewFocus(): Boolean = view.hasFocus()

@@ -6,7 +6,7 @@
 //! header and the cells are one snapshot.
 //!
 //! ```text
-//! header (80 bytes, little-endian)
+//! header (84 bytes, little-endian)
 //!   0  u32  magic          'DRSH'
 //!   4  u16  version
 //!   6  u16  header_bytes
@@ -25,8 +25,8 @@
 //!  36  u32  cell_stride
 //!  40  u32  cells_bytes
 //!  44  u32  cursor_color  R,G,B,A little-endian
-//!  46  i16  first_row_y   the first captured row's viewport row
 //!  48  u8x32 dirty_rows   one bit per captured row: the row changed
+//!  80  i16  first_row_y   the first captured row's viewport row
 //! ```
 //!
 //! Cells follow: `cell_count` records of `cell_stride` bytes, row-major.
@@ -47,9 +47,9 @@
 //! with a colour and a glyph; it does not decide what a colour means.
 
 pub const MAGIC: u32 = 0x4853_5244; // 'DRSH' little-endian
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 
-pub const HEADER_BYTES: usize = 80;
+pub const HEADER_BYTES: usize = 84;
 pub const CELL_BYTES: usize = 20;
 
 /// How many rows the dirty bitmap can name.

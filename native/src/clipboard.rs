@@ -251,3 +251,64 @@ unsafe fn reply(
     answer.remember = false;
     answer_fn(write as *const _, &answer);
 }
+
+/// `ClipboardSink.read(): String` — the clipboard text, or null when refused.
+const READ_METHOD: &str = "read";
+const READ_SIGNATURE: &str = "()Ljava/lang/String;";
+
+/// Read the clipboard text through the Kotlin sink.
+fn read_text() -> Option<String> {
+    let bridge = BRIDGE.get()?;
+    let mut env = bridge.vm.attach_current_thread().ok()?;
+    let result = env
+        .call_static_method(&bridge.sink, READ_METHOD, READ_SIGNATURE, &[])
+        .ok()?;
+    match result.l() {
+        Ok(object) if !object.is_null() => {
+            let text: String = env.get_string(&object.into()).ok()?.into();
+            Some(text)
+        }
+        _ => None,
+    }
+}
+
+/// The engine's `GHOSTTY_TERMINAL_OPT_CLIPBOARD_READ` callback (OSC 52 `?`).
+///
+/// # Safety
+/// Called by the engine during a VT write; `read` is borrowed for this call.
+pub unsafe extern "C" fn on_clipboard_read(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+    read: *const ghostty::GhosttyClipboardRead,
+) {
+    let Some(read) = read.as_ref() else {
+        return;
+    };
+    if read.size < std::mem::size_of::<ghostty::GhosttyClipboardRead>() {
+        return;
+    }
+    let Some(reply_fn) = read.reply else {
+        return;
+    };
+    let Some(text) = read_text() else {
+        return;
+    };
+    let mime = b"text/plain";
+    let contents = [ghostty::GhosttyClipboardContent {
+        mime: ghostty::GhosttyString {
+            ptr: mime.as_ptr() as *const std::ffi::c_char,
+            len: mime.len(),
+        },
+        data: ghostty::GhosttyString {
+            ptr: text.as_ptr() as *const std::ffi::c_char,
+            len: text.len(),
+        },
+    }];
+    let mut reply: ghostty::GhosttyClipboardReadReply = std::mem::zeroed();
+    reply.size = std::mem::size_of::<ghostty::GhosttyClipboardReadReply>();
+    reply.result = ghostty::GhosttyClipboardReadResult_GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS;
+    reply.contents = contents.as_ptr();
+    reply.contents_len = contents.len();
+    reply.remember = false;
+    reply_fn(read as *const _, &reply as *const _);
+}

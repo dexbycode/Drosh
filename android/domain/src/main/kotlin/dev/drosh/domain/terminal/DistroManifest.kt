@@ -40,6 +40,8 @@ data class DistroManifest(
      * before the first byte.
      */
     val isInstallable: Boolean = false,
+    /** The package sources the guest is provisioned with, one line each. */
+    val repositories: List<String> = emptyList(),
 ) {
     companion object {
         /** Ubuntu 24.04 LTS, the arm64 cloud image the installer pins. */
@@ -50,6 +52,11 @@ data class DistroManifest(
             downloadBytes = 216_215_656,
             installedBytes = 1_093_727_131,
             isInstallable = true,
+            repositories = listOf(
+                "deb http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse",
+                "deb http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse",
+                "deb http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse",
+            ),
         )
 
         /** Debian 12 (bookworm), arm64 generic cloud image. */

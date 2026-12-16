@@ -200,7 +200,7 @@ class ChrootNgRunner(
             // does when it runs the same command by hand.
             cwd = rootfsDir.parentFile?.absolutePath ?: rootfsPath,
             // Only TERM crosses over; chroot-ng builds the rest itself.
-            environment = listOf("TERM=xterm-256color"),
+            environment = listOf("TERM=xterm-ghostty", "COLORTERM=truecolor"),
         )
     }
 

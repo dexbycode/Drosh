@@ -42,6 +42,7 @@ const DEFAULT_SCROLLBACK_LINES: u64 = 10_000;
 /// bytes; sixty-four covers every format the engine can produce with room to
 /// spare, and a short answer is refused by the caller rather than truncated.
 pub(crate) const MOUSE_BUFFER_LEN: usize = 64;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::block::BlockRecorder;
@@ -293,6 +294,126 @@ pub struct Session {
     /// The icon name the program set with `OSC 1`, if it set one.
     icon_name: Option<String>,
     icon: IconScanner,
+    /// Bytes the terminal wants written back to the PTY (DA, DSR, colour
+    /// queries, kitty keyboard answers). The engine callback runs while the
+    /// VT stream is parsed, so it appends here and the caller drains it.
+    pending_writes: Box<CallbackState>,
+}
+
+/// Shared state the engine callbacks read and write on the reader thread.
+struct CallbackState {
+    writes: Mutex<Vec<u8>>,
+    held: AtomicBool,
+    resets: AtomicU32,
+}
+
+/// Synchronized output (mode 2026) holds and releases the renderer.
+unsafe extern "C" fn on_render_hold(
+    _terminal: ghostty::GhosttyTerminal,
+    userdata: *mut c_void,
+    held: bool,
+) {
+    if userdata.is_null() {
+        return;
+    }
+    let state = &*(userdata as *const CallbackState);
+    state.held.store(held, Ordering::Release);
+}
+
+unsafe extern "C" fn on_title_changed(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+) {}
+
+unsafe extern "C" fn on_pwd_changed(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+) {}
+
+unsafe extern "C" fn on_reset(
+    _terminal: ghostty::GhosttyTerminal,
+    userdata: *mut c_void,
+) {
+    if !userdata.is_null() {
+        let state = &*(userdata as *const CallbackState);
+        state.resets.fetch_add(1, Ordering::Release);
+    }
+}
+
+unsafe extern "C" fn on_progress_report(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+    _report: *const ghostty::GhosttyTerminalProgressReport,
+) {}
+
+unsafe extern "C" fn on_program_status(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+    _report: *const ghostty::GhosttyTerminalProgramStatus,
+) {}
+
+unsafe extern "C" fn on_unknown_sequence(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+    _sequence: *const ghostty::GhosttyTerminalUnknownSequence,
+) {}
+
+unsafe extern "C" fn on_resize_window(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+    _request: *const ghostty::GhosttyTerminalResizeWindow,
+) {}
+
+unsafe extern "C" fn on_color_scheme(
+    _terminal: ghostty::GhosttyTerminal,
+    _userdata: *mut c_void,
+    out_scheme: *mut ghostty::GhosttyColorScheme,
+) -> bool {
+    if out_scheme.is_null() {
+        return false;
+    }
+    *out_scheme = ghostty::GhosttyColorScheme_GHOSTTY_COLOR_SCHEME_DARK;
+    true
+}
+
+/// The paste reader for `paste_text`: one text/plain representation.
+unsafe extern "C" fn paste_reader(
+    userdata: *mut c_void,
+    _mime: ghostty::GhosttyString,
+    writer: ghostty::GhosttyWriter,
+) -> bool {
+    if userdata.is_null() {
+        return false;
+    }
+    // `userdata` is a pointer to a (ptr, len) pair, packed as two words.
+    let parts = &*(userdata as *const PastedBytes);
+    let data = std::slice::from_raw_parts(parts.ptr, parts.len);
+    if let Some(write) = writer.write {
+        return write(writer.userdata, data.as_ptr(), data.len());
+    }
+    false
+}
+
+struct PastedBytes {
+    ptr: *const u8,
+    len: usize,
+}
+
+/// The engine's `GHOSTTY_TERMINAL_OPT_WRITE_PTY` callback. `userdata` is the
+/// session's pending-write queue.
+unsafe extern "C" fn on_write_pty(
+    _terminal: ghostty::GhosttyTerminal,
+    userdata: *mut c_void,
+    data: *const u8,
+    len: usize,
+) {
+    if userdata.is_null() || data.is_null() || len == 0 {
+        return;
+    }
+    let state = &*(userdata as *const CallbackState);
+    if let Ok(mut bytes) = state.writes.lock() {
+        bytes.extend_from_slice(std::slice::from_raw_parts(data, len));
+    }
 }
 
 /// One rendered preview, keyed by the frame it was drawn from.
@@ -335,6 +456,13 @@ impl Session {
         // in place before a program can send a PNG, and every session gets it.
         crate::png::install();
 
+        let pending_writes: Box<CallbackState> = Box::new(CallbackState {
+            writes: Mutex::new(Vec::new()),
+            held: AtomicBool::new(false),
+            resets: AtomicU32::new(0),
+        });
+        let pending_ptr = (&*pending_writes as *const CallbackState) as *mut c_void;
+
         // The clipboard write effect: OSC 52, iTerm2's OSC 1337 Copy, and the
         // kitty clipboard protocol (OSC 5522). The engine hands each request to
         // the callback while the bytes are being parsed — which is here, on the
@@ -343,6 +471,72 @@ impl Session {
         // sink's decision, not the engine's, so the effect is installed on every
         // terminal and the sink refuses by default.
         let _ = unsafe {
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_USERDATA,
+                pending_ptr,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_WRITE_PTY,
+                on_write_pty as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_RENDER_HOLD,
+                on_render_hold as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_TITLE_CHANGED,
+                on_title_changed as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_PWD_CHANGED,
+                on_pwd_changed as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_RESET,
+                on_reset as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_PROGRESS_REPORT,
+                on_progress_report as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS,
+                on_program_status as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_RESIZE_WINDOW,
+                on_resize_window as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_COLOR_SCHEME,
+                on_color_scheme as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_CLIPBOARD_READ,
+                crate::clipboard::on_clipboard_read as *const c_void,
+            );
+            let unknown_max: usize = 4096;
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES,
+                &unknown_max as *const usize as *const c_void,
+            );
+            let _ = ghostty::ghostty_terminal_set(
+                terminal,
+                ghostty::GHOSTTY_TERMINAL_OPT_UNKNOWN_SEQUENCE,
+                on_unknown_sequence as *const c_void,
+            );
             ghostty::ghostty_terminal_set(
                 terminal,
                 ghostty::GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE,
@@ -425,6 +619,7 @@ impl Session {
             search: None,
             icon_name: None,
             icon: IconScanner::default(),
+            pending_writes,
         })
     }
 
@@ -456,6 +651,101 @@ impl Session {
         let alternate = self.active_screen() == ghostty::GHOSTTY_TERMINAL_SCREEN_ALTERNATE;
         let cwd = self.shell.directory();
         self.block.observe(bytes, alternate, cwd);
+    }
+
+    /// Query one DEC private or ANSI mode.
+    fn mode_enabled(&self, mode: u16) -> bool {
+        let mut config = ghostty::GhosttyTerminalModeConfig { mode, value: false };
+        let result = unsafe {
+            ghostty::ghostty_terminal_get(
+                self.terminal,
+                ghostty::GHOSTTY_TERMINAL_DATA_MODE,
+                &mut config as *mut _ as *mut c_void,
+            )
+        };
+        ghostty::ok(result) && config.value
+    }
+
+    /// Send a focus-in or focus-out report when mode 1004 is enabled.
+    pub fn focus_event(&mut self, focused: bool) {
+        if !self.mode_enabled(1004) {
+            return;
+        }
+        let mut buffer = [0u8; 8];
+        let mut written: usize = 0;
+        let event = if focused {
+            ghostty::GhosttyFocusEvent_GHOSTTY_FOCUS_GAINED
+        } else {
+            ghostty::GhosttyFocusEvent_GHOSTTY_FOCUS_LOST
+        };
+        let result = unsafe {
+            ghostty::ghostty_focus_encode(
+                event,
+                buffer.as_mut_ptr() as *mut std::ffi::c_char,
+                buffer.len(),
+                &mut written,
+            )
+        };
+        if ghostty::ok(result) && written > 0 && written <= buffer.len() {
+            if let Ok(mut queue) = self.pending_writes.writes.lock() {
+                queue.extend_from_slice(&buffer[..written]);
+            }
+        }
+    }
+
+    /// Paste text using the terminal's current paste mode (bracketed paste,
+    /// newline conversion, control-byte sanitising). The encoded bytes land in
+    /// the PTY write queue, ready for `take_pty_writes`.
+    pub fn paste_text(&mut self, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        let mime = b"text/plain";
+        let mimes = [ghostty::GhosttyString {
+            ptr: mime.as_ptr() as *const std::ffi::c_char,
+            len: mime.len(),
+        }];
+        let pasted = PastedBytes { ptr: bytes.as_ptr(), len: bytes.len() };
+        {
+            let paste = ghostty::GhosttyPaste {
+                size: std::mem::size_of::<ghostty::GhosttyPaste>(),
+                location: ghostty::GhosttyClipboardLocation_GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
+                source: ghostty::GhosttyPasteSource_GHOSTTY_PASTE_SOURCE_CLIPBOARD,
+                mimes: mimes.as_ptr(),
+                mimes_len: mimes.len(),
+                reader: ghostty::GhosttyMimeReader {
+                    read: Some(paste_reader),
+                    userdata: &pasted as *const PastedBytes as *mut c_void,
+                },
+                allow_unsafe: true,
+            };
+            let mut written = false;
+            unsafe {
+                let _ = ghostty::ghostty_terminal_paste(
+                    self.terminal,
+                    &paste as *const _,
+                    &mut written as *mut bool,
+                );
+            }
+        }
+    }
+
+    /// Take the bytes the engine wants written back to the PTY.
+    pub fn take_pty_writes(&mut self) -> Vec<u8> {
+        match self.pending_writes.writes.lock() {
+            Ok(mut queue) => std::mem::take(&mut *queue),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    /// Whether synchronized output (mode 2026) currently holds rendering.
+    pub fn render_held(&self) -> bool {
+        self.pending_writes.held.load(Ordering::Acquire)
+    }
+
+    /// Count of full resets (RIS) the program performed.
+    pub fn reset_count(&self) -> u32 {
+        self.pending_writes.resets.load(Ordering::Acquire)
     }
 
     /// Take the wire records the block recorder has produced since the last drain.

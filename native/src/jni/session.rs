@@ -91,6 +91,88 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
     0
 }
 
+/// Drain the terminal's replies and query answers that must go back to the PTY.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeDrainWrites(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jbyteArray {
+    let Some(mut session) = session_lock(handle) else {
+        return std::ptr::null_mut();
+    };
+    let bytes = session.take_pty_writes();
+    if bytes.is_empty() {
+        return std::ptr::null_mut();
+    }
+    new_byte_array(&mut env, &bytes)
+}
+
+/// Paste text into the terminal, honouring bracketed paste and mode rules.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativePasteText(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    data: JByteArray,
+    length: jint,
+) -> jint {
+    let Some(mut session) = session_lock(handle) else {
+        return -1;
+    };
+    if length < 0 {
+        return -1;
+    }
+    let mut bytes = match env.convert_byte_array(&data) {
+        Ok(bytes) => bytes,
+        Err(_) => return -2,
+    };
+    bytes.truncate(length as usize);
+    session.paste_text(&bytes);
+    0
+}
+
+/// Send a focus-in or focus-out report when mode 1004 is enabled.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeFocus(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    focused: jboolean,
+) -> jint {
+    let Some(mut session) = session_lock(handle) else {
+        return -1;
+    };
+    session.focus_event(focused != 0);
+    0
+}
+
+/// Whether synchronized output is holding the renderer.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeRenderHeld(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jboolean {
+    let Some(session) = session_lock(handle) else {
+        return 0;
+    };
+    if session.render_held() { 1 } else { 0 }
+}
+
+/// How many full resets (RIS) the program performed.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResetCount(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(session) = session_lock(handle) else {
+        return 0;
+    };
+    session.reset_count() as jint
+}
+
 /// Resize the grid and record the cell size.
 #[no_mangle]
 pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResize(

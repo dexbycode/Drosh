@@ -224,7 +224,7 @@ impl Header {
             columns: u16_at(frame, 12)?,
             rows: u16_at(frame, 14)?,
             row_count: u16_at(frame, 16)?,
-            first_row_y: i16_at(frame, 46)?,
+            first_row_y: i16_at(frame, 80)?,
             cursor_x: u16_at(frame, 22)?,
             cursor_y: u16_at(frame, 24)?,
             cursor_flags: u16_at(frame, 28)?,

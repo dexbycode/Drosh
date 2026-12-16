@@ -2477,7 +2477,8 @@ class TerminalSessionCoordinator(
         environment = listOf(
             "PATH=/system/bin:/system/xbin",
             "HOME=/",
-            "TERM=vt100",
+            "TERM=xterm-ghostty",
+            "COLORTERM=truecolor",
         ),
     )
 
@@ -2537,7 +2538,8 @@ class TerminalSessionCoordinator(
         val cleanTemplate = """
                 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
                 export HOME=/home
-                export TERM=xterm-256color
+                export TERM=xterm-ghostty
+export COLORTERM=truecolor
                 export LANG=C.UTF-8
                 export TMPDIR=/tmp
 

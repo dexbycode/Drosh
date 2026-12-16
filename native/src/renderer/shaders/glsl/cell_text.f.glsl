@@ -12,8 +12,11 @@ in highp vec4 vColor;
 in highp float vBlink;
 // One when the sprite comes from the colour atlas.
 in highp float vColour;
+in highp float vBold;
+in highp float vItalic;
 
 uniform sampler2D uAtlas;
+uniform highp vec2 uAtlasSize;
 // The pictures: an emoji is drawn from here, in its own colours.
 uniform sampler2D uColorAtlas;
 // How much of its colour a blinking glyph keeps this frame.
@@ -31,5 +34,13 @@ void main() {
         return;
     }
     float coverage = texture(uAtlas, vTexCoord).r;
+    if (vBold > 0.5) {
+        // Synthetic bold: thicken each stroke one texel to the right.
+        float stepX = 1.0 / max(uAtlasSize.x, 1.0);
+        coverage = max(coverage, texture(uAtlas, vTexCoord + vec2(stepX, 0.0)).r);
+    }
+    if (vItalic > 0.5) {
+        coverage = max(coverage, texture(uAtlas, vTexCoord + vec2(0.5 / max(uAtlasSize.x, 1.0), 0.0)).r * 0.35);
+    }
     fragColor = vec4(vColor.rgb, vColor.a * coverage * blink);
 }

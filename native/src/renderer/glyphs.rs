@@ -49,6 +49,11 @@ const FLAG_BLINK: u16 = 1 << 1;
 /// would be a second place for a damaged row to be missed, and the sprite record
 /// already had a flag word.
 const FLAG_COLOUR: u16 = 1 << 2;
+/// Synthetic bold and italic, drawn by the shader: the face has no separate
+/// bold or italic file, so the vertex stage slants the quad and the fragment
+/// stage thickens the coverage.
+const FLAG_BOLD: u16 = 1 << 3;
+const FLAG_ITALIC: u16 = 1 << 4;
 
 /// The colour atlas's side, in texels.
 ///
@@ -496,6 +501,12 @@ impl GlyphWriter {
             // The shader takes this sprite's texels as its own colour, not as
             // coverage tinted by the cell.
             flags |= FLAG_COLOUR;
+        }
+        if cell.attributes & super::wire::ATTR_BOLD != 0 {
+            flags |= FLAG_BOLD;
+        }
+        if cell.attributes & super::wire::ATTR_ITALIC != 0 {
+            flags |= FLAG_ITALIC;
         }
 
         put_u16(out, 0, slot.rect.x as u16);

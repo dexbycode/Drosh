@@ -12,6 +12,10 @@ drosh_write_repositories() {
     rm -f /etc/apt/sources.list.d/ubuntu.sources
     rm -f "$drosh_repository_file"
     printf '%s\n' "$DROSH_REPOSITORIES" > "$drosh_repository_file"
+    # apt's sandbox user can fail inside a rootfs where setgroups is denied;
+    # run the apt helpers as root instead of `_apt`.
+    mkdir -p /etc/apt/apt.conf.d
+    printf 'APT::Sandbox::User "root";\n' > /etc/apt/apt.conf.d/99-drosh
 }
 
 drosh_refresh_packages() {

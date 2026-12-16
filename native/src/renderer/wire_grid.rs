@@ -21,7 +21,7 @@
 
 use super::cells::{CellRecord, GridSource};
 use super::wire::{
-    ATTR_INVISIBLE, ATTR_STRIKETHROUGH, ATTR_UNDERLINE_SHIFT, CELL_BYTES, CELL_FLAG_GRAPHEME,
+    ATTR_INVISIBLE, ATTR_OVERLINE, ATTR_STRIKETHROUGH, ATTR_UNDERLINE_SHIFT, CELL_BYTES, CELL_FLAG_GRAPHEME,
     CURSOR_VISIBLE as VISIBLE, DIRTY_FULL, DIRTY_PARTIAL, DIRTY_ROW_BYTES, HEADER_BYTES, MAGIC,
     VERSION,
 };
@@ -78,9 +78,14 @@ impl WireCell {
     }
 
     /// The underline the cell draws, or [`super::cells::TRANSPARENT`].
+    ///
+    /// The style rides in the alpha byte: the background shader reads it as a
+    /// small integer (1 single, 2 double, 3 curly, 4 dotted, 5 dashed) and the
+    /// rule's colour is the cell's own ink.
     pub fn underline(&self) -> u32 {
-        if (self.attributes >> ATTR_UNDERLINE_SHIFT) & 0xf != 0 {
-            self.foreground
+        let style = (self.attributes >> ATTR_UNDERLINE_SHIFT) & 0xf;
+        if style != 0 {
+            (self.foreground & 0x00ff_ffff) | (style << 24)
         } else {
             super::cells::TRANSPARENT
         }
@@ -89,7 +94,16 @@ impl WireCell {
     /// The strikethrough the cell draws, or [`super::cells::TRANSPARENT`].
     pub fn strikethrough(&self) -> u32 {
         if self.attributes & ATTR_STRIKETHROUGH != 0 {
-            self.foreground
+            self.foreground & 0x00ff_ffff | 0xff00_0000
+        } else {
+            super::cells::TRANSPARENT
+        }
+    }
+
+    /// The overline the cell draws, or [`super::cells::TRANSPARENT`].
+    pub fn overline(&self) -> u32 {
+        if self.attributes & ATTR_OVERLINE != 0 {
+            self.foreground & 0x00ff_ffff | 0xff00_0000
         } else {
             super::cells::TRANSPARENT
         }
@@ -163,7 +177,7 @@ impl<'a> WireGrid<'a> {
                 rows,
                 row_count,
                 overscan_above: i16_at(frame, 18)?.max(0) as u32,
-                first_row_y: i32::from(i16_at(frame, 46)?),
+                first_row_y: i32::from(i16_at(frame, 80)?),
                 stride,
                 cells_at: header_bytes,
                 dirty: u16_at(frame, 30)?,
@@ -287,7 +301,7 @@ impl GridSource for WireGrid<'_> {
                 background: cell.background,
                 underline: cell.underline(),
                 strikethrough: cell.strikethrough(),
-                overline: 0,
+                overline: cell.overline(),
             },
             None => CellRecord::default(),
         }
@@ -382,7 +396,7 @@ mod tests {
         let grid = WireGrid::parse(&bytes).unwrap();
         let record = grid.background(0);
 
-        assert_eq!(record.underline, 0xffff_0000);
+        assert_eq!(record.underline, 0x01ff_0000);
         assert_eq!(record.strikethrough, 0xffff_0000);
     }
 
@@ -393,6 +407,7 @@ mod tests {
 
         assert_eq!(grid.background(0).underline, crate::renderer::cells::TRANSPARENT);
         assert_eq!(grid.background(0).strikethrough, crate::renderer::cells::TRANSPARENT);
+        assert_eq!(grid.background(0).overline, crate::renderer::cells::TRANSPARENT);
     }
 
     #[test]

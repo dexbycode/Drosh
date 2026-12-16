@@ -275,7 +275,9 @@ class UbuntuBootstrap internal constructor(
                     directory = directory,
                     onLog = onLog,
                     envExtras = preferences.guestAccountEnvironment() +
-                        mapOf("ABI" to abi, "DROSH_DISTRO" to distro.id),
+                        mapOf("ABI" to abi, "DROSH_DISTRO" to distro.id) +
+                        if (distro.repositories.isEmpty()) emptyMap() else
+                            mapOf("DROSH_REPOSITORIES" to distro.repositories.joinToString("\n")),
                     stdinPrefix = preferences.guestPasswordAssignment() +
                         loadAssetScript(flavour.fragmentAsset),
                 )
@@ -384,7 +386,8 @@ class UbuntuBootstrap internal constructor(
 
         val pb = ProcessBuilder(argv)
         pb.environment().clear()
-        pb.environment()["TERM"] = "xterm-256color"
+        pb.environment()["TERM"] = "xterm-ghostty"
+        pb.environment()["COLORTERM"] = "truecolor"
         pb.directory(File(rootfs))
         pb.redirectErrorStream(true)
 
