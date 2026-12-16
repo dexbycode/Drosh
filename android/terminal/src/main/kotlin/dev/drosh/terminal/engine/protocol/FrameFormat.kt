@@ -60,9 +60,9 @@ object FrameFormat {
     /** `'DRSH'` little-endian. */
     const val MAGIC: Int = 0x48535244
 
-    const val VERSION: Int = 3
+    const val VERSION: Int = 4
 
-    const val HEADER_BYTES: Int = 84
+    const val HEADER_BYTES: Int = 92
     const val CELL_BYTES: Int = 20
 
     // --- header offsets ---------------------------------------------------

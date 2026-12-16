@@ -173,6 +173,47 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
     session.reset_count() as jint
 }
 
+/// Latest OSC 9;4 progress report packed as `(state << 8) | (progress & 0xff)`.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeProgress(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(session) = session_lock(handle) else {
+        return -1;
+    };
+    let (state, progress) = session.progress();
+    ((state as i32) << 8) | (progress as u8 as i32)
+}
+
+/// Latest OSC 7501 program status as app/title/message, or "".
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeProgramStatus(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jstring {
+    let Some(session) = session_lock(handle) else {
+        return new_string(&mut env, "");
+    };
+    let status = session.program_status();
+    new_string(&mut env, &status)
+}
+
+/// How many unsupported APC/OSC sequences were seen.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeUnknownCount(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(session) = session_lock(handle) else {
+        return 0;
+    };
+    session.unknown_sequence_count() as jint
+}
+
 /// Resize the grid and record the cell size.
 #[no_mangle]
 pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResize(

@@ -43,6 +43,10 @@ struct Header {
     cells_at: usize,
     /// `DIRTY_FULL`, `DIRTY_PARTIAL` or `DIRTY_NONE`.
     dirty: u16,
+    /// Byte offset of the grapheme table, 0 when the frame has none.
+    grapheme_offset: usize,
+    /// Byte length of the grapheme table.
+    grapheme_bytes: usize,
 }
 
 /// One cell of a wire frame, as the renderer reads it.
@@ -60,6 +64,8 @@ pub struct WireCell {
     pub width: u8,
     /// The cell's flags: selected, highlighted, and the rest.
     pub flags: u8,
+    /// Byte offset into the frame's grapheme table, or 0 for no cluster.
+    pub grapheme_at: u16,
 }
 
 impl WireCell {
@@ -181,6 +187,8 @@ impl<'a> WireGrid<'a> {
                 stride,
                 cells_at: header_bytes,
                 dirty: u16_at(frame, 30)?,
+                grapheme_offset: u32_at(frame, 84)? as usize,
+                grapheme_bytes: u32_at(frame, 88)? as usize,
             },
         })
     }
@@ -249,6 +257,32 @@ impl<'a> WireGrid<'a> {
         })
     }
 
+    /// Extra codepoints of the grapheme cluster at a table byte offset.
+    pub fn grapheme(&self, at: u16) -> Vec<u32> {
+        if at == 0 || self.header.grapheme_bytes == 0 {
+            return Vec::new();
+        }
+        let table = self.header.grapheme_offset;
+        if table < HEADER_BYTES || table + self.header.grapheme_bytes > self.frame.len() {
+            return Vec::new();
+        }
+        let mut offset = table + usize::from(at);
+        let end = table + self.header.grapheme_bytes;
+        let Some(count) = u32_at(self.frame, offset) else { return Vec::new() };
+        offset += 4;
+        let count = (count as usize).min(32);
+        if offset + count * 4 > end {
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(count);
+        for index in 0..count {
+            if let Some(cp) = u32_at(self.frame, offset + index * 4) {
+                out.push(cp);
+            }
+        }
+        out
+    }
+
     /// The cell at `index` (`row * columns + column`), or `None` past the frame.
     pub fn cell(&self, index: u32) -> Option<WireCell> {
         let columns = self.header.columns;
@@ -269,6 +303,7 @@ impl<'a> WireGrid<'a> {
             attributes: u32_at(self.frame, at + 12)?,
             width: *self.frame.get(at + 16)?,
             flags: *self.frame.get(at + 17)?,
+            grapheme_at: u16_at(self.frame, at + 18)?,
         })
     }
 }

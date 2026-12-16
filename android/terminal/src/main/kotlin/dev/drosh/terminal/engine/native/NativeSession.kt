@@ -74,6 +74,27 @@ object NativeSession {
         return nativeResetCount(handle)
     }
 
+    /**
+     * Latest OSC 9;4 progress report: `(state << 8) | (progress & 0xff)`.
+     * State 0 means none, 1 normal, 2 error, 3 indeterminate, 4 paused.
+     */
+    fun progress(handle: Long): Int {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return -1
+        return nativeProgress(handle)
+    }
+
+    /** Latest OSC 7501 program status as app/title/message, or "". */
+    fun programStatus(handle: Long): String {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return ""
+        return nativeProgramStatus(handle)
+    }
+
+    /** How many unsupported APC/OSC sequences were seen. */
+    fun unknownSequenceCount(handle: Long): Int {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return 0
+        return nativeUnknownCount(handle)
+    }
+
     /** Resizes the grid and records the cell size. Returns 0 on success. */
     fun resize(handle: Long, columns: Int, rows: Int, cellWidth: Int, cellHeight: Int): Int {
         if (handle == 0L || !NativeLibraries.ensureLoaded()) return -1
@@ -406,6 +427,9 @@ object NativeSession {
     private external fun nativeFocus(handle: Long, focused: Int): Int
     private external fun nativeRenderHeld(handle: Long): Byte
     private external fun nativeResetCount(handle: Long): Int
+    private external fun nativeProgress(handle: Long): Int
+    private external fun nativeProgramStatus(handle: Long): String
+    private external fun nativeUnknownCount(handle: Long): Int
     private external fun nativeResize(
         handle: Long,
         columns: Int,

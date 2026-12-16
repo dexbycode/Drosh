@@ -305,6 +305,9 @@ struct CallbackState {
     writes: Mutex<Vec<u8>>,
     held: AtomicBool,
     resets: AtomicU32,
+    progress: Mutex<(u8, i8)>,
+    status: Mutex<String>,
+    unknown: AtomicU32,
 }
 
 /// Synchronized output (mode 2026) holds and releases the renderer.
@@ -342,21 +345,67 @@ unsafe extern "C" fn on_reset(
 
 unsafe extern "C" fn on_progress_report(
     _terminal: ghostty::GhosttyTerminal,
-    _userdata: *mut c_void,
-    _report: *const ghostty::GhosttyTerminalProgressReport,
-) {}
+    userdata: *mut c_void,
+    report: *const ghostty::GhosttyTerminalProgressReport,
+) {
+    if userdata.is_null() {
+        return;
+    }
+    let Some(report) = report.as_ref() else {
+        return;
+    };
+    if report.size < std::mem::size_of::<ghostty::GhosttyTerminalProgressReport>() {
+        return;
+    }
+    let state = &*(userdata as *const CallbackState);
+    if let Ok(mut progress) = state.progress.lock() {
+        *progress = (report.state as u8, report.progress);
+    }
+}
+
+fn engine_string(value: &ghostty::GhosttyString) -> String {
+    if value.ptr.is_null() || value.len == 0 {
+        return String::new();
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(value.ptr as *const u8, value.len) };
+    String::from_utf8_lossy(bytes).into_owned()
+}
 
 unsafe extern "C" fn on_program_status(
     _terminal: ghostty::GhosttyTerminal,
-    _userdata: *mut c_void,
-    _report: *const ghostty::GhosttyTerminalProgramStatus,
-) {}
+    userdata: *mut c_void,
+    report: *const ghostty::GhosttyTerminalProgramStatus,
+) {
+    if userdata.is_null() {
+        return;
+    }
+    let Some(report) = report.as_ref() else {
+        return;
+    };
+    if report.size < std::mem::size_of::<ghostty::GhosttyTerminalProgramStatus>() {
+        return;
+    }
+    let state = &*(userdata as *const CallbackState);
+    let app = engine_string(&report.app);
+    let title = engine_string(&report.title);
+    let message = engine_string(&report.message);
+    let text = format!("{}\t{}\t{}", app, title, message);
+    if let Ok(mut status) = state.status.lock() {
+        *status = text;
+    }
+}
 
 unsafe extern "C" fn on_unknown_sequence(
     _terminal: ghostty::GhosttyTerminal,
-    _userdata: *mut c_void,
+    userdata: *mut c_void,
     _sequence: *const ghostty::GhosttyTerminalUnknownSequence,
-) {}
+) {
+    if userdata.is_null() {
+        return;
+    }
+    let state = &*(userdata as *const CallbackState);
+    state.unknown.fetch_add(1, Ordering::Relaxed);
+}
 
 unsafe extern "C" fn on_resize_window(
     _terminal: ghostty::GhosttyTerminal,
@@ -460,6 +509,9 @@ impl Session {
             writes: Mutex::new(Vec::new()),
             held: AtomicBool::new(false),
             resets: AtomicU32::new(0),
+            progress: Mutex::new((0, -1)),
+            status: Mutex::new(String::new()),
+            unknown: AtomicU32::new(0),
         });
         let pending_ptr = (&*pending_writes as *const CallbackState) as *mut c_void;
 
@@ -746,6 +798,21 @@ impl Session {
     /// Count of full resets (RIS) the program performed.
     pub fn reset_count(&self) -> u32 {
         self.pending_writes.resets.load(Ordering::Acquire)
+    }
+
+    /// Latest OSC 9;4 progress report as `(state, progress)`.
+    pub fn progress(&self) -> (u8, i8) {
+        self.pending_writes.progress.lock().map(|p| *p).unwrap_or((0, -1))
+    }
+
+    /// Latest OSC 7501 program status, formatted as app/title/message.
+    pub fn program_status(&self) -> String {
+        self.pending_writes.status.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// How many unsupported APC/OSC sequences were seen.
+    pub fn unknown_sequence_count(&self) -> u32 {
+        self.pending_writes.unknown.load(Ordering::Relaxed)
     }
 
     /// Take the wire records the block recorder has produced since the last drain.
