@@ -465,10 +465,26 @@ impl GlyphWriter {
         let Some(face) = crate::font::face_for(character) else {
             return 0;
         };
+        let span = if cell.width >= 2 { 2u16 } else { 1u16 };
+        // A grapheme cluster is shaped as one run; a precomposed cluster
+        // becomes its single glyph, and a combining sequence uses the base
+        // glyph the shaper puts first.
+        if cell.grapheme_at != 0 {
+            let cluster: String = grid
+                .grapheme(cell.grapheme_at)
+                .into_iter()
+                .filter_map(char::from_u32)
+                .collect();
+            if !cluster.is_empty() {
+                let shaped = crate::font::shape_in(face, &cluster, self.size_px);
+                if let Some(glyph) = shaped.first() {
+                    return self.draw(out, cell, face, glyph.glyph_id, span, column, grid_row);
+                }
+            }
+        }
         let Some(glyph_id) = crate::font::glyph_in(face, character) else {
             return 0;
         };
-        let span = if cell.width >= 2 { 2u16 } else { 1u16 };
         self.draw(out, cell, face, glyph_id, span, column, grid_row)
     }
 

@@ -6,7 +6,7 @@
 //! header and the cells are one snapshot.
 //!
 //! ```text
-//! header (84 bytes, little-endian)
+//! header (92 bytes, little-endian)
 //!   0  u32  magic          'DRSH'
 //!   4  u16  version
 //!   6  u16  header_bytes
@@ -27,6 +27,8 @@
 //!  44  u32  cursor_color  R,G,B,A little-endian
 //!  48  u8x32 dirty_rows   one bit per captured row: the row changed
 //!  80  i16  first_row_y   the first captured row's viewport row
+//!  84  u32  grapheme_offset  byte offset of the grapheme table, 0 when none
+//!  88  u32  grapheme_bytes   size of the grapheme table in bytes
 //! ```
 //!
 //! Cells follow: `cell_count` records of `cell_stride` bytes, row-major.
@@ -39,7 +41,7 @@
 //! 16  u8   width     1 narrow, 2 wide, 0 spacer tail
 //! 17  u8   flags     bit0 selected, bit1 has grapheme, bit2 highlight,
 //!                    bit3 app-selected, bit4 all-matches highlight
-//! 18  u16  reserved
+//! 18  u16  grapheme_at  table offset, 0 when the cell has only its base
 //! ```
 //!
 //! The colours are *resolved*: the library has already applied the palette, the
@@ -47,9 +49,9 @@
 //! with a colour and a glyph; it does not decide what a colour means.
 
 pub const MAGIC: u32 = 0x4853_5244; // 'DRSH' little-endian
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 
-pub const HEADER_BYTES: usize = 84;
+pub const HEADER_BYTES: usize = 92;
 pub const CELL_BYTES: usize = 20;
 
 /// How many rows the dirty bitmap can name.

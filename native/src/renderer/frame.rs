@@ -91,6 +91,8 @@ pub struct FrameSource {
     ///
     /// The marks are consumed by the frame that carries them.
     app_dirty_rows: Vec<bool>,
+    /// Extra codepoints of grapheme clusters for this frame.
+    graphemes: Vec<u32>,
 }
 
 impl FrameSource {
@@ -261,6 +263,8 @@ impl FrameSource {
                 u32::from(rows) + u32::from(overscan.above) + u32::from(overscan.below);
             let cell_count = row_count * u32::from(cols);
 
+            let old_cols = self.columns;
+            let old_rows = self.rows;
             self.columns = cols;
             self.rows = rows;
             self.overscan_above = overscan.above;
@@ -281,11 +285,14 @@ impl FrameSource {
             // The buffer is reused, so a row that did not change keeps the
             // cells it had. A different size means the grid changed shape, and
             // then every cell is new.
-            if self.buffer.len() != needed {
+            if self.buffer.len() < needed || old_cols != cols || old_rows != rows {
                 self.buffer.clear();
                 self.buffer.resize(needed, 0);
                 full = true;
+            } else {
+                self.buffer.truncate(needed);
             }
+            self.graphemes.clear();
 
             self.sequence = self.sequence.wrapping_add(1);
             self.write_header(cols, rows, row_count, overscan, cell_count);
@@ -423,6 +430,20 @@ impl FrameSource {
             if seen_first_row {
                 put_i16(&mut self.buffer, 80, first_row_y);
             }
+
+            // Grapheme clusters: the wire has one codepoint per cell, so the
+            // extra codepoints travel in a table after the cells. Each entry is
+            // `u32 count` followed by the codepoints, and the cell's reserved
+            // field holds the byte offset into this table.
+            let grapheme_offset = self.buffer.len();
+            if !self.graphemes.is_empty() {
+                for cp in &self.graphemes {
+                    self.buffer.extend_from_slice(&cp.to_le_bytes());
+                }
+            }
+            let grapheme_bytes = self.buffer.len() - grapheme_offset;
+            put_u32(&mut self.buffer, 84, if grapheme_bytes == 0 { 0 } else { grapheme_offset as u32 });
+            put_u32(&mut self.buffer, 88, grapheme_bytes as u32);
 
             Ok(&self.buffer)
         }
@@ -951,6 +972,18 @@ impl FrameSource {
         put_u32(cell, 12, attributes);
         cell[16] = cell_width;
         cell[17] = flags;
+        if grapheme_len > 1 {
+            // Store the full cluster, base included, in the frame's grapheme
+            // table. Offsets are byte offsets; a huge cluster that cannot fit
+            // a u16 is left as its base.
+            let count = grapheme_len.min(codepoints.len() as u32);
+            let offset = self.graphemes.len() * 4;
+            if offset + 4 * (count as usize + 1) <= usize::from(u16::MAX) {
+                self.graphemes.push(count);
+                self.graphemes.extend_from_slice(&codepoints[..count as usize]);
+                put_u16(cell, 18, offset as u16);
+            }
+        }
     }
 }
 
