@@ -151,6 +151,7 @@ impl FrameSource {
             highlights: Vec::new(),
             app_selection: None,
             app_dirty_rows: Vec::new(),
+            graphemes: Vec::new(),
             image_cache: std::collections::HashMap::new(),
         })
     }
