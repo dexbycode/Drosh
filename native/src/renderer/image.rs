@@ -193,6 +193,11 @@ impl crate::renderer::frame::FrameSource {
                 let (format, pixels) = match cached {
                     Some(entry) => (entry.0, Vec::new()),
                     None => {
+                        // The cache is bounded: a program that animates or
+                        // re-sends images must not grow the frame source forever.
+                        if self.image_cache.len() >= 64 {
+                            self.image_cache.clear();
+                        }
                         let pixels = std::slice::from_raw_parts(data_ptr, data_len).to_vec();
                         self.image_cache
                             .insert((image_id, generation), (format, pixels.clone()));

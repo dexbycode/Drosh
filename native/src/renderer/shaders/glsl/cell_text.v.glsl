@@ -33,6 +33,9 @@ out highp float vBlink;
 // One when the sprite is a picture: its texels are its own colours, not
 // coverage to be tinted by the cell.
 out highp float vColour;
+// Bold and italic are synthetic when the face has no separate style file.
+out highp float vBold;
+out highp float vItalic;
 
 void main() {
     vec2 corner = vec2(
@@ -79,8 +82,13 @@ void main() {
     // it would shift every stroke in the grid.
     float spare = (aSpan > 1u) ? max(0.0, targetWidth - size.x) * 0.5 : 0.0;
 
+    // Italic slants the glyph to the right at the top of the cell.
+    vec2 pen = cell + offset + vec2(spare, 0.0);
+    if ((aFlags & 16u) != 0u) {
+        pen.x += (1.0 - corner.y) * size.y * 0.22;
+    }
     gl_Position = vec4(
-        uProjection.xy + uProjection.zw * (cell + offset + vec2(spare, 0.0) + corner * size),
+        uProjection.xy + uProjection.zw * (pen + corner * size),
         0.0,
         1.0
     );
@@ -98,4 +106,6 @@ void main() {
     vColor = aColor;
     vBlink = float((aFlags & 2u) != 0u);
     vColour = float(isColour);
+    vBold = float((aFlags & 8u) != 0u);
+    vItalic = float((aFlags & 16u) != 0u);
 }

@@ -63,6 +63,8 @@ class ProvisioningFlavourTest {
     fun `each fragment uses its own package manager`() {
         assertTrue(fragment(ProvisioningFlavour.Apt).contains("apt-get install"))
         assertTrue(fragment(ProvisioningFlavour.Apt).contains("/etc/apt/sources.list"))
+        assertTrue(fragment(ProvisioningFlavour.Apt).contains("/etc/apt/apt.conf.d/99-drosh"))
+        assertTrue(fragment(ProvisioningFlavour.Apt).contains("APT::Sandbox::User \"root\";"))
         assertTrue(fragment(ProvisioningFlavour.Pacman).contains("pacman -S"))
         assertTrue(fragment(ProvisioningFlavour.Pacman).contains("/etc/pacman.d/mirrorlist"))
     }
@@ -84,6 +86,7 @@ class ProvisioningFlavourTest {
             )
         }
         assertTrue(text.contains("drosh_ensure_package sudo"))
+        assertTrue(text.contains("chmod 1777 /tmp"))
         assertTrue(text.contains("drosh_write_repositories"))
     }
 

@@ -62,6 +62,7 @@ echo "setup: writing network configuration..."
 # The package-manager directory is the flavour's business, not this script's:
 # the distributions do not share one.
 mkdir -p /root /tmp
+chmod 1777 /tmp
 
 # The cloud rootfs ships a dangling resolv.conf symlink; replace it outright
 # so a real regular file exists and the write below can never fail on it.
@@ -177,7 +178,8 @@ write_bashrc() {
 export PS1="${DROSH_USERNAME}@drosh:\\w\\$ "
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=${account_home}
-export TERM=xterm-256color
+export TERM=xterm-ghostty
+export COLORTERM=truecolor
 export LANG=C.UTF-8
 export TMPDIR=/tmp
 

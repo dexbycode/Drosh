@@ -425,13 +425,44 @@ impl Pty {
             if n < 0 {
                 let error = io::Error::last_os_error();
                 match error.raw_os_error() {
-                    Some(libc::EAGAIN) | Some(libc::EINTR) => continue,
+                    // Wait for room instead of spinning: a busy loop burns the
+                    // whole CPU while a large paste fills the input buffer.
+                    Some(libc::EAGAIN) => {
+                        self.wait_writable()?;
+                        continue;
+                    }
+                    Some(libc::EINTR) => continue,
                     _ => return Err(error),
                 }
             }
             return Ok(());
         }
         Ok(())
+    }
+
+    /// Wait until the master is writable, or report a closed child.
+    fn wait_writable(&self) -> io::Result<()> {
+        let mut descriptor = libc::pollfd {
+            fd: self.master,
+            events: libc::POLLOUT,
+            revents: 0,
+        };
+        loop {
+            let ready = unsafe { libc::poll(&mut descriptor, 1, 100) };
+            if ready > 0 {
+                if descriptor.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 {
+                    return Err(io::Error::from_raw_os_error(libc::EIO));
+                }
+                if descriptor.revents & libc::POLLOUT != 0 {
+                    return Ok(());
+                }
+            } else if ready < 0 {
+                let error = io::Error::last_os_error();
+                if error.raw_os_error() != Some(libc::EINTR) {
+                    return Err(error);
+                }
+            }
+        }
     }
 
     /// Write as much of `bytes` as the kernel takes right now, without waiting.
@@ -650,10 +681,6 @@ impl Pty {
 
 impl Drop for Pty {
     fn drop(&mut self) {
-        if self.master >= 0 {
-            unsafe { libc::close(self.master) };
-            self.master = -1;
-        }
         if self.wake_read >= 0 {
             unsafe { libc::close(self.wake_read) };
             self.wake_read = -1;
@@ -662,12 +689,35 @@ impl Drop for Pty {
             unsafe { libc::close(self.wake_write) };
             self.wake_write = -1;
         }
+        // Hang up the child's process group, give it a short grace period to
+        // flush and exit, then kill it. A shell that ignores SIGHUP must not
+        // survive its terminal, and the child must not stay a zombie.
         if self.child > 0 {
-            // Reaped without blocking: a caller may drop while the child is
-            // still shutting down, and a blocking wait there is a hang.
-            let mut status: libc::c_int = 0;
-            unsafe { libc::waitpid(self.child, &mut status, libc::WNOHANG) };
+            let pid = self.child;
+            unsafe {
+                libc::kill(-pid, libc::SIGHUP);
+                let mut status: libc::c_int = 0;
+                let mut reaped = false;
+                for _ in 0..20 {
+                    let result = libc::waitpid(pid, &mut status, libc::WNOHANG);
+                    if result == pid || result < 0 {
+                        reaped = true;
+                        break;
+                    }
+                    let delay = libc::timespec { tv_sec: 0, tv_nsec: 10_000_000 };
+                    libc::nanosleep(&delay, std::ptr::null_mut());
+                }
+                if !reaped {
+                    libc::kill(-pid, libc::SIGKILL);
+                    libc::kill(pid, libc::SIGKILL);
+                    libc::waitpid(pid, &mut status, 0);
+                }
+            }
             self.child = -1;
+        }
+        if self.master >= 0 {
+            unsafe { libc::close(self.master) };
+            self.master = -1;
         }
     }
 }

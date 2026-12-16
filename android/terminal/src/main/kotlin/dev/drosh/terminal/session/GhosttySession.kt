@@ -535,6 +535,17 @@ class GhosttySession(
         val handle = terminalHandle
         if (handle == 0L) return null
         pollTitle(handle)
+        // Synchronized output (mode 2026): the program asked the screen not to
+        // update until the frame is complete.
+        if (NativeSession.renderHeld(handle)) return null
+        val resets = NativeSession.resetCount(handle)
+        if (resets != lastResetCount) {
+            lastResetCount = resets
+            title = null
+            iconName = null
+            onTitle?.invoke(null)
+            onIconName?.invoke(null)
+        }
         return NativeSession.frame(handle)
     }
 
@@ -584,6 +595,7 @@ class GhosttySession(
     var onIconName: ((String?) -> Unit)? = null
 
     private var lastTitlePollAt: Long = 0L
+    private var lastResetCount: Int = 0
 
     /**
      * Reads the title and the icon name, now and then.
@@ -612,7 +624,33 @@ class GhosttySession(
         val handle = terminalHandle
         if (handle == 0L) return
         NativeSession.write(handle, bytes, length)
+        drainReplies(handle)
         onOutput?.invoke()
+    }
+
+    /** Forward terminal replies and query answers to the child. */
+    private fun drainReplies(handle: Long) {
+        while (true) {
+            val reply = NativeSession.drainWrites(handle) ?: break
+            if (reply.isEmpty()) break
+            write(reply)
+        }
+    }
+
+    /** Paste text using the terminal's paste rules (bracket mode, newlines). */
+    fun paste(text: String) {
+        val handle = terminalHandle
+        if (handle == 0L || text.isEmpty()) return
+        NativeSession.pasteText(handle, text.toByteArray(Charsets.UTF_8))
+        drainReplies(handle)
+    }
+
+    /** Report focus changes to the shell when mode 1004 is enabled. */
+    fun notifyFocus(focused: Boolean) {
+        val handle = terminalHandle
+        if (handle == 0L) return
+        NativeSession.focus(handle, focused)
+        drainReplies(handle)
     }
 
     /** Write bytes to the child. */

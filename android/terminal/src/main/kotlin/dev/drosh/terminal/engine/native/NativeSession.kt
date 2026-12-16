@@ -38,6 +38,42 @@ object NativeSession {
         return nativeWrite(handle, data, length)
     }
 
+    /**
+     * Drains bytes the terminal wants written back to the PTY.
+     *
+     * Device attributes, cursor position reports, colour queries and kitty
+     * keyboard answers are produced while bytes are parsed; this fetches them
+     * so the caller can forward them to the child.
+     */
+    fun drainWrites(handle: Long): ByteArray? {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return null
+        return nativeDrainWrites(handle)
+    }
+
+    /** Pastes text, honouring bracketed paste and the terminal's paste rules. */
+    fun pasteText(handle: Long, data: ByteArray, length: Int = data.size): Int {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return -1
+        return nativePasteText(handle, data, length)
+    }
+
+    /** Reports a focus change when mode 1004 is enabled. */
+    fun focus(handle: Long, focused: Boolean): Int {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return -1
+        return nativeFocus(handle, if (focused) 1 else 0)
+    }
+
+    /** True while synchronized output (mode 2026) holds rendering. */
+    fun renderHeld(handle: Long): Boolean {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return false
+        return nativeRenderHeld(handle) != 0.toByte()
+    }
+
+    /** How many full resets (RIS) the program performed. */
+    fun resetCount(handle: Long): Int {
+        if (handle == 0L || !NativeLibraries.ensureLoaded()) return 0
+        return nativeResetCount(handle)
+    }
+
     /** Resizes the grid and records the cell size. Returns 0 on success. */
     fun resize(handle: Long, columns: Int, rows: Int, cellWidth: Int, cellHeight: Int): Int {
         if (handle == 0L || !NativeLibraries.ensureLoaded()) return -1
@@ -365,6 +401,11 @@ object NativeSession {
     private external fun nativeCreate(columns: Int, rows: Int): Long
     private external fun nativeFree(handle: Long)
     private external fun nativeWrite(handle: Long, data: ByteArray, length: Int): Int
+    private external fun nativeDrainWrites(handle: Long): ByteArray?
+    private external fun nativePasteText(handle: Long, data: ByteArray, length: Int): Int
+    private external fun nativeFocus(handle: Long, focused: Int): Int
+    private external fun nativeRenderHeld(handle: Long): Byte
+    private external fun nativeResetCount(handle: Long): Int
     private external fun nativeResize(
         handle: Long,
         columns: Int,
