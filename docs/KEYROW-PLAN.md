@@ -69,17 +69,17 @@
 - Create: `native/src/keys/press.rs`
 - Modify: `native/src/lib.rs` (add `pub mod keys;`, engine-independent)
 
-- [ ] Define `Modifier` (`Ctrl`, `Alt`, `Shift`) and `Modifiers(u8)` with `contains`, `insert`, `remove`, `union`; no duplicated ctrl/alt code paths.
-- [ ] Define `Sticky { Off, Armed, Locked }` and a `StickySet` holding one per modifier; implement `tap`, `lock`, `clear` and `consume` exactly as the table below.
-- [ ] Test the full transition table: three states by three events, plus that `consume` on a locked modifier returns `true` and leaves it locked.
-- [ ] Define `KeyKind` (`Modifier`, `Text`, `Nav`, `Function`), `KeyStyle` (`Default`, `Modifier`, `Function`) and `KeySpec { id, slug, label, kind, style, repeatable }`.
-- [ ] Define `KeyRowCatalog { schema, keys, groups, repeat }` with `serde::Serialize`, and the default layout: `Esc · Ctrl · Alt · Shift · Tab | ← ↓ ↑ → | Home End PgUp PgDn | BkSPC Enter Space | F1…F12`.
-- [ ] Pin the identity rules with tests: ids are unique and ascend in table order, slugs are unique, every id in `groups` resolves, and new keys may only be appended (a test that asserts the full id list so a renumber is a failure).
-- [ ] Implement `apply_layout(request: LayoutRequest) -> Result<KeyRowCatalog, LayoutError>`: unknown slug dropped with a warning, duplicate slug keeps the first, empty group dropped, an empty layout rejected, group count and key count limited, unknown schema rejected.
-- [ ] Test `apply_layout` for every rule, including a layout that differs from the default only by order, and a round-trip through JSON.
-- [ ] Define `Gesture { Tap, LongPress }`, `Resolved { Modifier { .. }, Key { key, mods } }` and the `KeyEncoder` trait.
-- [ ] Implement `resolve(catalog, sticky, key_id, gesture) -> Resolved` as a pure function: a modifier key updates `StickySet` and produces no bytes; any other key ORs the armed modifiers, consumes them, and returns the key.
-- [ ] Test the resolution table: arm then type; arm then lock; lock then type twice; two modifiers armed at once; a tap on a locked modifier.
+- [x] Define `Modifier` (`Ctrl`, `Alt`, `Shift`) and `Modifiers(u8)` with `contains`, `insert`, `remove`, `union`; no duplicated ctrl/alt code paths.
+- [x] Define `Sticky { Off, Armed, Locked }` and a `StickySet` holding one per modifier; implement `tap`, `lock`, `clear` and `consume` exactly as the table below.
+- [x] Test the full transition table: three states by three events, plus that `consume` on a locked modifier returns `true` and leaves it locked.
+- [x] Define `KeyKind` (`Modifier`, `Text`, `Nav`, `Function`), `KeyStyle` (`Default`, `Modifier`, `Function`) and `KeySpec { id, slug, label, kind, style, repeatable }`.
+- [x] Define `KeyRowCatalog { schema, keys, groups, repeat }` with `serde::Serialize`, and the default layout: `Esc · Ctrl · Alt · Shift · Tab | ← ↓ ↑ → | Home End PgUp PgDn | BkSPC Enter Space | F1…F12`.
+- [x] Pin the identity rules with tests: ids are unique and ascend in table order, slugs are unique, every id in `groups` resolves, and new keys may only be appended (a test that asserts the full id list so a renumber is a failure).
+- [x] Implement `apply_layout(request: LayoutRequest) -> Result<KeyRowCatalog, LayoutError>`: unknown slug dropped with a warning, duplicate slug keeps the first, empty group dropped, an empty layout rejected, group count and key count limited, unknown schema rejected.
+- [x] Test `apply_layout` for every rule, including a layout that differs from the default only by order, and a round-trip through JSON.
+- [x] Define `Gesture { Tap, LongPress }`, `Resolved { Modifier { .. }, Key { key, mods } }` and the `KeyEncoder` trait.
+- [x] Implement `resolve(catalog, sticky, key_id, gesture) -> Resolved` as a pure function: a modifier key updates `StickySet` and produces no bytes; any other key ORs the armed modifiers, consumes them, and returns the key.
+- [x] Test the resolution table: arm then type; arm then lock; lock then type twice; two modifiers armed at once; a tap on a locked modifier.
 
 **Verification:** `cd native && cargo test --no-default-features`.
 
