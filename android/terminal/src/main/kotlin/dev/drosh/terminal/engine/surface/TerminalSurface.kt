@@ -94,6 +94,12 @@ class TerminalSurface(context: Context) :
     /** Told when the grid's shape changed, so the PTY can be resized too. */
     var onGridChanged: ((columns: Int, rows: Int) -> Unit)? = null
 
+    /** One pending debounced grid resize, so animation steps collapse into one. */
+    private var pendingGridResize: Runnable? = null
+
+    /** False until the first grid shape has reached the engine. */
+    private var gridResizeApplied = false
+
     init {
         holder.addCallback(this)
         // The surface draws its own pixels; the platform must not clear it to
@@ -105,6 +111,28 @@ class TerminalSurface(context: Context) :
         // the host measures its cell with it.
         renderThread.typeface = dev.drosh.terminal.engine.font.TerminalFont.of(context)
         renderThread.onGridChange = { columns, rows ->
+            // A keyboard animation reports a new height on every frame. The
+            // first resize is applied at once so startup is not delayed; after
+            // that, wait for the shape to settle before telling the engine and
+            // the PTY. Resizing on every animation step reflows the shell's
+            // output and redraws old prompts.
+            if (gridResizeApplied) {
+                pendingGridResize?.let { removeCallbacks(it) }
+                val settle = Runnable {
+                    pendingGridResize = null
+                    applyGridResize(columns, rows)
+                }
+                pendingGridResize = settle
+                postDelayed(settle, GRID_RESIZE_SETTLE_MILLIS)
+                return@onGridChange
+            }
+            gridResizeApplied = true
+            applyGridResize(columns, rows)
+        }
+    }
+
+    /** Send one settled grid shape to the engine and the PTY. */
+    private fun applyGridResize(columns: Int, rows: Int) {
             // Three things have to agree about the shape: the grid drawn, the
             // engine's own terminal, and the process. The engine's terminal is
             // the one that decides where a line wraps, so a resize that missed
@@ -143,7 +171,6 @@ class TerminalSurface(context: Context) :
                 NativePty.resize(pty, columns, rows, cellWidth.toInt(), cellHeight.toInt())
             }
             onGridChanged?.invoke(columns, rows)
-        }
     }
 
     // --- lifecycle ----------------------------------------------------------
@@ -185,6 +212,8 @@ class TerminalSurface(context: Context) :
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        pendingGridResize?.let { removeCallbacks(it) }
+        pendingGridResize = null
         renderThread.stop()
     }
 
@@ -1820,5 +1849,9 @@ class TerminalSurface(context: Context) :
 
         /** Time between auto-scroll rows: about 16 rows a second. */
         const val SELECTION_AUTOSCROLL_INTERVAL_MS = 60L
+
+        /** How long the surface must hold one shape before the PTY resizes. */
+        const val GRID_RESIZE_SETTLE_MILLIS = 120L
     }
+
 }
