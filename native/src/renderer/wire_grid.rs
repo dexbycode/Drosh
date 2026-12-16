@@ -306,6 +306,14 @@ impl GridSource for WireGrid<'_> {
             None => CellRecord::default(),
         }
     }
+
+    fn foreground(&self, index: u32) -> u32 {
+        self.cell(index).map(|cell| cell.foreground).unwrap_or(0)
+    }
+
+    fn cell_width(&self, index: u32) -> u8 {
+        self.cell(index).map(|cell| cell.width).unwrap_or(1)
+    }
 }
 
 fn u16_at(frame: &[u8], at: usize) -> Option<u16> {

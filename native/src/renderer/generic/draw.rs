@@ -7,7 +7,8 @@
 //! order, and the order is the picture.
 
 use crate::renderer::backend::{Backend, ImageLayer, Pass};
-use crate::renderer::cells::{GridSource, SpriteWriter};
+use crate::renderer::cells::{CellRecord, GridSource, SpriteWriter};
+use super::cursor::Cursor;
 
 use super::{DrawResult, Renderer};
 
@@ -39,8 +40,12 @@ impl<B: Backend> Renderer<B> {
             return Ok(DrawResult::default());
         }
 
+        let columns = source.columns();
+        let inverted = cursor_inverted_range(state.cursor, source, columns);
+        writer.set_cursor(state.cursor, columns);
         if !damage.is_empty() {
-            cells.build_backgrounds(source, damage);
+            let inverted_source = InvertedSource { source, range: inverted };
+            cells.build_backgrounds(&inverted_source, damage);
         }
         // The glyphs are built only when a cell changed: a cursor blinking marks
         // its row for the background pass, and rebuilding the whole row's sprites
@@ -91,7 +96,11 @@ impl<B: Backend> Renderer<B> {
         result.add(backend.draw(Pass::Images { layer: ImageLayer::AboveText, images: images.draws() })?);
 
         if let Some(cursor) = &state.cursor {
-            result.add(backend.draw(Pass::Cursor { cursor })?);
+            // A block cursor is drawn by inverting its cell, not by a quad on
+            // top of the glyph: the filled quad would hide the character.
+            if cursor.shape != super::cursor::CursorShape::Block {
+                result.add(backend.draw(Pass::Cursor { cursor })?);
+            }
         }
         if state.bell_alpha > 0.0 {
             result.add(backend.draw(Pass::Bell {
@@ -102,5 +111,57 @@ impl<B: Backend> Renderer<B> {
 
         damage.clear();
         Ok(result)
+    }
+}
+
+
+/// The cell range a block cursor inverts, widened to the whole wide glyph.
+fn cursor_inverted_range(
+    cursor: Option<Cursor>,
+    source: &impl GridSource,
+    columns: u32,
+) -> Option<(u32, u32)> {
+    let cell = cursor?.inverted_cell(columns)?;
+    let column = cell % columns.max(1);
+    let mut head = cell;
+    if source.cell_width(cell) == 0 && column > 0 {
+        head = cell - 1;
+    }
+    let width = if source.cell_width(head) >= 2 { 2 } else { 1 };
+    Some((head, width))
+}
+
+/// A grid view that swaps the block cursor cell's colours for the background
+/// and glyph passes.
+struct InvertedSource<'a, S: GridSource> {
+    source: &'a S,
+    range: Option<(u32, u32)>,
+}
+
+impl<S: GridSource> GridSource for InvertedSource<'_, S> {
+    fn columns(&self) -> u32 { self.source.columns() }
+    fn rows(&self) -> u32 { self.source.rows() }
+    fn overscan_above(&self) -> u32 { self.source.overscan_above() }
+    fn first_row_y(&self) -> i32 { self.source.first_row_y() }
+    fn cell_width(&self, index: u32) -> u8 { self.source.cell_width(index) }
+    fn foreground(&self, index: u32) -> u32 {
+        let fg = self.source.foreground(index);
+        if matches!(self.range, Some((start, len)) if index >= start && index < start + len) {
+            self.source.background(index).background
+        } else {
+            fg
+        }
+    }
+    fn background(&self, index: u32) -> CellRecord {
+        let mut record = self.source.background(index);
+        if matches!(self.range, Some((start, len)) if index >= start && index < start + len) {
+            let ink = self.source.foreground(index);
+            let ground = record.background;
+            record.background = ink;
+            record.underline = if record.underline != 0 { ground } else { 0 };
+            record.strikethrough = if record.strikethrough != 0 { ground } else { 0 };
+            record.overline = if record.overline != 0 { ground } else { 0 };
+        }
+        record
     }
 }

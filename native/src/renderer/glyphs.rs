@@ -433,10 +433,14 @@ impl GlyphWriter {
         index: u32,
         column: u32,
         grid_row: i32,
+        inverted: bool,
     ) -> u32 {
-        let Some(cell) = grid.cell(index) else {
+        let Some(mut cell) = grid.cell(index) else {
             return 0;
         };
+        if inverted {
+            std::mem::swap(&mut cell.foreground, &mut cell.background);
+        }
         if !cell.has_glyph() {
             return 0;
         }
@@ -531,19 +535,39 @@ impl GlyphWriter {
 pub struct Glyphs<'a, 'b, 'f> {
     writer: &'a mut GlyphWriter,
     grid: &'b WireGrid<'f>,
+    inverted: Option<(u32, u32)>,
 }
 
 impl<'a, 'b, 'f> Glyphs<'a, 'b, 'f> {
     /// The glyphs of `grid`, drawn with `writer`.
     pub fn new(writer: &'a mut GlyphWriter, grid: &'b WireGrid<'f>) -> Self {
-        Self { writer, grid }
+        Self { writer, grid, inverted: None }
     }
 }
 
 impl SpriteWriter for Glyphs<'_, '_, '_> {
     fn write(&mut self, out: &mut [u8], index: u32, column: u32, grid_row: i32) -> u32 {
         debug_assert_eq!(out.len(), SPRITE_BYTES);
-        self.writer.write_cell(self.grid, out, index, column, grid_row)
+        let inverted = matches!(self.inverted, Some((start, len)) if index >= start && index < start + len);
+        self.writer.write_cell(self.grid, out, index, column, grid_row, inverted)
+    }
+
+    fn set_cursor(
+        &mut self,
+        cursor: Option<crate::renderer::generic::cursor::Cursor>,
+        columns: u32,
+    ) {
+        let Some(cell) = cursor.and_then(|cursor| cursor.inverted_cell(columns)) else {
+            self.inverted = None;
+            return;
+        };
+        let column = cell % columns.max(1);
+        let mut head = cell;
+        if self.grid.cell(cell).map(|c| c.width) == Some(0) && column > 0 {
+            head = cell - 1;
+        }
+        let width = if self.grid.cell(head).map(|c| c.width).unwrap_or(1) >= 2 { 2 } else { 1 };
+        self.inverted = Some((head, width));
     }
 
     fn atlas(&self) -> Option<AtlasUpload<'_>> {
