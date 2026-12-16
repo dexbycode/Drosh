@@ -422,7 +422,9 @@ impl GlyphWriter {
         };
         let descent = crate::font::descent_in(face, self.size_px).unwrap_or(0.0);
         let spare = self.cell.height - (ascent + descent);
-        ascent + spare / 2.0
+        // Put most of the spare room below the baseline: centring the line box
+        // left the glyphs a little too low in the row.
+        ascent + spare * 0.25
     }
 
     /// Write one cell's sprite and say how many cells it covers.
