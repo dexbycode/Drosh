@@ -1,6 +1,7 @@
 package dev.drosh.terminal.engine.surface
 
 import android.content.Context
+import android.text.SpannableStringBuilder
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -1239,6 +1240,22 @@ class TerminalSurface(context: Context) :
         manager.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
 
+    /**
+     * The word the IME is still building.
+     *
+     * Held here so a new input connection does not lose it, and so the
+     * connection can send a composition exactly once: when it is committed,
+     * or when a key arrives before the IME commits it.
+     */
+    private val composing = SpannableStringBuilder()
+
+    private fun flushComposing() {
+        if (composing.isEmpty()) return
+        val text = composing.toString()
+        composing.clear()
+        send(text.replace('\n', '\r').toByteArray(Charsets.UTF_8))
+    }
+
     override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection {
@@ -1250,6 +1267,8 @@ class TerminalSurface(context: Context) :
 
         return object : android.view.inputmethod.BaseInputConnection(this@TerminalSurface, false) {
 
+            override fun getEditable(): android.text.Editable = composing
+
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (!text.isNullOrEmpty()) {
                     // AOSP keyboards send Enter as text, not as a key event. A
@@ -1257,16 +1276,25 @@ class TerminalSurface(context: Context) :
                     // newline for the shell.
                     send(text.toString().replace('\n', '\r').toByteArray(Charsets.UTF_8))
                 }
+                composing.clear()
                 return true
             }
 
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 // Held, not sent: the keyboard may still replace it, and a shell
                 // cannot take a character back.
+                composing.clear()
+                if (!text.isNullOrEmpty()) composing.append(text)
+                return true
+            }
+
+            override fun finishComposingText(): Boolean {
+                flushComposing()
                 return true
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                composing.clear()
                 // The same one-byte array every time: a DEL per deletion was
                 // an allocation the child cannot tell from a reused one.
                 repeat(beforeLength) { send(DEL_BYTES) }
@@ -1275,8 +1303,8 @@ class TerminalSurface(context: Context) :
 
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    flushComposing()
                     sendKey(event)
-                    return true
                 }
                 return true
             }
@@ -1284,6 +1312,7 @@ class TerminalSurface(context: Context) :
     }
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        flushComposing()
         sendKey(event)
         return true
     }

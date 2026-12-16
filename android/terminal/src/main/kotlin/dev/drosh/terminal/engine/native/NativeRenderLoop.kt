@@ -140,8 +140,12 @@ class NativeRenderLoop(context: Context) : TerminalRenderLoop {
                     if (current != 0L) {
                         if (sameWindow) {
                             // The viewport follows the window, and a stale one
-                            // clips the picture or leaves a band.
+                            // clips the picture or leaves a band. A resize
+                            // clears the new buffers, so repaint at once: a
+                            // draw with no dirty rows would leave the screen
+                            // black until the child prints something.
                             NativeRenderer.resize(current, width, height, density)
+                            NativeRenderer.repaint(current)
                         } else {
                             // A new window for the same renderer. EGL makes it
                             // current again, and the whole screen is drawn
