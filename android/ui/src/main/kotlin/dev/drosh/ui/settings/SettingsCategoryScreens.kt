@@ -228,7 +228,12 @@ fun TerminalCategory(
 }
 
 @Composable
-fun KeyboardCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSettingsUpdate) {
+fun KeyboardCategory(
+    settings: DroshSettings,
+    onBack: () -> Unit,
+    onUpdate: OnSettingsUpdate,
+    onOpenKeyRowEditor: () -> Unit,
+) {
     SettingsCategoryScreen(
         title = stringResource(R.string.settings_category_keyboard),
         onBack = onBack,
@@ -324,6 +329,15 @@ fun KeyboardCategory(settings: DroshSettings, onBack: () -> Unit, onUpdate: OnSe
                 }
             }
         }
+
+        // The row itself is edited on its own screen: reordering is a drag, and
+        // a drag inside a settings list would fight the list's own scroll.
+        SettingsNavigationRow(
+            icon = DroshIcons.Keyboard,
+            label = "Extra key row",
+            showTrailingIcon = true,
+            onClick = onOpenKeyRowEditor,
+        )
     }
 }
 

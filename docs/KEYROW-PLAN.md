@@ -195,14 +195,14 @@ groups = [
 - Modify: `android/app/src/main/kotlin/dev/drosh/MainActivity.kt` (route)
 - Modify: `android/ui/src/main/kotlin/dev/drosh/ui/settings/SettingsViewModel.kt` (only if the row needs a new state)
 
-- [ ] Build the editor as a separate screen: live read-only preview on top, groups below, palette sheet for adding keys, "reset to default" at the bottom.
-- [ ] Reorder within a group by dragging a dedicated handle (never the key body), with haptics on each position change; recompute the target index from the drag position.
-- [ ] Reorder across groups through an accessible action menu ("move to group N"); do not implement cross-row dragging in v1.
-- [ ] Add "remove" per key and "add" from the palette; the palette is the catalog's keys minus the keys already placed.
-- [ ] Keep `KeyRowEditorState` a pure reducer over `List<List<String>>` (`moveWithin`, `moveToGroup`, `add`, `remove`, `reset`), fully dependent on Rust's `applyLayout` for validation.
-- [ ] Apply each accepted change immediately through `KeyRowPort.applyLayout`, then persist the canonical result; no Save/Cancel.
-- [ ] Expose TalkBack actions for move left/right, move to group and remove; the drag handle is not the only way to reorder.
-- [ ] Wire the settings row "Extra key row" to the editor and register the route in `MainActivity`.
+- [x] Build the editor as a separate screen: live read-only preview on top, groups below, palette sheet for adding keys, "reset to default" at the bottom.
+- [x] Reorder within a group by dragging a dedicated handle (never the key body), with haptics on each position change; recompute the target index from the drag position.
+- [x] Reorder across groups through an accessible action menu ("move to group N"); do not implement cross-row dragging in v1.
+- [x] Add "remove" per key and "add" from the palette; the palette is the catalog's keys minus the keys already placed.
+- [x] Keep `KeyRowEditorState` a pure reducer over `List<List<String>>` (`moveWithin`, `moveToGroup`, `add`, `remove`, `reset`), fully dependent on Rust's `applyLayout` for validation.
+- [x] Apply each accepted change immediately through `KeyRowPort.applyLayout`, then persist the canonical result; no Save/Cancel.
+- [x] Expose TalkBack actions for move left/right, move to group and remove; the drag handle is not the only way to reorder.
+- [x] Wire the settings row "Extra key row" to the editor and register the route in `MainActivity`.
 
 **Verification:** `./gradlew :ui:compileDebugKotlin :app:assembleDebug`; device checklist items 10–12.
 

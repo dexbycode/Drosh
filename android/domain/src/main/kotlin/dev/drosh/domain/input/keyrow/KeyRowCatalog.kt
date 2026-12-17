@@ -35,6 +35,16 @@ data class KeyRowCatalog(
     fun canonicalGroups(): List<List<String>> =
         groups.map { group -> group.mapNotNull { key(it)?.slug } }
 
+    /**
+     * The same catalog with a new arrangement, given as slugs.
+     *
+     * The editor's preview needs this: it holds the layout as slugs (the shape
+     * that persists) while the row draws ids. A slug the palette lacks is
+     * dropped, which is the same rule Rust applies.
+     */
+    fun withGroups(slugGroups: List<List<String>>): KeyRowCatalog =
+        copy(groups = slugGroups.map { group -> group.mapNotNull { slug -> keys.firstOrNull { it.slug == slug }?.id } })
+
     companion object {
         /** The only schema this app understands. */
         const val SCHEMA: Int = 1
