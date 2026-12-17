@@ -11,10 +11,134 @@
 //! protocol and the rest. Nothing here decides a wire format.
 
 use crate::ghostty;
-use crate::keys::catalog::KeyKind;
+use crate::keys::catalog::{apply_layout, KeyKind, KeyRowCatalog, LayoutRequest};
 use crate::keys::modifiers::{Modifier, Modifiers};
 use crate::keys::press::{KeyEncoder, Resolved};
 use crate::session::Session;
+use std::sync::{Arc, OnceLock, RwLock};
+
+/// The largest escape sequence one key event can produce.
+///
+/// The engine answers `OUT_OF_SPACE` rather than writing a partial sequence,
+/// so an undersized buffer loses the key whole; every encode here sizes its
+/// stack buffer against this ceiling, which no key's sequence comes near.
+pub const KEY_SEQUENCE_MAX: usize = 256;
+
+/// The active catalog, shared process-wide.
+///
+/// The row's arrangement is one layout for the app, not one per session, so
+/// the catalog is a single cell. It is behind a lock so that a settings change
+/// can swap the `Arc` while the encode paths read it; the read clones the
+/// `Arc` and releases the lock before any session lock is taken.
+fn catalog_cell() -> &'static RwLock<Arc<KeyRowCatalog>> {
+    static CELL: OnceLock<RwLock<Arc<KeyRowCatalog>>> = OnceLock::new();
+    CELL.get_or_init(|| RwLock::new(Arc::new(KeyRowCatalog::default())))
+}
+
+/// The active catalog, as a snapshot that outlives the read lock.
+pub fn catalog_snapshot() -> Arc<KeyRowCatalog> {
+    catalog_cell()
+        .read()
+        .map(|guard| guard.clone())
+        .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
+}
+
+/// The active catalog as JSON, for the boundary.
+pub fn catalog_json() -> String {
+    serde_json::to_string(&*catalog_snapshot()).unwrap_or_else(|error| {
+        log::warn!("drosh-native: key row: catalog could not be serialized: {error}");
+        "{}".to_owned()
+    })
+}
+
+/// Validate a stored layout and, when it is one this build accepts, make it
+/// the active catalog. Returns the canonical JSON, or `None` when refused.
+pub fn apply_layout_json(json: &str) -> Option<String> {
+    let request: LayoutRequest = match serde_json::from_str(json) {
+        Ok(request) => request,
+        Err(error) => {
+            log::warn!("drosh-native: key row: layout is not valid JSON: {error}");
+            return None;
+        }
+    };
+    let catalog = match apply_layout(request) {
+        Ok(catalog) => catalog,
+        Err(error) => {
+            log::warn!("drosh-native: key row: layout refused: {error:?}");
+            return None;
+        }
+    };
+    let arc = Arc::new(catalog);
+    match catalog_cell().write() {
+        Ok(mut cell) => *cell = arc.clone(),
+        Err(poisoned) => *poisoned.into_inner() = arc.clone(),
+    }
+    serde_json::to_string(&*arc).ok()
+}
+
+/// What a row press produced, for the boundary to act on.
+pub enum PressOutcome {
+    /// A modifier: the sticky set changed and no bytes follow.
+    Modifier,
+    /// `usize` bytes were written into the caller's buffer.
+    Encoded(usize),
+    /// The id is not in the catalog.
+    Unknown,
+}
+
+/// Resolve and encode one row press into `out`.
+///
+/// The catalog is snapshotted before the caller's session lock is used; see
+/// [`catalog_snapshot`]. Keeping this out of the JNI file is what keeps the
+/// boundary a boundary.
+pub fn press_into(
+    session: &mut Session,
+    key_id: u32,
+    gesture: crate::keys::Gesture,
+    out: &mut [u8],
+) -> PressOutcome {
+    let catalog = catalog_snapshot();
+    match crate::keys::resolve(&catalog, session.sticky_mut(), key_id, gesture) {
+        None => PressOutcome::Unknown,
+        Some(Resolved::Modifier { .. }) => PressOutcome::Modifier,
+        Some(resolved) => PressOutcome::Encoded(encode_resolved(session, &resolved, out)),
+    }
+}
+
+/// Write IME text through the session and return the bytes written.
+///
+/// Raw (UTF-8, newline as carriage return) while no modifier is armed; encoded
+/// with the armed modifiers, consuming them, otherwise. `None` when the text
+/// does not fit: a partial write is refused, not truncated.
+pub fn write_text_into(session: &mut Session, text: &str, out: &mut [u8]) -> Option<usize> {
+    if session.sticky().mask() == 0 {
+        return raw_text_into(text, out);
+    }
+    let mods = session.sticky_mut().consume_active();
+    let count = session.encode_key_into(
+        ghostty::GHOSTTY_KEY_UNIDENTIFIED,
+        engine_mods(mods),
+        ghostty::GHOSTTY_KEY_ACTION_PRESS,
+        text,
+        unshifted_of(text),
+        out,
+    );
+    Some(count)
+}
+
+/// UTF-8 with a newline typed as carriage return, the raw write's rule.
+/// `None` when it does not fit.
+fn raw_text_into(text: &str, out: &mut [u8]) -> Option<usize> {
+    let mut len = 0;
+    for byte in text.bytes() {
+        if len == out.len() {
+            return None;
+        }
+        out[len] = if byte == b'\n' { b'\r' } else { byte };
+        len += 1;
+    }
+    Some(len)
+}
 
 /// The engine's name for an Android key code, or `None` when the engine has
 /// no name for it — a character key, which travels as text instead.
