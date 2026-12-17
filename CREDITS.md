@@ -10,6 +10,8 @@ came from; [`LICENSE.md`](LICENSE.md) says what the terms are.
 | **Ubuntu 24.04** — the Linux userspace | downloaded on first launch, never vendored |
 | **sora-editor** (Rosemoe) — the native code editor and its TextMate module | `:features:editor` dependency, used unmodified — `android/features/editor/NOTICE.md` |
 | **TextMate grammars** — syntax highlighting for the editor | `android/features/editor/src/main/assets/textmate/`, provenance beside them |
+| **Tabler Icons** (Paweł Kuna) — main UI icon set (~80%) | encoded in `android/ui/src/main/kotlin/dev/drosh/ui/DroshIcons.kt`, manifest in `tools/icons/ui_icons.txt`; MIT, `LICENSES/MIT-Tabler.txt` |
+| **Solar Icons** (480 Design) — complementary UI icon set (~20%) | encoded in `android/ui/src/main/kotlin/dev/drosh/ui/DroshIcons.kt`, manifest in `tools/icons/ui_icons.txt`; CC BY 4.0, `LICENSES/CC-BY-4.0-Solar.txt` |
 | **Geist** (Vercel × basement.studio), **Inter** (Rasmus Andersson), **JetBrains Mono** (JetBrains) — the typefaces | `android/theme/src/main/res/font/`, licenses in `LICENSES/fonts/` |
 
 Drosh does not ship the former Termux terminal engine or the former PRoot

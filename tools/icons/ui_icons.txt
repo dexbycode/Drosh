@@ -1,0 +1,95 @@
+# UI icon manifest for DroshIcons.
+#
+# Format: <KotlinName> = <iconify prefix>:<slug>
+#   tabler:*  — Tabler Icons, outline stroke style, 24x24 grid, 2px stroke (MIT).
+#   solar:*   — Solar Icons, linear style, 24x24 grid, 1.5px stroke (~80% Tabler,
+#               ~20% Solar for AI, audio, status and decorative glyphs).
+#
+# `tools/icons/fetch_ui_icons.py` reads this file, downloads each icon from the
+# Iconify API and regenerates
+# `android/ui/src/main/kotlin/dev/drosh/ui/DroshIcons.kt`.
+# The generated Kotlin is committed, so builds need no network.
+
+# Navigation and window chrome
+ALargeSmall = tabler:letter-case
+ArrowBigDown = tabler:arrow-big-down
+ArrowBigLeft = tabler:arrow-big-left
+ArrowBigRight = tabler:arrow-big-right
+ArrowBigUp = tabler:arrow-big-up
+ArrowDown = tabler:arrow-down
+ArrowLeft = tabler:arrow-left
+ArrowRight = tabler:arrow-right
+ArrowUp = tabler:arrow-up
+ArrowUpDown = tabler:arrows-up-down
+ChevronDown = tabler:chevron-down
+ChevronRight = tabler:chevron-right
+ChevronUp = tabler:chevron-up
+EllipsisVertical = tabler:dots-vertical
+Eye = tabler:eye
+EyeOff = tabler:eye-off
+Maximize = tabler:maximize
+Minimize = tabler:minimize
+PanelBottom = tabler:layout-bottombar
+PanelLeft = tabler:layout-sidebar
+SessionGrid = tabler:layout-grid
+Square = tabler:square
+SquarePlus = tabler:square-plus
+X = tabler:x
+XCircle = tabler:circle-x
+
+# Terminals, coding and files
+Archive = tabler:archive
+ClipboardPaste = tabler:clipboard
+Code = tabler:code
+Copy = tabler:copy
+Download = tabler:download
+ExternalLink = tabler:external-link
+File = tabler:file
+Folder = tabler:folder
+FolderOpen = tabler:folder-open
+ListChecks = tabler:list-check
+Minus = tabler:minus
+Package = tabler:package
+Pencil = tabler:pencil
+Pin = tabler:pin
+Plus = tabler:plus
+RotateCcw = tabler:rotate
+RotateCw = tabler:rotate-clockwise
+Resize = tabler:text-size
+Search = tabler:search
+Send = tabler:send
+Settings = tabler:settings
+Share = tabler:share
+SquareTerminal = tabler:terminal-2
+Terminal = tabler:terminal
+Trash2 = tabler:trash
+Type = tabler:typography
+Undo = tabler:arrow-back-up
+
+# Devices, network and system
+Clock = tabler:clock
+Gauge = tabler:gauge
+Globe = tabler:world
+Keyboard = tabler:keyboard
+KeyboardOff = tabler:keyboard-off
+Languages = tabler:language
+Lock = tabler:lock
+Monitor = tabler:device-desktop
+Smartphone = tabler:device-mobile
+Tablet = tabler:device-tablet
+CircleUser = tabler:user-circle
+
+# Complement: AI, audio, status and decorative (Solar Icons)
+Bell = solar:bell-linear
+Brain = solar:brain-linear
+Camera = solar:camera-linear
+Check = solar:check-linear
+Image = solar:gallery-linear
+Info = solar:info-circle-linear
+Moon = solar:moon-linear
+Palette = solar:palette-linear
+Play = solar:play-linear
+Shield = solar:shield-linear
+ShieldCheck = solar:shield-check-linear
+Sun = solar:sun-linear
+Timer = solar:stopwatch-linear
