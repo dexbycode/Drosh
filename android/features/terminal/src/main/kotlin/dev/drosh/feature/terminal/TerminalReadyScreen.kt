@@ -76,7 +76,7 @@ import dev.drosh.theme.LocalFontSet
 import dev.drosh.ui.LocalDroshActivity
 import dev.drosh.ui.block.BlockEngineViewModel
 import dev.drosh.ui.browser.WebViewSheet
-import dev.drosh.ui.input.FlatKeyBar
+import dev.drosh.ui.input.ModifierKeyRow
 import dev.drosh.ui.input.InputBarViewModel
 import dev.drosh.ui.keyboard.droshImePadding
 import dev.drosh.ui.keyboard.droshNavigationBarPadding
@@ -109,7 +109,6 @@ internal fun ReadyScreen(
     blockEngineViewModel: BlockEngineViewModel = hiltViewModel(),
     inputBarViewModel: InputBarViewModel = hiltViewModel(),
     paneLayoutViewModel: PaneLayoutViewModel = hiltViewModel(),
-    extraKeyState: dev.drosh.terminal.session.ExtraKeyState? = null,
     onOpenAgent: () -> Unit = {},
     onOpenSsh: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
@@ -399,6 +398,8 @@ internal fun ReadyScreen(
     }
     val backgroundFile by terminalViewModel.backgroundFile.collectAsStateWithLifecycle()
     val inputBarState by inputBarViewModel.uiState.collectAsState()
+    val keyRowCatalog by inputBarViewModel.catalog.collectAsStateWithLifecycle()
+    val keyRowModifiers by inputBarViewModel.modifiers.collectAsStateWithLifecycle()
     val processExitEvent by terminalManager.processExitEvent.collectAsState()
     val noSessionsLeft by terminalManager.noSessionsLeft.collectAsState()
     val sessions by sessionSwitcherViewModel.allSessions.collectAsStateWithLifecycle()
@@ -1095,7 +1096,6 @@ internal fun ReadyScreen(
                             terminalViewModel = terminalViewModel,
                             blockEngineViewModel = blockEngineViewModel,
                             inputBarViewModel = inputBarViewModel,
-                            extraKeyState = extraKeyState,
                             useBlockEngine = effectiveUseBlockEngine,
                             commandPrediction = commandPrediction,
                             onBackToClassic = onBackToClassic,
@@ -1161,7 +1161,6 @@ internal fun ReadyScreen(
                             terminalViewModel = terminalViewModel,
                             blockEngineViewModel = blockEngineViewModel,
                             inputBarViewModel = inputBarViewModel,
-                            extraKeyState = extraKeyState,
                             useBlockEngine = effectiveUseBlockEngine,
                             commandPrediction = commandPrediction,
                             onBackToClassic = onBackToClassic,
@@ -1222,10 +1221,10 @@ internal fun ReadyScreen(
                  * inside it, the bar would travel with whichever pane it belonged to.
                  */
                 if (!inputBarState.hardwareKeyboardPresent && !inputBarState.droshKeyboardActive) {
-                    FlatKeyBar(
-                        ctrlStuck = inputBarState.ctrlStuck,
-                        altStuck = inputBarState.altStuck,
-                        onIntent = inputBarViewModel::onIntent,
+                    ModifierKeyRow(
+                        catalog = keyRowCatalog,
+                        modifiers = keyRowModifiers,
+                        onPress = inputBarViewModel::press,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

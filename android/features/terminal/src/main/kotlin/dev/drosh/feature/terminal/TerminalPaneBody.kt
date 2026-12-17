@@ -85,7 +85,6 @@ internal fun TerminalPaneBody(
     terminalViewModel: TerminalViewModel,
     blockEngineViewModel: BlockEngineViewModel,
     inputBarViewModel: InputBarViewModel,
-    extraKeyState: dev.drosh.terminal.session.ExtraKeyState?,
     useBlockEngine: Boolean,
     /** Whether the block input offers earlier commands as it is typed. */
     commandPrediction: Boolean = true,

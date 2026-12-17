@@ -24,8 +24,6 @@ import dev.drosh.linux.UbuntuBootstrap
 import dev.drosh.linux.UbuntuSetupState
 import dev.drosh.terminal.engine.native.NativeFont
 import dev.drosh.terminal.engine.native.NativeSession
-import dev.drosh.terminal.session.input.SessionWriter
-import dev.drosh.terminal.session.input.TerminalWriter
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -1443,26 +1441,22 @@ class TerminalSessionCoordinator(
     private fun TerminalEngine.shellSession(): ShellSession? = (this as? GhosttyTerminal)?.session
 
     /**
-     * Where the input of the focused terminal goes.
+     * The engine handle of the focused pane, or zero when there is none.
      *
-     * The focused pane may run on either terminal, and the two take bytes in
-     * different ways: the vendored session takes a code point or a VT
-     * string, the engine's session takes bytes. The writer is the seam — the
-     * caller asks the manager which terminal has the focus and writes to the
-     * writer it gets back, without knowing which terminal that is.
-     *
-     * This is the same question the chrome asks for the appearance source,
-     * asked the same way: the manager knows what has the focus, and the
-     * caller does not.
-     *
-     * Null when there is no terminal to write to: no pane has the focus, or
-     * the pane that has it has no session.
+     * The modifier key row types into the focused session; the handle is what
+     * Rust needs to reach that session's encoder and sticky state.
      */
-    fun focusedWriter(): TerminalWriter? {
-        val pane = enginePanes[focusedPane.value] ?: return null
-        val handle = (pane as? GhosttyTerminal)?.sessionHandle ?: return null
-        if (handle == 0L) return null
-        return SessionWriter(pane, handle)
+    fun focusedKeyRowHandle(): Long =
+        (enginePanes[focusedPane.value] as? GhosttyTerminal)?.sessionHandle ?: 0L
+
+    /** Every engine pane's live handle, for a row-wide modifier reset. */
+    fun keyRowHandles(): List<Long> = enginePanes.values
+        .mapNotNull { (it as? GhosttyTerminal)?.sessionHandle }
+        .filter { it != 0L }
+
+    /** Write bytes to the focused pane, if it has one. */
+    fun writeToFocused(bytes: ByteArray) {
+        enginePanes[focusedPane.value]?.write(bytes)
     }
 
     /**

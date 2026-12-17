@@ -15,7 +15,6 @@ import dev.drosh.data.font.FileFontRepository
 import dev.drosh.data.input.AndroidHardwareKeyboardPresence
 import dev.drosh.data.input.AndroidImePresence
 import dev.drosh.data.input.SettingsInputPreferencesRepository
-import dev.drosh.data.input.TerminalSubmitRawByteUseCase
 import dev.drosh.data.session.DataStoreDeviceIdentityRepository
 import dev.drosh.data.session.DataStorePersistentSessionStore
 import dev.drosh.data.session.DataStoreSessionGridLayoutStore
@@ -49,7 +48,6 @@ import dev.drosh.domain.font.FontRepository
 import dev.drosh.domain.input.HardwareKeyboardPresence
 import dev.drosh.domain.input.ImePresence
 import dev.drosh.domain.input.InputPreferencesRepository
-import dev.drosh.domain.input.SubmitRawByteUseCase
 import dev.drosh.domain.session.DeviceIdentityRepository
 import dev.drosh.domain.session.ObserveActiveSessionUseCase
 import dev.drosh.domain.session.PersistentSessionStore
@@ -239,12 +237,6 @@ abstract class BindingsModule {
     abstract fun bindInputPreferencesRepository(
         impl: SettingsInputPreferencesRepository,
     ): InputPreferencesRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindSubmitRawByte(
-        impl: TerminalSubmitRawByteUseCase,
-    ): SubmitRawByteUseCase
 
     @Binds
     @Singleton
