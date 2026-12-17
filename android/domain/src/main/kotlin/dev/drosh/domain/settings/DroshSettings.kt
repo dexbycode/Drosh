@@ -2,6 +2,8 @@ package dev.drosh.domain.settings
 
 import dev.drosh.domain.agent.ApprovalRule
 import dev.drosh.domain.agent.AutonomyLevel
+import dev.drosh.domain.input.keyrow.KeyRowDensity
+import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.terminal.PanePresentation
 import dev.drosh.domain.terminal.TerminalZoom
 
@@ -205,6 +207,8 @@ data class BackgroundSettings(
 /** How the keyboard and its bars behave. */
 data class InputSettings(
     val extraKeysBar: Boolean = true,
+    /** The modifier key row's stored layout and appearance. */
+    val keyRow: KeyRowSettings = KeyRowSettings(),
     /**
      * Whether touch is reported to programs that asked for the mouse.
      *
@@ -255,6 +259,20 @@ data class InputSettings(
         val DEFAULT = InputSettings()
     }
 }
+
+/**
+ * The modifier key row's stored layout and appearance.
+ *
+ * `groups` is the arrangement as catalog slugs. Null means "Rust's default":
+ * a fresh install stores no layout at all, so an app update that changes the
+ * default row reaches existing users until they edit it.
+ */
+data class KeyRowSettings(
+    val groups: List<List<String>>? = null,
+    val density: KeyRowDensity = KeyRowDensity.Comfortable,
+    val style: KeyRowStyle = KeyRowStyle.Flat,
+    val haptics: Boolean = true,
+)
 
 /**
  * The Linux environment's shell, prompt and greeting.

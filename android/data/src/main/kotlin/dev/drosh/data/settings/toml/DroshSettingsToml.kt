@@ -3,6 +3,8 @@ package dev.drosh.data.settings.toml
 import dev.drosh.core.toml.TomlDocument
 import dev.drosh.domain.agent.ApprovalRule
 import dev.drosh.domain.agent.AutonomyLevel
+import dev.drosh.domain.input.keyrow.KeyRowDensity
+import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CpuSleep
 import dev.drosh.domain.settings.CursorStyle
@@ -110,6 +112,18 @@ internal object DroshSettingsToml {
             putBoolean("input", "allow_clipboard_writes", allowClipboardWrites)
             putString("input", "keyboard_activation", keyboardActivation.tomlName)
             putBoolean("input", "command_prediction", commandPrediction)
+        }
+        with(settings.input.keyRow) {
+            // A section of its own: the layout is a list of lists and does not
+            // read as one more switch in `[input]`. Written only when a layout
+            // has been chosen; density and haptics are always written.
+            putString("input.keyrow", "density", density.wire)
+            putString("input.keyrow", "style", style.wire)
+            putBoolean("input.keyrow", "haptics", haptics)
+            groups?.let {
+                putInt("input.keyrow", "schema", 1)
+                putStringListList("input.keyrow", "groups", it)
+            }
         }
         with(settings.shell) {
             putString("shell", "motd_mode", motdMode.tomlName())
@@ -262,6 +276,22 @@ internal object DroshSettingsToml {
                     "input",
                     "command_prediction",
                     base.input.commandPrediction,
+                ),
+                keyRow = base.input.keyRow.copy(
+                    groups = if (document.contains("input.keyrow", "groups")) {
+                        document.getStringListList("input.keyrow", "groups", emptyList())
+                    } else {
+                        base.input.keyRow.groups
+                    },
+                    density = document.getStringOrNull("input.keyrow", "density")
+                        ?.let { KeyRowDensity.fromWire(it) } ?: base.input.keyRow.density,
+                    style = document.getStringOrNull("input.keyrow", "style")
+                        ?.let { KeyRowStyle.fromWire(it) } ?: base.input.keyRow.style,
+                    haptics = document.getBoolean(
+                        "input.keyrow",
+                        "haptics",
+                        base.input.keyRow.haptics,
+                    ),
                 ),
             ),
             shell = base.shell.copy(

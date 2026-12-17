@@ -7,6 +7,8 @@ import dev.drosh.domain.backup.BackupOptions
 import dev.drosh.domain.backup.BackupSection
 import dev.drosh.domain.backup.BackupSectionKind
 import dev.drosh.domain.input.InputPreferencesRepository
+import dev.drosh.domain.input.keyrow.KeyRowDensity
+import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.terminal.session.SnippetsStore
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -1027,7 +1029,14 @@ class AppDataBackup @Inject constructor(
      */
     private suspend fun writeInputPrefs(sink: SectionSink): BackupSection? {
         val visible = inputPreferences.extraKeysBarVisible.first()
-        val text = inputPrefsJson.encodeToString(InputPrefsFile.serializer(), InputPrefsFile(visible))
+        val file = InputPrefsFile(
+            extraKeysBarVisible = visible,
+            keyRowLayout = inputPreferences.keyRowLayout.first(),
+            keyRowDensity = inputPreferences.keyRowDensity.first().wire,
+            keyRowStyle = inputPreferences.keyRowStyle.first().wire,
+            keyRowHaptics = inputPreferences.keyRowHaptics.first(),
+        )
+        val text = inputPrefsJson.encodeToString(InputPrefsFile.serializer(), file)
         val bytes = text.toByteArray(Charsets.UTF_8)
         val members = listOf(sink.writeBytes(ArchiveLayout.INPUT_PREFS_FILE, bytes))
         return manifestSection(AppSection.INPUT_PREFS, ArchiveLayout.INPUT_PREFS_FILE, members)
@@ -1160,6 +1169,10 @@ class AppDataBackup @Inject constructor(
         // The settings file carries the same flag; this is the in-process
         // statement of it, so the choice is live without a restart.
         inputPreferences.setExtraKeysBarVisible(parsed.extraKeysBarVisible)
+        parsed.keyRowLayout?.let { inputPreferences.setKeyRowLayout(it) }
+        inputPreferences.setKeyRowDensity(KeyRowDensity.fromWire(parsed.keyRowDensity))
+        inputPreferences.setKeyRowStyle(KeyRowStyle.fromWire(parsed.keyRowStyle))
+        inputPreferences.setKeyRowHaptics(parsed.keyRowHaptics)
     }
 
     // ── plumbing ──────────────────────────────────────────────────────────────
@@ -1200,6 +1213,10 @@ class AppDataBackup @Inject constructor(
     @Serializable
     private data class InputPrefsFile(
         @SerialName("extra_keys_bar_visible") val extraKeysBarVisible: Boolean,
+        @SerialName("keyrow_layout") val keyRowLayout: List<List<String>>? = null,
+        @SerialName("keyrow_density") val keyRowDensity: String = "comfortable",
+        @SerialName("keyrow_style") val keyRowStyle: String = "flat",
+        @SerialName("keyrow_haptics") val keyRowHaptics: Boolean = true,
     )
 
     private companion object {
