@@ -135,17 +135,17 @@
 - Modify: `android/data/src/main/kotlin/dev/drosh/data/di/TerminalInputModule.kt`
 - Modify: `android/data/src/main/kotlin/dev/drosh/data/di/BindingsModule.kt`
 
-- [ ] Define the `@Serializable` catalog DTOs in `:domain` (`KeyRowCatalog`, `KeySpec`, `KeyKind`, `KeyStyle`, `RepeatSpec`) with a tolerant `fromJson` that rejects an unknown schema.
-- [ ] Define `KeyRowPort`: `catalog: StateFlow<KeyRowCatalog>`, `modifiers: StateFlow<KeyModifiers>`, `press(keyId, gesture)`, `applyLayout(groups)`, `resetLayout()`, `refresh()`.
-- [ ] Implement `NativeKeyRow` with the `NativeLibraries.ensureLoaded()` guard on every public call.
-- [ ] Implement `KeyRowStateTracker` (engine half, JNI only): holds the last `modifiers` mask and refreshes it by handle. It knows no session type.
-- [ ] Implement `TerminalKeyRow`: resolve the focused pane's handle, call `nativePress`, write the returned bytes through the pane; observe `focusedPane` and refresh; on `applyLayout` reset modifiers for every engine pane.
-- [ ] Update `TerminalSurface.sendKey` to refresh the tracker after `encodeWriteKey` (the sticky state may have been consumed by a physical key).
-- [ ] Rebuild the live row from the catalog: groups, dividers, edge fade, horizontal scroll; no hard-coded key list, no `ExtraKey`, no `InputIntent`.
-- [ ] Implement `KeyCap` gestures: tap sends `Tap`; a modifier's long-press sends `LongPress`; non-modifier keys have no long-press. Repeat only when the catalog says `repeatable`, using the catalog's initial delay and period.
-- [ ] Paint the three sticky states (off, armed, locked) from `modifiers`, and give every key `contentDescription`, `stateDescription`, `Role.Button`, and modifier `customActions` for lock/unlock.
-- [ ] Shrink `InputBarViewModel` to visibility, hardware/IME presence and the catalog/modifiers flows; delete `onIntent`, `translateCtrlChar` and the `Ctrl+C` special case.
-- [ ] Delete the Kotlin input tests that belong to the removed classes; add no replacement suite.
+- [x] Define the `@Serializable` catalog DTOs in `:domain` (`KeyRowCatalog`, `KeySpec`, `KeyKind`, `KeyStyle`, `RepeatSpec`) with a tolerant `fromJson` that rejects an unknown schema.
+- [x] Define `KeyRowPort`: `catalog: StateFlow<KeyRowCatalog>`, `modifiers: StateFlow<KeyModifiers>`, `press(keyId, gesture)`, `applyLayout(groups)`, `resetLayout()`, `refresh()`.
+- [x] Implement `NativeKeyRow` with the `NativeLibraries.ensureLoaded()` guard on every public call.
+- [x] Implement `KeyRowStateTracker` (engine half, JNI only): holds the last `modifiers` mask and refreshes it by handle. It knows no session type.
+- [x] Implement `TerminalKeyRow`: resolve the focused pane's handle, call `nativePress`, write the returned bytes through the pane; observe `focusedPane` and refresh; on `applyLayout` reset modifiers for every engine pane.
+- [x] Update `TerminalSurface.sendKey` to refresh the tracker after `encodeWriteKey` (the sticky state may have been consumed by a physical key).
+- [x] Rebuild the live row from the catalog: groups, dividers, edge fade, horizontal scroll; no hard-coded key list, no `ExtraKey`, no `InputIntent`.
+- [x] Implement `KeyCap` gestures: tap sends `Tap`; a modifier's long-press sends `LongPress`; non-modifier keys have no long-press. Repeat only when the catalog says `repeatable`, using the catalog's initial delay and period.
+- [x] Paint the three sticky states (off, armed, locked) from `modifiers`, and give every key `contentDescription`, `stateDescription`, `Role.Button`, and modifier `customActions` for lock/unlock.
+- [x] Shrink `InputBarViewModel` to visibility, hardware/IME presence and the catalog/modifiers flows; delete `onIntent`, `translateCtrlChar` and the `Ctrl+C` special case.
+- [x] Delete the Kotlin input tests that belong to the removed classes; add no replacement suite.
 
 **Verification:** `cd android && ./gradlew :domain:compileDebugKotlin :terminal:compileDebugKotlin :ui:compileDebugKotlin :features:terminal:compileDebugKotlin` compiles; `./gradlew checkModuleBoundaries`; device checklist items 1–8.
 
@@ -231,10 +231,10 @@ groups = [
 - Modify: `android/terminal/src/main/kotlin/dev/drosh/terminal/session/input/TerminalKeyRow.kt` (expose the text path)
 - Modify: `android/ui/src/main/kotlin/dev/drosh/ui/input/InputBarViewModel.kt` (only if the tracker needs a nudge)
 
-- [ ] Route `commitText` through `nativeText` instead of writing raw UTF-8, so an armed modifier applies to what the soft keyboard types.
-- [ ] Keep the no-modifier path byte-identical to today: plain UTF-8 with newline replaced by carriage return.
-- [ ] Refresh the modifier flow after the call; an armed Ctrl must clear from the row once consumed.
-- [ ] Delete the Kotlin control-character table (`translateCtrlChar`) and the `Ctrl+C` special case if they survived Task 3.
+- [x] Route `commitText` through `nativeText` instead of writing raw UTF-8, so an armed modifier applies to what the soft keyboard types.
+- [x] Keep the no-modifier path byte-identical to today: plain UTF-8 with newline replaced by carriage return.
+- [x] Refresh the modifier flow after the call; an armed Ctrl must clear from the row once consumed.
+- [x] Delete the Kotlin control-character table (`translateCtrlChar`) and the `Ctrl+C` special case if they survived Task 3.
 
 **Verification:** `./gradlew :terminal:compileDebugKotlin`; device checklist items 2 and 6.
 

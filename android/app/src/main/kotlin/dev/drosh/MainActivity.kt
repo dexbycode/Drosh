@@ -82,7 +82,6 @@ import dev.drosh.feature.editor.EditorScreen
 import dev.drosh.feature.terminal.TerminalScreen
 import dev.drosh.feature.terminal.TerminalSessionLogSource
 import dev.drosh.linux.UbuntuSetupState
-import dev.drosh.terminal.session.ExtraKeyState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshFonts
@@ -137,8 +136,6 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var firstLaunchUseCase: ObserveFirstLaunchUseCase
 
     @Inject lateinit var triggerBootstrap: TriggerBootstrapUseCase
-
-    @Inject lateinit var extraKeyState: ExtraKeyState
 
     @Inject lateinit var pinLock: PinLockRepository
 
@@ -831,7 +828,6 @@ class MainActivity : ComponentActivity() {
                     ubuntuSetupState = UbuntuSetupState.Ready,
                     onRetry = { triggerBootstrap.retry() },
                     onOpenSettings = { navController.navigate("settings") },
-                    extraKeyState = extraKeyState,
                     onExit = { context.finish() },
                     onOpenEditor = { path -> navController.openEditor(path) },
                     onOpenAgent = { navController.navigate("agent_home") },
