@@ -32,12 +32,12 @@ png = "=0.17.16"
 # Glyph rasterization: the coverage mask a shaped glyph is drawn from. Pinned
 # for the same reason as the shaper — the outline API is what the renderer's
 # mask arithmetic is written against.
-ab_glyph = "=0.2.32"
+ab_glyph = "=0.2.33"
 # Shaping (ligatures, graphemes, scripts). RustyBuzz is archived as of
 # 2026-07-26; HarfRust is its maintained fork and tracks HarfBuzz (v15.1.0 at
 # this version). Pinned: the glyph/position APIs are not stable across minor
 # versions and the renderer depends on their exact shapes.
-harfrust = "=0.16.0"
+harfrust = "=0.16.2"
 
 # The rootfs installer: manifests, HTTPS download, SHA-256, and tar.
 #
@@ -52,8 +52,8 @@ sha2 = "=0.10.9"
 # `lzma-rust2` is the maintained pure-Rust XZ decoder; only its `std` and `xz`
 # features are needed, and disabling `encoder`/`optimization` keeps the
 # Android build free of assembly and of an unused encoder.
-lzma-rust2 = { version = "=0.26.0", default-features = false, features = ["std", "xz"] }
-flate2 = { version = "=1.1.5", default-features = false, features = ["rust_backend"] }
+lzma-rust2 = { version = "=0.26.1", default-features = false, features = ["std", "xz"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 tar = "=0.4.46"
 # Manifests are data, not a Rust match arm. Parsing them is what lets the test
 # suite prove every shipped distro is well formed before a device sees it.
