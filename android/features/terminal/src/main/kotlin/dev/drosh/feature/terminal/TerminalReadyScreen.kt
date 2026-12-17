@@ -400,6 +400,9 @@ internal fun ReadyScreen(
     val inputBarState by inputBarViewModel.uiState.collectAsState()
     val keyRowCatalog by inputBarViewModel.catalog.collectAsStateWithLifecycle()
     val keyRowModifiers by inputBarViewModel.modifiers.collectAsStateWithLifecycle()
+    val keyRowDensity by inputBarViewModel.density.collectAsStateWithLifecycle()
+    val keyRowStyle by inputBarViewModel.style.collectAsStateWithLifecycle()
+    val keyRowHaptics by inputBarViewModel.haptics.collectAsStateWithLifecycle()
     val processExitEvent by terminalManager.processExitEvent.collectAsState()
     val noSessionsLeft by terminalManager.noSessionsLeft.collectAsState()
     val sessions by sessionSwitcherViewModel.allSessions.collectAsStateWithLifecycle()
@@ -1224,6 +1227,9 @@ internal fun ReadyScreen(
                     ModifierKeyRow(
                         catalog = keyRowCatalog,
                         modifiers = keyRowModifiers,
+                        density = keyRowDensity,
+                        style = keyRowStyle,
+                        haptics = keyRowHaptics,
                         onPress = inputBarViewModel::press,
                         modifier = Modifier.fillMaxWidth(),
                     )

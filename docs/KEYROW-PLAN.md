@@ -160,13 +160,13 @@
 - Modify: `android/data/src/main/kotlin/dev/drosh/data/input/SettingsInputPreferencesRepository.kt`
 - Modify: `android/ui/src/main/kotlin/dev/drosh/ui/input/InputBarViewModel.kt`
 
-- [ ] Add `KeyRowSettings(groups: List<List<String>>? = null, density: KeyRowDensity = Comfortable, style: KeyRowStyle = Flat, haptics: Boolean = true)` to `InputSettings`; `null` groups mean "the Rust default".
-- [ ] Read and write `[input.keyrow]` in `DroshSettingsToml`: `groups` as an array of arrays of slugs, plus `density`, `style`, `haptics`, `schema`. Unknown style falls back to `flat`; unknown density falls back to `comfortable`.
-- [ ] Carry the same fields through `AppDataBackup` so a restore brings the layout back; note the backup version bump in the commit message if the schema version moves.
-- [ ] Expose `keyRowLayout`, `keyRowDensity`, `keyRowStyle`, `keyRowHaptics` flows and setters on `InputPreferencesRepository`.
-- [ ] On start and whenever the persisted layout changes, apply it through `KeyRowPort.applyLayout`; persist only the canonical groups Rust returned.
-- [ ] On a settings reload caused by an external TOML edit, re-apply the layout and do not write back (no loop).
-- [ ] Delete the old `extra_keys_bar_visible` DataStore-only leftovers if any remain unused.
+- [x] Add `KeyRowSettings(groups: List<List<String>>? = null, density: KeyRowDensity = Comfortable, style: KeyRowStyle = Flat, haptics: Boolean = true)` to `InputSettings`; `null` groups mean "the Rust default".
+- [x] Read and write `[input.keyrow]` in `DroshSettingsToml`: `groups` as an array of arrays of slugs, plus `density`, `style`, `haptics`, `schema`. Unknown style falls back to `flat`; unknown density falls back to `comfortable`.
+- [x] Carry the same fields through `AppDataBackup` so a restore brings the layout back; note the backup version bump in the commit message if the schema version moves.
+- [x] Expose `keyRowLayout`, `keyRowDensity`, `keyRowStyle`, `keyRowHaptics` flows and setters on `InputPreferencesRepository`.
+- [x] On start and whenever the persisted layout changes, apply it through `KeyRowPort.applyLayout`; persist only the canonical groups Rust returned.
+- [x] On a settings reload caused by an external TOML edit, re-apply the layout and do not write back (no loop).
+- [x] Delete the old `extra_keys_bar_visible` DataStore-only leftovers if any remain unused.
 
 **Verification:** `./gradlew :data:compileDebugKotlin :ui:compileDebugKotlin`; device checklist item 9.
 

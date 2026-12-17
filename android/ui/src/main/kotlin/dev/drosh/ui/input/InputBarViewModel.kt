@@ -9,11 +9,15 @@ import dev.drosh.domain.input.InputPreferencesRepository
 import dev.drosh.domain.input.keyrow.KeyGesture
 import dev.drosh.domain.input.keyrow.KeyModifiers
 import dev.drosh.domain.input.keyrow.KeyRowCatalog
+import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowPort
+import dev.drosh.domain.input.keyrow.KeyRowStyle
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -48,10 +52,39 @@ class InputBarViewModel @Inject constructor(
     /** The sticky paint state of Ctrl, Alt and Shift. */
     val modifiers: StateFlow<KeyModifiers> = keyRow.modifiers
 
+    /** The stored bar density. */
+    val density: StateFlow<KeyRowDensity> = prefs.keyRowDensity
+        .stateIn(viewModelScope, SharingStarted.Eagerly, KeyRowDensity.Comfortable)
+
+    /** The stored bar style; v1 is always flat. */
+    val style: StateFlow<KeyRowStyle> = prefs.keyRowStyle
+        .stateIn(viewModelScope, SharingStarted.Eagerly, KeyRowStyle.Flat)
+
+    /** Whether the row buzzes on a press. */
+    val haptics: StateFlow<Boolean> = prefs.keyRowHaptics
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     init {
         observePreferences()
         observeHardwareKeyboard()
         observeDroshKeyboard()
+        observeStoredLayout()
+    }
+
+    /**
+     * Re-apply whatever layout is stored whenever it changes.
+     *
+     * This is also the external-edit path: a shell rewriting `settings.toml`
+     * reloads into the store, the flow emits, and the row changes without a
+     * restart. Nothing is written back here — the editor is the only writer of
+     * a canonical layout — so reacting to the file cannot feed itself.
+     */
+    private fun observeStoredLayout() {
+        viewModelScope.launch {
+            prefs.keyRowLayout.collect { groups ->
+                if (groups == null) keyRow.resetLayout() else keyRow.applyLayout(groups)
+            }
+        }
     }
 
     private fun observePreferences() {
