@@ -8,6 +8,7 @@
 //! A handle crosses as a `jlong`. It is a pointer: 64 bits on every ABI this
 //! library is built for, and never dereferenced without a null check.
 
+use jni::objects::JByteArray;
 use jni::JNIEnv;
 
 /// Called by the JVM when `System.loadLibrary` finds this one.
@@ -31,6 +32,7 @@ pub extern "system" fn JNI_OnLoad(
 
 pub mod font;
 pub mod input;
+pub mod keys;
 pub mod pty;
 // The renderer's boundary: a surface, a size, the cursor. It reads no frames
 // yet, so it shares nothing with the session's entry points.
@@ -115,6 +117,17 @@ pub(crate) fn read_string(env: &mut JNIEnv, text: &jstring) -> String {
     env.get_string(&borrowed)
         .map(|value| value.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// Copy a byte slice into the caller's array, refusing a slice that does not
+/// fit. A `u8` and a JNI `jbyte` are the same eight bits; the cast is the JNI's.
+pub(crate) fn copy_byte_array(
+    env: &mut JNIEnv,
+    out: &JByteArray,
+    bytes: &[u8],
+) -> Result<(), jni::errors::Error> {
+    let signed = unsafe { std::slice::from_raw_parts(bytes.as_ptr() as *const i8, bytes.len()) };
+    env.set_byte_array_region(out, 0, signed)
 }
 
 /// Copy a byte slice into a new Java array, or null on failure.

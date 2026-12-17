@@ -93,15 +93,15 @@
 - Modify: `native/src/jni/input.rs` (fold sticky into `encodeWriteKey`)
 - Modify: `native/src/lib.rs`
 
-- [ ] Add `KeyRowState` to `Session`: a `StickySet` that the encoder paths share.
-- [ ] Move the Android-key-code-to-`GhosttyKey` mapping out of Kotlin's `InputDispatcher` into `keys/dispatch.rs`; map `Nav` and `Function` directly to the engine's key enum.
-- [ ] Implement `encode_resolved(session, resolved, out) -> usize`: `Modifier` yields zero bytes; `Text` uses `KEY_UNIDENTIFIED` with the character and modifiers; `Nav`/`Function` use the key enum. The engine decides the wire format.
-- [ ] Make `encodeWriteKey` apply the session's sticky modifiers to `metaState` and consume them, so a physical key press uses and clears the row's state in one crossing.
-- [ ] Store the active catalog behind `RwLock<Arc<KeyRowCatalog>>`; `apply_layout` swaps the `Arc`, the encode paths clone it and release the lock before taking the session lock. Document the order: catalog read, then session lock; never the reverse.
-- [ ] Add `NativeKeyRow`: `nativeCatalog`, `nativeApplyLayout`, `nativePress`, `nativeText`, `nativeModifiers`, `nativeResetModifiers`. Handles are validated; no `unwrap` or panic crosses the boundary.
-- [ ] `nativePress` encodes into the caller's `ByteArray` and returns the length; it does not write. `nativeText` writes raw UTF-8 when no modifier is armed, and encodes through the engine with the armed modifiers when one is (newline to carriage return as today), consuming them.
-- [ ] Keep `nativePress` and `nativeText` from holding the session lock while touching JVM memory; encode under the lock, copy out after.
-- [ ] Bound the output buffers: a key sequence is capped at the existing 256-byte ceiling; a refused sequence returns a negative code rather than a partial write.
+- [x] Add `KeyRowState` to `Session`: a `StickySet` that the encoder paths share.
+- [x] Move the Android-key-code-to-`GhosttyKey` mapping out of Kotlin's `InputDispatcher` into `keys/dispatch.rs`; map `Nav` and `Function` directly to the engine's key enum.
+- [x] Implement `encode_resolved(session, resolved, out) -> usize`: `Modifier` yields zero bytes; `Text` uses `KEY_UNIDENTIFIED` with the character and modifiers; `Nav`/`Function` use the key enum. The engine decides the wire format.
+- [x] Make `encodeWriteKey` apply the session's sticky modifiers to `metaState` and consume them, so a physical key press uses and clears the row's state in one crossing.
+- [x] Store the active catalog behind `RwLock<Arc<KeyRowCatalog>>`; `apply_layout` swaps the `Arc`, the encode paths clone it and release the lock before taking the session lock. Document the order: catalog read, then session lock; never the reverse.
+- [x] Add `NativeKeyRow`: `nativeCatalog`, `nativeApplyLayout`, `nativePress`, `nativeText`, `nativeModifiers`, `nativeResetModifiers`. Handles are validated; no `unwrap` or panic crosses the boundary.
+- [x] `nativePress` encodes into the caller's `ByteArray` and returns the length; it does not write. `nativeText` writes raw UTF-8 when no modifier is armed, and encodes through the engine with the armed modifiers when one is (newline to carriage return as today), consuming them.
+- [x] Keep `nativePress` and `nativeText` from holding the session lock while touching JVM memory; encode under the lock, copy out after.
+- [x] Bound the output buffers: a key sequence is capped at the existing 256-byte ceiling; a refused sequence returns a negative code rather than a partial write.
 
 **Verification:** `cargo test --no-default-features`; `python3 tools/check-jni-symbols.py`; native CI build (`native.yml`).
 

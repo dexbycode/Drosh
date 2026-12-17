@@ -19,53 +19,8 @@ use jni::JNIEnv;
 use super::{jboolean, jint, jlong};
 use super::{read_string, session_lock};
 use crate::ghostty;
+use crate::keys::dispatch::{engine_mods, key_for, KEY_SEQUENCE_MAX};
 use crate::session::MOUSE_BUFFER_LEN;
-
-/// The largest escape sequence one key event can produce, as the stack buffer
-/// every encode here is sized against. The engine answers `OUT_OF_SPACE` with
-/// the size it needed rather than writing a partial sequence, so an undersized
-/// buffer loses the key whole; 256 is the ceiling the previous code used for
-/// the buffer that crossed the boundary, and no sequence produced by a key
-/// comes near it.
-const KEY_SEQUENCE_MAX: usize = 256;
-
-/// The engine's name for an Android key code, or null when the engine has no
-/// name for it — a character key, which travels as text instead.
-fn key_for(android: i32) -> Option<ghostty::GhosttyKey> {
-    // Android's vocabulary to the engine's. A table rather than a chain of
-    // `if`s: a key missing from a chain silently does nothing, and a table can
-    // be read.
-    let key = match android {
-        19 => ghostty::GHOSTTY_KEY_ARROW_UP,
-        20 => ghostty::GHOSTTY_KEY_ARROW_DOWN,
-        21 => ghostty::GHOSTTY_KEY_ARROW_LEFT,
-        22 => ghostty::GHOSTTY_KEY_ARROW_RIGHT,
-        23 | 66 => ghostty::GHOSTTY_KEY_ENTER,
-        67 => ghostty::GHOSTTY_KEY_BACKSPACE,
-        4 | 111 => ghostty::GHOSTTY_KEY_ESCAPE,
-        61 => ghostty::GHOSTTY_KEY_TAB,
-        122 => ghostty::GHOSTTY_KEY_HOME,
-        123 => ghostty::GHOSTTY_KEY_END,
-        92 => ghostty::GHOSTTY_KEY_PAGE_UP,
-        93 => ghostty::GHOSTTY_KEY_PAGE_DOWN,
-        124 => ghostty::GHOSTTY_KEY_INSERT,
-        112 => ghostty::GHOSTTY_KEY_DELETE,
-        131 => ghostty::GHOSTTY_KEY_F1,
-        132 => ghostty::GHOSTTY_KEY_F2,
-        133 => ghostty::GHOSTTY_KEY_F3,
-        134 => ghostty::GHOSTTY_KEY_F4,
-        135 => ghostty::GHOSTTY_KEY_F5,
-        136 => ghostty::GHOSTTY_KEY_F6,
-        137 => ghostty::GHOSTTY_KEY_F7,
-        138 => ghostty::GHOSTTY_KEY_F8,
-        139 => ghostty::GHOSTTY_KEY_F9,
-        140 => ghostty::GHOSTTY_KEY_F10,
-        141 => ghostty::GHOSTTY_KEY_F11,
-        142 => ghostty::GHOSTTY_KEY_F12,
-        _ => return None,
-    };
-    Some(key)
-}
 
 /// Android's modifier bits, as the engine's.
 ///
@@ -233,7 +188,14 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeE
         };
 
         let key = key_for(key_code).unwrap_or(ghostty::GHOSTTY_KEY_UNIDENTIFIED);
-        let mods = mods_for(meta_state);
+        // The row's sticky modifiers join this physical key and are spent by
+        // it, so one crossing both uses and clears them. A release does not
+        // consume: the press already did, and a release that consumed would
+        // drop an armed modifier the user meant for the next key.
+        let mut mods = mods_for(meta_state);
+        if action != 1 {
+            mods |= engine_mods(session.sticky_mut().consume_active());
+        }
         let key_action = match action {
             1 => ghostty::GHOSTTY_KEY_ACTION_RELEASE,
             2 => ghostty::GHOSTTY_KEY_ACTION_REPEAT,
