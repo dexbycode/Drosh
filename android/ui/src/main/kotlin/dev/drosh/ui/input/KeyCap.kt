@@ -2,6 +2,8 @@ package dev.drosh.ui.input
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -73,6 +76,23 @@ fun KeyCap(
     val lit = modifierState != StickyState.Off
     var pressed by remember(key.id) { mutableStateOf(false) }
 
+    // The system's animation scale is honoured by snapping when it is off:
+    // a user who turned animations off gets the state change, not a fade.
+    val context = LocalContext.current
+    val animationsOn = remember(context) {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) > 0f
+    }
+    val washSpec = remember(animationsOn) {
+        if (animationsOn) tween<Color>(durationMillis = 150) else snap<Color>()
+    }
+    val pressSpec = remember(animationsOn) {
+        if (animationsOn) tween<Float>(durationMillis = 90) else snap<Float>()
+    }
+
     val wash by animateColorAsState(
         targetValue = when {
             modifierState == StickyState.Locked -> DroshPrimary.copy(alpha = tokens.lockedWashAlpha)
@@ -80,10 +100,12 @@ fun KeyCap(
             pressed -> DroshText.copy(alpha = tokens.pressWashAlpha)
             else -> Color.Transparent
         },
+        animationSpec = washSpec,
         label = "keycap-wash",
     )
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = pressSpec,
         label = "keycap-press",
     )
 

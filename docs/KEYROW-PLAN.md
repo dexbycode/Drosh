@@ -246,11 +246,11 @@ groups = [
 - Modify: `android/ui/src/main/kotlin/dev/drosh/ui/input/KeyCap.kt`
 - Modify: `android/ui/src/main/kotlin/dev/drosh/ui/settings/keyrow/KeyRowEditorScreen.kt` (density/haptics toggles)
 
-- [ ] Define `KeyRowTokens`: bar height, key height, key min width, group gap, corner radius, sticky armed/locked washes; keep colours in the theme, not in Rust.
-- [ ] Map `density` to the two token sets (`comfortable` 48/56 dp, `compact` 40/48 dp) and keep a 48 dp touch target when the visual key is smaller.
-- [ ] Animate the sticky wash and the press feedback; respect the system animation scale.
-- [ ] Accept `style = "flat"` and fall back to `flat` for anything else; leave `glass` documented but unimplemented.
-- [ ] Add density and haptics controls to the editor (they persist through Task 4's settings).
+- [x] Define `KeyRowTokens`: bar height, key height, key min width, group gap, corner radius, sticky armed/locked washes; keep colours in the theme, not in Rust.
+- [x] Map `density` to the two token sets (`comfortable` 48/56 dp, `compact` 40/48 dp) and keep a 48 dp touch target when the visual key is smaller.
+- [x] Animate the sticky wash and the press feedback; respect the system animation scale.
+- [x] Accept `style = "flat"` and fall back to `flat` for anything else; leave `glass` documented but unimplemented.
+- [x] Add density and haptics controls to the editor (they persist through Task 4's settings).
 
 **Verification:** `./gradlew :theme:compileDebugKotlin :ui:compileDebugKotlin`; device checklist items 13–14.
 
