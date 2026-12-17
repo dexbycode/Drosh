@@ -217,10 +217,10 @@ groups = [
 - Modify: `android/data/src/main/kotlin/dev/drosh/data/di/BindingsModule.kt`
 - Modify: `docs/ARCHITECTURE.md`
 
-- [ ] Delete the classes, tests and DI providers that no longer have a caller; confirm with a repository-wide search before each deletion.
-- [ ] Remove `SubmitRawByteUseCase` and its binding if `InputBarViewModel` was its last consumer.
-- [ ] Update the ARCHITECTURE boundary table and the JNI surface list so the enforced rules match the new tree.
-- [ ] Grep for `ExtraKey`, `InputIntent`, `StickyModifierState`, `InputDispatcher`, `ExtraKeyState`, `FlatKeyBar`, `ModifierPopup` and confirm zero hits outside this plan.
+- [x] Delete the classes, tests and DI providers that no longer have a caller; confirm with a repository-wide search before each deletion.
+- [x] Remove `SubmitRawByteUseCase` and its binding if `InputBarViewModel` was its last consumer.
+- [x] Update the ARCHITECTURE boundary table and the JNI surface list so the enforced rules match the new tree.
+- [x] Grep for `ExtraKey`, `InputIntent`, `StickyModifierState`, `InputDispatcher`, `ExtraKeyState`, `FlatKeyBar`, `ModifierPopup` and confirm zero hits outside this plan.
 
 **Verification:** `./gradlew checkModuleBoundaries`; `tools/check-fast.sh`; a full app build.
 
@@ -261,10 +261,10 @@ groups = [
 - Modify: `docs/ARCHITECTURE.md` (§2, §2.1, §4.2)
 - Modify: `CHANGELOG.md`
 
-- [ ] Write `docs/KEYROW.md`: ownership, catalog schema and slug-stability rule, the sticky transition table, gestures, the editor and its accessibility path, the TOML schema and validation/migration rules, style tokens, performance notes, the removal list, and the deferred ideas (`Fn` layer, user combos, per-key width/labels, glass style).
-- [ ] Add `keys` to the ARCHITECTURE module table, `NativeKeyRow.kt` to the JNI surface list, and the row policy to the Rust/Kotlin ownership table.
-- [ ] Add the user-facing entries to `CHANGELOG.md`.
-- [ ] Cross-link this plan from `KEYROW.md` as the implementation record.
+- [x] Write `docs/KEYROW.md`: ownership, catalog schema and slug-stability rule, the sticky transition table, gestures, the editor and its accessibility path, the TOML schema and validation/migration rules, style tokens, performance notes, the removal list, and the deferred ideas (`Fn` layer, user combos, per-key width/labels, glass style).
+- [x] Add `keys` to the ARCHITECTURE module table, `NativeKeyRow.kt` to the JNI surface list, and the row policy to the Rust/Kotlin ownership table.
+- [x] Add the user-facing entries to `CHANGELOG.md`.
+- [x] Cross-link this plan from `KEYROW.md` as the implementation record.
 
 **Verification:** `tools/check-fast.sh`; read the rendered Markdown once.
 

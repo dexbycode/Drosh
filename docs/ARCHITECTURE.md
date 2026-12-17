@@ -75,6 +75,8 @@ bootstrap ports currently imported by `:data`.
 | Gesture recognition, IME, insets | Kotlin | platform API |
 | Selection handles, find bar, link chip | Kotlin | drawing |
 | Session/panes/blocks orchestration | Kotlin (`:terminal`) | product policy, not terminal semantics |
+| The modifier key row: catalog, sticky modifiers, key→bytes | Rust (`native/src/keys/`) | one source of truth; panes cannot poison each other |
+| Where the row's bytes go, its pixels and gestures | Kotlin (`:ui`, `:terminal`) | the session owns its transport; platform work |
 | Persistence, networking | Kotlin | platform API |
 
 The `native/src/jni/` files contain `extern "C"` entry points and handle
@@ -92,6 +94,7 @@ android/terminal/src/main/kotlin/dev/drosh/terminal/engine/native/
   NativeSelection.kt  selectWord/selectLine/selectWordBetween/text
   NativeSearch.kt     search(query, limit)
   NativeInput.kt      key and mouse encoders
+  NativeKeyRow.kt     catalog/applyLayout/press/text/modifiers/resetModifiers
   NativePty.kt        spawn/read/write/close/pid
 ```
 
@@ -181,6 +184,7 @@ enforce them — review and the JNI-parity checker do.
 | `session` | session behaviour | pure Rust, unit-tested with `cargo test` |
 | `pty` | PTY + the child process (D8) | must not know about the grid |
 | `renderer` | frames, cells, wire marshalling | no JNI |
+| `keys` | the modifier key row: catalog, sticky modifiers, press resolution, layout validation | pure Rust, host-tested; the encoder is behind the `engine` feature |
 | `font` | raster, shaping | must not pull the VT engine in |
 | `rootfs` + `distro` | guest download, digest check, extraction, distro manifests | no JNI |
 | `jni` | `extern "C"` + handle validation, `JNI_OnLoad`, logging | no business logic; boundary files stay boring |
