@@ -49,8 +49,8 @@ data class DistroManifest(
             id = "ubuntu",
             displayName = "Ubuntu 24.04 LTS",
             packageManager = PackageManager.Apt,
-            downloadBytes = 216_215_656,
-            installedBytes = 1_093_727_131,
+            downloadBytes = 210_312_616,
+            installedBytes = 1_068_917_654,
             isInstallable = true,
             repositories = listOf(
                 "deb http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse",

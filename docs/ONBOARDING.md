@@ -84,13 +84,13 @@ A manifest is JSON, compiled into the library from `native/distros/`:
   "id": "ubuntu",
   "displayName": "Ubuntu 24.04 LTS",
   "arch": "aarch64",
-  "rootfsUrl": "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64-root.tar.xz",
-  "sha256": "b68ef0444ca56ce4f00ae7e8ccfb0c553ffbc92e4a1b14ed7dd8aa18c6d68652",
+  "rootfsUrl": "https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-arm64-root.tar.xz",
+  "sha256": "218c75aedaab045cbde23e5c34dd0ec69751e241bf49925df86283d05a456c60",
   "archive": "tar.xz",
   "packageManager": "apt",
   "shell": "/bin/bash",
-  "downloadBytes": 216215656,
-  "installedBytes": 1093727131,
+  "downloadBytes": 210312616,
+  "installedBytes": 1068917654,
   "repositories": ["deb http://ports.ubuntu.com/ubuntu-ports noble main ..."]
 }
 ```
@@ -106,9 +106,17 @@ or a string starting with `PLACEHOLDER:`, and a placeholder is refused **before*
 the download — the install fails with `not-installable: …` and the manifest's
 own note, which the setup log shows.
 
+The URL must pin a dated release directory (`noble/release-20261213/`, not the
+rolling `release/`). A rolling directory is republished at every point release,
+so a recorded digest goes stale under it and the install fails its own checksum
+after a several-hundred-megabyte download — the rootfs SHA-256 mismatch. When
+rotating the pin, record the publisher's digest for that dated directory
+(the `SHA256SUMS` entry beside the archive), its `Content-Length` as
+`downloadBytes`, and the extracted regular-file bytes as `installedBytes`.
+
 | Distro | URL verified | SHA-256 | Installable today |
 | --- | --- | --- | --- |
-| Ubuntu 24.04 LTS | `cloud-images.ubuntu.com`, the Phase 1 URL | recorded | yes |
+| Ubuntu 24.04 LTS | `cloud-images.ubuntu.com`, pinned `noble/release-20261213` | recorded | yes |
 | Debian 12 | `cloud.debian.org` rolling `latest` directory | **placeholder** — the directory is rolling and Debian publishes SHA512SUMS | no, by design |
 | Arch Linux ARM | `archlinuxarm.org` rolling image | **placeholder** — ArchLinuxARM publishes an MD5 and a signature, not a SHA-256 | no, by design |
 

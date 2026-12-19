@@ -288,6 +288,25 @@ mod tests {
     }
 
     #[test]
+    fn an_installable_manifest_pins_a_dated_release() {
+        // A rolling `release/` URL is republished at every point release, so
+        // the recorded digest goes stale under it and the install fails its
+        // own checksum after a several-hundred-megabyte download. An
+        // installable manifest must pin a dated release directory instead.
+        for manifest in manifests() {
+            if manifest.published_sha256().is_err() {
+                continue;
+            }
+            assert!(
+                manifest.rootfs_url.contains("/release-"),
+                "{}: {} does not pin a dated release",
+                manifest.id,
+                manifest.rootfs_url,
+            );
+        }
+    }
+
+    #[test]
     fn a_placeholder_checksum_is_refused_before_an_install() {
         let debian = find("debian").expect("Debian is shipped");
         assert!(matches!(
