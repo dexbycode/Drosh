@@ -110,7 +110,7 @@ class TerminalSurface(context: Context) :
         // The face, before the loop starts: the atlas rasterises with it and
         // the host measures its cell with it.
         renderThread.typeface = dev.drosh.terminal.engine.font.TerminalFont.of(context)
-        renderThread.onGridChange = { columns, rows ->
+        renderThread.onGridChange = gridResize@{ columns, rows ->
             // A keyboard animation reports a new height on every frame. The
             // first resize is applied at once so startup is not delayed; after
             // that, wait for the shape to settle before telling the engine and
@@ -124,7 +124,7 @@ class TerminalSurface(context: Context) :
                 }
                 pendingGridResize = settle
                 postDelayed(settle, GRID_RESIZE_SETTLE_MILLIS)
-                return@onGridChange
+                return@gridResize
             }
             gridResizeApplied = true
             applyGridResize(columns, rows)
