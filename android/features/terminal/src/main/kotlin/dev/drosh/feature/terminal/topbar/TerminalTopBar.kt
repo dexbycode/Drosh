@@ -25,13 +25,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,32 +48,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.settings.TopBarMode
+import dev.drosh.domain.settings.TopBarStyle
 import dev.drosh.feature.terminal.R
 import dev.drosh.terminal.session.TOP_BAR_REVEAL_MILLIS
 import dev.drosh.terminal.session.topBarCanHide
 import dev.drosh.terminal.session.topBarHidden
+import dev.drosh.theme.DroshOutline
+import dev.drosh.theme.DroshSurface
+import dev.drosh.theme.DroshSurfaceHigh
+import dev.drosh.theme.DroshText
+import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.theme.DroshTile
 import dev.drosh.theme.LocalFontSet
-import dev.drosh.ui.DroshDropdownMenu
 import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.DroshMenuDensity
-import dev.drosh.ui.DroshMenuItem
 import dev.drosh.ui.session.SessionSwitcherViewModel
 import kotlinx.coroutines.delay
 
@@ -166,6 +178,8 @@ fun TerminalTopBar(
     snapshot: ImageBitmap?,
     /** The directory a new session starts in; "" hides it from the pill. */
     startDirectory: String,
+    /** Floating pills or one flat box. Boxed never hides. */
+    style: TopBarStyle = TopBarStyle.DEFAULT,
     viewModel: SessionSwitcherViewModel,
     /** Opens the session grid. The grid is the app's navigation. */
     onOpenSessions: () -> Unit,
@@ -184,6 +198,13 @@ fun TerminalTopBar(
 ) {
     val activeName by viewModel.activeName.collectAsStateWithLifecycle()
     val statusBarH = statusBarHeight()
+
+    // The flat box is part of the frame: it never hides, whatever the mode says.
+    val boxed = style == TopBarStyle.Boxed
+
+    // The overflow sheet's state lives here rather than in either style's row,
+    // so both styles open the same sheet.
+    var moreExpanded by remember { mutableStateOf(false) }
 
     // ── Is the row there? ─────────────────────────────────────────────────────
     //
@@ -247,7 +268,7 @@ fun TerminalTopBar(
          * enough to be a target a thumb finds, low enough that the terminal
          * under it is still the terminal's.
          */
-        if (canHide && hidden) {
+        if (canHide && hidden && !boxed) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -259,13 +280,21 @@ fun TerminalTopBar(
             )
         }
 
+        if (boxed) {
+            BoxedTopBar(
+                activeName = activeName,
+                offsetY = statusBarH,
+                onOpenSessionSheet = onOpenSessionSheet,
+                onMore = { moreExpanded = true },
+            )
+        }
+
         AnimatedVisibility(
-            visible = !hidden,
+            visible = !hidden && !boxed,
             enter = fadeIn(tween(180)) + slideInVertically(tween(CHROME_ANIMATION_MILLIS)) { -it / 3 },
             exit = fadeOut(tween(140)) + slideOutVertically(tween(CHROME_ANIMATION_MILLIS)) { -it / 3 },
         ) {
             val rowOffset = if (canHide) ROW_TOP_OFFSET_DP.dp else statusBarH + BAR_TOP_OFFSET_DP.dp
-            var moreExpanded by remember { mutableStateOf(false) }
 
             // The shade starts at the screen's own top edge (y = 0), not at
             // the row: with the status-bar space above the pills left
@@ -439,28 +468,22 @@ fun TerminalTopBar(
                 }
             }
 
-            // Material's DropdownMenu anchors to the composable it is called on.
-            // This one is called in the row's own Box, which is full width, so
-            // it would open under the left edge instead of under the button
-            // that opened it. A zero-width box aligned to the end puts the
-            // anchor where the thumb already is.
-            Box(modifier = Modifier.align(Alignment.TopEnd)) {
-                MoreActionsDropdown(
-                    expanded = moreExpanded,
-                    onDismiss = { moreExpanded = false },
-                    sessionName = activeName,
-                    onFindInOutput = {
-                        keepAlive()
-                        onFindInOutput()
-                    },
-                    onPreviousPrompt = onPreviousPrompt,
-                    onNextPrompt = onNextPrompt,
-                    onRefresh = onRefresh,
-                    onOpenTools = onOpenTools,
-                )
-            }
             }
         }
+
+        MoreActionsSheet(
+            expanded = moreExpanded,
+            onDismiss = { moreExpanded = false },
+            sessionName = activeName,
+            onFindInOutput = {
+                keepAlive()
+                onFindInOutput()
+            },
+            onPreviousPrompt = onPreviousPrompt,
+            onNextPrompt = onNextPrompt,
+            onRefresh = onRefresh,
+            onOpenTools = onOpenTools,
+        )
     }
 }
 
@@ -520,15 +543,94 @@ private fun BatteryGlyph(level: Int, tint: Color) {
 }
 
 /**
- * The overflow menu.
- *
- * Entries about the output and about the terminal itself. Nothing here chooses
- * a session; the grid does that. The session's name is the menu's title: these
- * actions act on that terminal, and a menu that does not say which one is a
- * menu the user has to remember the context of.
+ * The flat box: one full-width surface directly below the status bar, with a
+ * thin bottom rule and flat buttons. Always visible; no hiding.
  */
 @Composable
-private fun MoreActionsDropdown(
+private fun BoxedTopBar(
+    activeName: String?,
+    offsetY: Dp,
+    onOpenSessionSheet: () -> Unit,
+    onMore: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .offset(y = offsetY)
+            .background(DroshSurface),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+                    .clickable(onClick = onOpenSessionSheet)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = activeName ?: stringResource(R.string.topbar_sessions),
+                    color = DroshText,
+                    fontFamily = LocalFontSet.current.sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 230.dp),
+                )
+                Icon(
+                    imageVector = DroshIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = DroshTextSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(
+                onClick = onMore,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = DroshIcons.EllipsisVertical,
+                    contentDescription = stringResource(R.string.topbar_more_actions),
+                    tint = DroshText,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(DroshOutline),
+        )
+    }
+}
+
+/** One action in the bottom sheet's grid. */
+private data class SheetAction(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The overflow menu, as a bottom sheet.
+ *
+ * Entries about the output and about the terminal itself. Nothing here chooses
+ * a session; the grid does that. The session's name is the sheet's title: these
+ * actions act on that terminal, and a sheet that does not say which one is a
+ * sheet the user has to remember the context of.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoreActionsSheet(
     expanded: Boolean,
     onDismiss: () -> Unit,
     sessionName: String?,
@@ -538,63 +640,132 @@ private fun MoreActionsDropdown(
     onNextPrompt: () -> Unit,
     onOpenTools: (TerminalTool) -> Unit,
 ) {
-    DroshDropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        title = sessionName.orEmpty(),
-        // Further below the button than the default: the menu is a card, not a
-        // tooltip hanging off the icon, and it should clear the row entirely.
-        offset = DpOffset(0.dp, 14.dp),
-        density = DroshMenuDensity.Slim,
-        items = buildList {
-            add(DroshMenuItem(label = stringResource(R.string.topbar_find), icon = DroshIcons.Search, id = MENU_FIND))
-            add(DroshMenuItem(label = stringResource(R.string.topbar_refresh), icon = DroshIcons.RotateCw, id = MENU_REFRESH))
-            add(
-                DroshMenuItem(
-                    label = stringResource(R.string.topbar_previous_prompt),
-                    icon = DroshIcons.ArrowUp,
-                    id = MENU_PREVIOUS_PROMPT,
-                    dividerBefore = true,
-                ),
-            )
-            add(DroshMenuItem(label = stringResource(R.string.topbar_next_prompt), icon = DroshIcons.ArrowDown, id = MENU_NEXT_PROMPT))
-            add(
-                DroshMenuItem(
-                    label = stringResource(R.string.topbar_tool_processes),
-                    icon = DroshIcons.Terminal,
-                    id = MENU_PROCESSES,
-                    dividerBefore = true,
-                ),
-            )
-            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_resources), icon = DroshIcons.Gauge, id = MENU_RESOURCES))
-            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_keyboard), icon = DroshIcons.Keyboard, id = MENU_KEYBOARD))
-            add(DroshMenuItem(label = stringResource(R.string.topbar_tool_settings), icon = DroshIcons.Settings, id = MENU_SETTINGS))
+    if (!expanded) return
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val title = sessionName?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.topbar_more_actions)
+    val actions = listOf(
+        SheetAction(stringResource(R.string.topbar_find), DroshIcons.Search, onFindInOutput),
+        SheetAction(stringResource(R.string.topbar_refresh), DroshIcons.RotateCw, onRefresh),
+        SheetAction(stringResource(R.string.topbar_previous_prompt), DroshIcons.ArrowUp, onPreviousPrompt),
+        SheetAction(stringResource(R.string.topbar_next_prompt), DroshIcons.ArrowDown, onNextPrompt),
+        SheetAction(stringResource(R.string.topbar_tool_processes), DroshIcons.Terminal) {
+            onOpenTools(TerminalTool.Processes)
         },
-        onItemClick = { item ->
-            onDismiss()
-            when (item.id) {
-                MENU_REFRESH -> onRefresh()
-                MENU_FIND -> onFindInOutput()
-                MENU_PREVIOUS_PROMPT -> onPreviousPrompt()
-                MENU_NEXT_PROMPT -> onNextPrompt()
-                MENU_PROCESSES -> onOpenTools(TerminalTool.Processes)
-                MENU_RESOURCES -> onOpenTools(TerminalTool.Resources)
-                MENU_KEYBOARD -> onOpenTools(TerminalTool.Keyboard)
-                MENU_SETTINGS -> onOpenTools(TerminalTool.Settings)
-            }
+        SheetAction(stringResource(R.string.topbar_tool_resources), DroshIcons.Gauge) {
+            onOpenTools(TerminalTool.Resources)
+        },
+        SheetAction(stringResource(R.string.topbar_tool_keyboard), DroshIcons.Keyboard) {
+            onOpenTools(TerminalTool.Keyboard)
+        },
+        SheetAction(stringResource(R.string.topbar_tool_settings), DroshIcons.Settings) {
+            onOpenTools(TerminalTool.Settings)
         },
     )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DroshSurface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .size(width = 38.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DroshOutline),
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+        ) {
+            Text(
+                text = title,
+                color = DroshText,
+                fontFamily = LocalFontSet.current.sans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 14.dp),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                actions.chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowItems.forEach { action ->
+                            SheetTile(
+                                label = action.label,
+                                icon = action.icon,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    onDismiss()
+                                    action.onClick()
+                                },
+                            )
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
-/** Stable routing ids, matching the card menu's habit of never dispatching on a label. */
-private const val MENU_REFRESH = "refresh"
-private const val MENU_FIND = "find"
-private const val MENU_PREVIOUS_PROMPT = "prev_prompt"
-private const val MENU_NEXT_PROMPT = "next_prompt"
-private const val MENU_PROCESSES = "processes"
-private const val MENU_RESOURCES = "resources"
-private const val MENU_KEYBOARD = "keyboard"
-private const val MENU_SETTINGS = "settings"
+@Composable
+private fun SheetTile(
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .height(54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(DroshTile)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(DroshSurfaceHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = DroshTextSecondary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = label,
+            color = DroshText,
+            fontFamily = LocalFontSet.current.sans,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            lineHeight = 15.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
 /**
  * The terminal's own tools, reached from the overflow menu.

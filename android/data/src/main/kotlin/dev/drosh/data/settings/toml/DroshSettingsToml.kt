@@ -17,6 +17,7 @@ import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.ThemePalette
 import dev.drosh.domain.settings.TopBarMode
+import dev.drosh.domain.settings.TopBarStyle
 import dev.drosh.domain.terminal.PanePresentation
 
 /**
@@ -70,6 +71,7 @@ internal object DroshSettingsToml {
             putString("terminal", "top_bar_mode", topBarMode.tomlName)
             putBoolean("terminal", "glass_top_bar", glassTopBar)
             putInt("terminal", "glass_blur_dp", glassBlurDp)
+            putString("terminal", "top_bar_style", topBarStyle.tomlName)
             putString("terminal", "theme_id", themeId)
         }
         with(settings.background) {
@@ -228,6 +230,9 @@ internal object DroshSettingsToml {
                         TerminalSettings.MIN_GLASS_BLUR_DP,
                         TerminalSettings.MAX_GLASS_BLUR_DP,
                     ),
+                topBarStyle = TopBarStyle.fromToml(
+                    document.getStringOrNull("terminal", "top_bar_style"),
+                ) ?: base.terminal.topBarStyle,
                 themeId = document.getString("terminal", "theme_id", base.terminal.themeId),
                 palette = readPalette(document, base.terminal.palette),
             ),

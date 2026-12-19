@@ -407,8 +407,13 @@ no terminal session needed.</string>
     <string name="settings_theme_remove_body">The theme file leaves .drosh. The colours on screen go back to the built-in Drosh palette.</string>
     <string name="settings_theme_remove_confirm">Remove</string>
     <string name="sidebar_menu">Session menu</string>
+    <string name="settings_top_bar_style">Top bar style</string>
+    <string name="settings_top_bar_style_desc">How the bar above the terminal looks</string>
+    <string name="settings_top_bar_style_floating">Floating pills</string>
+    <string name="settings_top_bar_style_boxed">Flat box</string>
     <string name="settings_immersive">Immersive mode</string>
     <string name="settings_immersive_desc">Hide the status bar and pill row while you scroll the terminal</string>
+    <string name="settings_immersive_boxed_desc">The flat box always stays on screen; hiding works only with floating pills</string>
     <string name="settings_bell">Bell</string>
     <string name="settings_bell_desc">Flash when a program rings, and notify when Drosh is in the background</string>
     <string name="settings_background_use_image">Use the background image</string>
