@@ -35,7 +35,7 @@ png = "=0.17.16"
 # fallback list is mostly those. Swash also reads colour bitmaps (the emoji
 # face) and COLR layers, which is the same job Ghostty gives FreeType. Pinned:
 # the scaler's image and placement types are what the atlas is written against.
-swash = "=0.2.10"
+swash = "=0.2.11"
 # The colour font itself. swash paints COLR v0 and bitmap strikes; Android 15's
 # emoji are COLR v1, which is a small paint program (`skrifa`) over glyph
 # outlines, so the two crates are needed together. Both are already in the
@@ -48,7 +48,7 @@ zeno = "=0.3.3"
 # 2026-07-26; HarfRust is its maintained fork and tracks HarfBuzz (v15.1.0 at
 # this version). Pinned: the glyph/position APIs are not stable across minor
 # versions and the renderer depends on their exact shapes.
-harfrust = "=0.16.0"
+harfrust = "=0.16.2"
 
 # The rootfs installer: manifests, HTTPS download, SHA-256, and tar.
 #
@@ -63,9 +63,9 @@ sha2 = "=0.10.9"
 # `lzma-rust2` is the maintained pure-Rust XZ decoder; only its `std` and `xz`
 # features are needed, and disabling `encoder`/`optimization` keeps the
 # Android build free of assembly and of an unused encoder.
-lzma-rust2 = { version = "=0.26.0", default-features = false, features = ["std", "xz"] }
-flate2 = { version = "=1.1.5", default-features = false, features = ["rust_backend"] }
-tar = "=0.4.46"
+lzma-rust2 = { version = "=0.26.1", default-features = false, features = ["std", "xz"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+tar = "=0.4.47"
 # Manifests are data, not a Rust match arm. Parsing them is what lets the test
 # suite prove every shipped distro is well formed before a device sees it.
 serde = { version = "1.0", features = ["derive"] }
