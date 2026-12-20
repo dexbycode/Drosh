@@ -6,5 +6,4 @@ edit, not a deletion.
 
 | Document | What it is |
 |----------|------------|
-| `ARCHITECTURE.md` | the module graph, the naming contract, and where the engine's C ABI meets Kotlin |
 | `AGENT.md` | rules for working in this codebase |
