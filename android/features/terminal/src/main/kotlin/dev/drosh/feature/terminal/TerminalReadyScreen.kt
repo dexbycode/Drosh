@@ -1241,6 +1241,7 @@ internal fun ReadyScreen(
                 glass = glass,
                 snapshot = snapshot,
                 startDirectory = focusedDirectory.ifBlank { appearance.terminal.workingDirectory },
+                style = appearance.terminal.topBarStyle,
                 viewModel = sessionSwitcherViewModel,
                 onToggleKeyboard = { toggleKeyboard() },
                 onOpenTools = { tool ->

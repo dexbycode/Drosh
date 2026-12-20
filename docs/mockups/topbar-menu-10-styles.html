@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drosh · TopBar 3 nokta menüsü — 10 stil</title>
+<style>
+  :root {
+    --bg: #0E0E0E;
+    --surface: #1A1A1A;
+    --sv: #242424;
+    --sh: #2E2E2E;
+    --outline: #3A3A3A;
+    --text: #F2F2F2;
+    --sec: #B4B4B4;
+    --muted: #8A8A8A;
+    --primary: #4C9EFF;
+    --error: #F2555A;
+    --page: #08080A;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .ico {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    display: block;
+    flex: none;
+  }
+
+  /* ---------- Page ---------- */
+
+  .page {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 48px 24px 72px;
+  }
+
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--primary);
+    margin: 0 0 12px;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: 32px;
+    line-height: 1.15;
+    margin: 0 0 12px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .intro {
+    margin: 0;
+    max-width: 640px;
+    color: var(--sec);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 20px 0 36px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .legend strong {
+    color: var(--sec);
+    font-weight: 600;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(392px, 1fr));
+    gap: 28px;
+  }
+
+  .card {
+    background: #111113;
+    border: 1px solid #1F1F22;
+    border-radius: 20px;
+    padding: 18px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 28px;
+  }
+
+  .num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .card-head h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .tag {
+    margin-left: auto;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--outline);
+    color: var(--sec);
+  }
+
+  .tag.current {
+    color: #9CCBFF;
+    border-color: rgba(76, 158, 255, 0.45);
+    background: rgba(76, 158, 255, 0.12);
+  }
+
+  .phone {
+    position: relative;
+    width: 100%;
+    max-width: 360px;
+    height: 460px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid #26262A;
+    isolation: isolate;
+  }
+
+  .note {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--sec);
+  }
+
+  .spec {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-family: var(--mono);
+    line-height: 1.5;
+  }
+
+  /* ---------- Fake terminal behind the menu ---------- */
+
+  .term {
+    position: absolute;
+    inset: 0;
+    padding: 78px 16px 16px;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.65;
+    color: #6F7278;
+    white-space: pre;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .term .p { color: #8FB7E8; }
+  .term .g { color: #6E9E77; }
+  .term .w { color: #A8A8A8; }
+
+  /* Top bar context, peeking above the menu */
+  .bar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .bar-pill, .bar-cap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    color: #D6D7DC;
+    background: rgba(42, 42, 44, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+  }
+
+  .bar-pill { width: 40px; }
+  .bar-cap { width: 76px; gap: 8px; }
+  .bar-cap .ico, .bar-pill .ico { width: 17px; height: 17px; }
+
+  .bar-mid {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .bar-mid b {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .bar-mid i {
+    display: block;
+    font-style: normal;
+    font-size: 10px;
+    color: var(--sec);
+  }
+
+  /* Shared menu reset */
+  .menu {
+    position: absolute;
+    top: 68px;
+    right: 10px;
+    z-index: 2;
+    text-align: left;
+  }
+
+  .menu button {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .menu button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+
+  /* =====================================================
+     01 — Yüzen Haplar (mevcut)
+     ===================================================== */
+  .m1 {
+    width: 204px;
+    padding: 6px 4px;
+    border-radius: 16px;
+    background: var(--sv);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  }
+
+  .m1-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--sec);
+    padding: 2px 9px 6px;
+  }
+
+  .m1 button {
+    width: 100%;
+    gap: 10px;
+    padding: 10px 9px;
+    border-radius: 11px;
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
+
+  .m1 button:hover { background: var(--sh); }
+  .m1 .ico { width: 17px; height: 17px; color: var(--sec); }
+
+  .m1-sep {
+    height: 1px;
+    background: rgba(58, 58, 58, 0.7);
+    margin: 4px 4px;
+  }
+
+  /* =====================================================
+     02 — Düz Kutu (Android)
+     ===================================================== */
+  .m2 {
+    width: 236px;
+    top: 64px;
+    padding: 6px 0;
+    border-radius: 6px;
+    background: #232326;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .m2 button {
+    width: 100%;
+    padding: 0 16px;
+    height: 44px;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .m2 button:hover { background: rgba(255, 255, 255, 0.06); }
+
+  .m2-sep {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.09);
+    margin: 6px 0;
+  }
+
+  /* =====================================================
+     03 — Tonlu (Material You)
+     ===================================================== */
+  .m3 {
+    width: 238px;
+    padding: 10px 8px;
+    border-radius: 22px;
+    background: #1D1D20;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+  }
+
+  .m3-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    padding: 2px 8px 5px;
+  }
+
+  .m3 button {
+    width: 100%;
+    gap: 11px;
+    padding: 6px 8px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    color: var(--text);
+  }
+
+  .m3 button:hover { background: rgba(76, 158, 255, 0.13); }
+
+  .m3 .dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #2E3138;
+    color: #C9D6E8;
+    flex: none;
+  }
+
+  .m3 .dot .ico { width: 16px; height: 16px; }
+
+  .m3-gap { height: 6px; }
+
+  /* =====================================================
+     04 — Cam (iOS context menu)
+     ===================================================== */
+  .m4 {
+    width: 220px;
+    padding: 6px;
+    border-radius: 18px;
+    background: rgba(38, 38, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .m4 button {
+    width: 100%;
+    gap: 11px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .m4 button:hover { background: rgba(255, 255, 255, 0.10); }
+  .m4 .ico { width: 16px; height: 16px; color: #D8D8DE; }
+
+  .m4-sep {
+    height: 1px;
+    margin: 4px 10px;
+    background: rgba(255, 255, 255, 0.13);
+  }
+
+  /* =====================================================
+     05 — Hızlı Izgara (4 sütun)
+     ===================================================== */
+  .m5 {
+    width: 288px;
+    top: 62px;
+    right: 8px;
+    padding: 14px 10px 12px;
+    border-radius: 24px;
+    background: #202023;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+  }
+
+  .m5-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px 2px;
+  }
+
+  .m5 button {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 2px 0;
+    width: 100%;
+    border-radius: 14px;
+  }
+
+  .m5 .tile {
+    width: 46px;
+    height: 46px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: #2C2C31;
+    color: #D6D8DE;
+    transition: background 0.15s ease;
+  }
+
+  .m5 button:hover .tile,
+  .m5 button:focus-visible .tile {
+    background: #39414E;
+    color: #CFE2FF;
+  }
+
+  .m5 .ico { width: 19px; height: 19px; }
+
+  .m5 .lbl {
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--sec);
+    text-align: center;
+    max-width: 62px;
+    height: 26px;
+    display: grid;
+    place-items: start center;
+  }
+
+  /* =====================================================
+     06 — İki Sütun
+     ===================================================== */
+  .m6 {
+    width: 288px;
+    top: 66px;
+    right: 8px;
+    padding: 8px;
+    border-radius: 18px;
+    background: #1F1F22;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .m6-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .m6 button {
+    width: 100%;
+    gap: 9px;
+    height: 42px;
+    padding: 0 10px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .m6 button:hover { background: #2C2C31; }
+  .m6 .ico { width: 16px; height: 16px; color: var(--sec); }
+
+  /* =====================================================
+     07 — Alt Sayfa (bottom sheet)
+     ===================================================== */
+  .m7 {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    padding: 10px 16px 20px;
+    border-radius: 26px 26px 0 0;
+    background: #1A1A1D;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.55);
+  }
+
+  .m7-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: #4A4A50;
+    margin: 0 auto 12px;
+  }
+
+  .m7-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0 4px 12px;
+  }
+
+  .m7-head b { font-size: 14px; font-weight: 600; }
+  .m7-head span { font-size: 11px; color: var(--muted); }
+
+  .m7-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .m7 button {
+    width: 100%;
+    gap: 11px;
+    height: 46px;
+    padding: 0 12px;
+    border-radius: 14px;
+    background: #222226;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .m7 button:hover { background: #2A2A30; }
+
+  .m7 .dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: #2F3138;
+    color: #C9D6E8;
+    flex: none;
+  }
+
+  .m7 .dot .ico { width: 15px; height: 15px; }
+
+  /* =====================================================
+     08 — Gruplu Kartlar
+     ===================================================== */
+  .m8 {
+    width: 228px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: none;
+  }
+
+  .m8-card {
+    border-radius: 16px;
+    background: rgba(30, 30, 33, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+    padding: 6px;
+  }
+
+  .m8-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    padding: 4px 8px 4px;
+  }
+
+  .m8 button {
+    width: 100%;
+    gap: 10px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    color: var(--text);
+  }
+
+  .m8 button:hover { background: #2B2B30; }
+  .m8 .ico { width: 15px; height: 15px; color: var(--sec); }
+
+  /* =====================================================
+     09 — Komut Paleti (terminal)
+     ===================================================== */
+  .m9 {
+    width: 252px;
+    top: 64px;
+    right: 8px;
+    padding: 0;
+    border-radius: 9px;
+    background: #111113;
+    border: 1px solid #3D3D44;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    font-family: var(--mono);
+    overflow: hidden;
+  }
+
+  .m9-input {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 11px;
+    border-bottom: 1px solid #2B2B31;
+    font-size: 11.5px;
+    color: #6E7178;
+  }
+
+  .m9-input .caret {
+    width: 6px;
+    height: 13px;
+    background: var(--primary);
+    animation: blink 1.1s steps(2, start) infinite;
+  }
+
+  @keyframes blink { to { visibility: hidden; } }
+
+  .m9-list { padding: 4px 4px 5px; }
+
+  .m9 button {
+    width: 100%;
+    height: 31px;
+    padding: 0 8px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #D8D8DC;
+    gap: 7px;
+  }
+
+  .m9 button:hover { background: #20262F; }
+
+  .m9 .pfx { color: #4E525A; }
+  .m9 button:hover .pfx { color: var(--primary); }
+
+  .m9 .key {
+    margin-left: auto;
+    font-size: 10px;
+    color: #777B84;
+    border: 1px solid #2F2F36;
+    border-radius: 4px;
+    padding: 1px 4px;
+    min-width: 16px;
+    text-align: center;
+  }
+
+  .m9 button:hover .key { color: var(--sec); border-color: #3E4653; }
+
+  /* =====================================================
+     10 — Hızlı Şerit + Minimal Liste
+     ===================================================== */
+  .m10 {
+    width: 208px;
+    padding: 6px;
+    border-radius: 16px;
+    background: #1C1C1F;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
+  }
+
+  .m10-strip {
+    display: flex;
+    gap: 4px;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .m10-strip button {
+    flex: 1;
+    height: 40px;
+    justify-content: center;
+    border-radius: 11px;
+    color: #D2D3D8;
+  }
+
+  .m10-strip button:hover { background: #2B2B30; }
+  .m10-strip .ico { width: 18px; height: 18px; }
+
+  .m10-list button {
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .m10-list button:hover { background: #2B2B30; }
+
+  /* ---------- Footer ---------- */
+
+  footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid #1F1F22;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.6;
+    max-width: 760px;
+  }
+
+  @media (max-width: 440px) {
+    .page { padding: 28px 12px 48px; }
+    h1 { font-size: 24px; }
+    .grid { grid-template-columns: 1fr; gap: 18px; }
+    .card { padding: 12px; border-radius: 16px; }
+    .phone { max-width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .m9-input .caret { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 7 4 4-4 4"/><path d="M12 16h7"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 14l4-5"/><path d="M4 18a9 9 0 1 1 16 0"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <p class="eyebrow">Drosh · TopBar</p>
+    <h1>3 nokta menüsü — 10 stil</h1>
+    <p class="intro">Hepsi aynı 8 işi yapıyor: arama, yenileme, komut atlama, araçlar ve ayarlar. Fark yalnızca düzen, yoğunluk ve yüzey. Telefon çerçevesi 360dp genişliğinde kabul edildi.</p>
+    <ul class="legend">
+      <li><strong>İçerik</strong> · 8 öğe, 3 grup</li>
+      <li><strong>Renk</strong> · Drosh koyu tema</li>
+      <li><strong>Dil</strong> · Türkçe etiketler</li>
+      <li><strong>Ortam</strong> · terminal üzerinde açık menü</li>
+    </ul>
+  </header>
+
+  <div class="grid">
+
+    <!-- ============ 01 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">01</span>
+        <h2>Yüzen Haplar</h2>
+        <span class="tag current">Mevcut</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m1" aria-label="Menü — Yüzen Haplar">
+          <div class="m1-title">drosh</div>
+          <button type="button"><svg class="ico"><use href="#i-search"/></svg>Çıktıda ara</button>
+          <button type="button"><svg class="ico"><use href="#i-refresh"/></svg>Yenile</button>
+          <div class="m1-sep"></div>
+          <button type="button"><svg class="ico"><use href="#i-up"/></svg>Önceki komut</button>
+          <button type="button"><svg class="ico"><use href="#i-down"/></svg>Sonraki komut</button>
+          <div class="m1-sep"></div>
+          <button type="button"><svg class="ico"><use href="#i-terminal"/></svg>Süreçler</button>
+          <button type="button"><svg class="ico"><use href="#i-gauge"/></svg>Kaynak İzleyici</button>
+          <button type="button"><svg class="ico"><use href="#i-keyboard"/></svg>Klavye</button>
+          <button type="button"><svg class="ico"><use href="#i-settings"/></svg>Ayarlar</button>
+        </nav>
+      </div>
+      <p class="note">Bugünkü kart. Oturum adı başlık, ikonlu satırlar, alçak yuvarlak köşeler. Menü uzun ve ekranın sağ üst köşesini kapatıyor.</p>
+      <p class="spec">204px · 16dp köşe · 40dp satır · başlık + 2 ayraç</p>
+    </article>
+
+    <!-- ============ 02 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">02</span>
+        <h2>Düz Kutu</h2>
+        <span class="tag">Android</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m2" aria-label="Menü — Düz Kutu">
+          <button type="button">Çıktıda ara</button>
+          <button type="button">Yenile</button>
+          <div class="m2-sep"></div>
+          <button type="button">Önceki komut</button>
+          <button type="button">Sonraki komut</button>
+          <div class="m2-sep"></div>
+          <button type="button">Süreçler</button>
+          <button type="button">Kaynak İzleyici</button>
+          <button type="button">Klavye</button>
+          <button type="button">Ayarlar</button>
+        </nav>
+      </div>
+      <p class="note">Standart Android açılır menüsü: ikon yok, başlık yok, 4dp köşe, tam genişlik satır. Düz Kutu çubuğuyla aynı dili konuşur ve en sade görünendir.</p>
+      <p class="spec">236px · 6dp köşe · 44dp satır · yalnız yazı</p>
+    </article>
+
+    <!-- ============ 03 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">03</span>
+        <h2>Tonlu Daireler</h2>
+        <span class="tag">Material You</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m3" aria-label="Menü — Tonlu Daireler">
+          <div class="m3-label">ARA</div>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-search"/></svg></span>Çıktıda ara</button>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-refresh"/></svg></span>Yenile</button>
+          <div class="m3-gap"></div>
+          <div class="m3-label">KOMUT</div>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-up"/></svg></span>Önceki komut</button>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-down"/></svg></span>Sonraki komut</button>
+          <div class="m3-gap"></div>
+          <div class="m3-label">ARAÇLAR</div>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-terminal"/></svg></span>Süreçler</button>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-gauge"/></svg></span>Kaynak İzleyici</button>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-keyboard"/></svg></span>Klavye</button>
+          <button type="button"><span class="dot"><svg class="ico"><use href="#i-settings"/></svg></span>Ayarlar</button>
+        </nav>
+      </div>
+      <p class="note">Her ikon kendi dairesinde. Ayraç çizgisi yerine küçük grup etiketleri var. Basınca hap şeklinde mavi tonlu vurgu alır. Daha modern ve dokunması kolay.</p>
+      <p class="spec">238px · 22dp köşe · 42dp satır · tonlu ikon daireleri</p>
+    </article>
+
+    <!-- ============ 04 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">04</span>
+        <h2>Cam Kart</h2>
+        <span class="tag">iOS</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m4" aria-label="Menü — Cam Kart">
+          <button type="button"><svg class="ico"><use href="#i-search"/></svg>Çıktıda ara</button>
+          <button type="button"><svg class="ico"><use href="#i-refresh"/></svg>Yenile</button>
+          <div class="m4-sep"></div>
+          <button type="button"><svg class="ico"><use href="#i-up"/></svg>Önceki komut</button>
+          <button type="button"><svg class="ico"><use href="#i-down"/></svg>Sonraki komut</button>
+          <div class="m4-sep"></div>
+          <button type="button"><svg class="ico"><use href="#i-terminal"/></svg>Süreçler</button>
+          <button type="button"><svg class="ico"><use href="#i-gauge"/></svg>Kaynak İzleyici</button>
+          <button type="button"><svg class="ico"><use href="#i-keyboard"/></svg>Klavye</button>
+          <button type="button"><svg class="ico"><use href="#i-settings"/></svg>Ayarlar</button>
+        </nav>
+      </div>
+      <p class="note">Yarı saydam bulanık cam. Yüzen Haplar stiliyle uyumlu. Başlık yok, satırlar sıkı; arkadaki terminal hafifçe görünür.</p>
+      <p class="spec">220px · 18dp köşe · 34dp satır · blur + ince ayraç</p>
+    </article>
+
+    <!-- ============ 05 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">05</span>
+        <h2>Hızlı Izgara</h2>
+        <span class="tag">Kompakt</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m5" aria-label="Menü — Hızlı Izgara">
+          <div class="m5-grid">
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-search"/></svg></span><span class="lbl">Çıktıda ara</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-refresh"/></svg></span><span class="lbl">Yenile</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-up"/></svg></span><span class="lbl">Önceki komut</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-down"/></svg></span><span class="lbl">Sonraki komut</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-terminal"/></svg></span><span class="lbl">Süreçler</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-gauge"/></svg></span><span class="lbl">Kaynak İzleyici</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-keyboard"/></svg></span><span class="lbl">Klavye</span></button>
+            <button type="button"><span class="tile"><svg class="ico"><use href="#i-settings"/></svg></span><span class="lbl">Ayarlar</span></button>
+          </div>
+        </nav>
+      </div>
+      <p class="note">4×2 ikon ızgarası. Menü ekranın yalnızca üst kısmını kaplar; terminalin çoğu açıkta kalır. Başlık ve ayraç yok, etiketler ikonun altında.</p>
+      <p class="spec">288px · 24dp köşe · 2 satır × 74dp · 4 sütun</p>
+    </article>
+
+    <!-- ============ 06 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">06</span>
+        <h2>İki Sütun</h2>
+        <span class="tag">Kısa</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m6" aria-label="Menü — İki Sütun">
+          <div class="m6-grid">
+            <button type="button"><svg class="ico"><use href="#i-search"/></svg>Çıktıda ara</button>
+            <button type="button"><svg class="ico"><use href="#i-refresh"/></svg>Yenile</button>
+            <button type="button"><svg class="ico"><use href="#i-up"/></svg>Önceki komut</button>
+            <button type="button"><svg class="ico"><use href="#i-down"/></svg>Sonraki komut</button>
+            <button type="button"><svg class="ico"><use href="#i-terminal"/></svg>Süreçler</button>
+            <button type="button"><svg class="ico"><use href="#i-gauge"/></svg>Kaynak İzleyici</button>
+            <button type="button"><svg class="ico"><use href="#i-keyboard"/></svg>Klavye</button>
+            <button type="button"><svg class="ico"><use href="#i-settings"/></svg>Ayarlar</button>
+          </div>
+        </nav>
+      </div>
+      <p class="note">İkon ve etiket yan yana, iki sütun. Tek listeden kısa, ızgaradan okunaklı. Uzun etiketler ("Kaynak İzleyici") sütuna sığar.</p>
+      <p class="spec">288px · 18dp köşe · 42dp satır · 2 sütun × 4 satır</p>
+    </article>
+
+    <!-- ============ 07 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">07</span>
+        <h2>Alt Sayfa</h2>
+        <span class="tag">Tek elle</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m7" aria-label="Menü — Alt Sayfa">
+          <div class="m7-handle" aria-hidden="true"></div>
+          <div class="m7-head"><b>drosh</b><span>~/proje</span></div>
+          <div class="m7-grid">
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-search"/></svg></span>Çıktıda ara</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-refresh"/></svg></span>Yenile</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-up"/></svg></span>Önceki komut</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-down"/></svg></span>Sonraki komut</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-terminal"/></svg></span>Süreçler</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-gauge"/></svg></span>Kaynak İzleyici</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-keyboard"/></svg></span>Klavye</button>
+            <button type="button"><span class="dot"><svg class="ico"><use href="#i-settings"/></svg></span>Ayarlar</button>
+          </div>
+        </nav>
+      </div>
+      <p class="note">Menü ekranın altından açılır. Başparmakla kolay erişilir ve üstteki çıktıyı hiç kapatmaz. Ancak menüyü açmak için eli aşağı götürmek gerekir.</p>
+      <p class="spec">tam genişlik · 26dp üst köşe · 2 sütun · sürükleme çubuğu</p>
+    </article>
+
+    <!-- ============ 08 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">08</span>
+        <h2>Gruplu Kartlar</h2>
+        <span class="tag">Hiyerarşi</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m8" aria-label="Menü — Gruplu Kartlar">
+          <div class="m8-card">
+            <div class="m8-label">ARA</div>
+            <button type="button"><svg class="ico"><use href="#i-search"/></svg>Çıktıda ara</button>
+            <button type="button"><svg class="ico"><use href="#i-refresh"/></svg>Yenile</button>
+          </div>
+          <div class="m8-card">
+            <div class="m8-label">KOMUT</div>
+            <button type="button"><svg class="ico"><use href="#i-up"/></svg>Önceki komut</button>
+            <button type="button"><svg class="ico"><use href="#i-down"/></svg>Sonraki komut</button>
+          </div>
+          <div class="m8-card">
+            <div class="m8-label">ARAÇLAR</div>
+            <button type="button"><svg class="ico"><use href="#i-terminal"/></svg>Süreçler</button>
+            <button type="button"><svg class="ico"><use href="#i-gauge"/></svg>Kaynak İzleyici</button>
+            <button type="button"><svg class="ico"><use href="#i-keyboard"/></svg>Klavye</button>
+            <button type="button"><svg class="ico"><use href="#i-settings"/></svg>Ayarlar</button>
+          </div>
+        </nav>
+      </div>
+      <p class="note">Üç iş üç ayrı kart. Ayraç çizgilerine gerek kalmaz; gruplar bakışta ayrılır. Kartlar arasında boşluk var, bu yüzden menü biraz uzundur.</p>
+      <p class="spec">228px · 3 kart · 16dp köşe · 32dp satır · büyük harf başlık</p>
+    </article>
+
+    <!-- ============ 09 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">09</span>
+        <h2>Komut Paleti</h2>
+        <span class="tag">Terminal</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m9" aria-label="Menü — Komut Paleti">
+          <div class="m9-input"><span class="pfx">&gt;</span><span class="caret" aria-hidden="true"></span><span>komut ara…</span></div>
+          <div class="m9-list">
+            <button type="button"><span class="pfx">&gt;</span>çıktıda ara<span class="key">F</span></button>
+            <button type="button"><span class="pfx">&gt;</span>yenile<span class="key">R</span></button>
+            <button type="button"><span class="pfx">&gt;</span>önceki komut<span class="key">↑</span></button>
+            <button type="button"><span class="pfx">&gt;</span>sonraki komut<span class="key">↓</span></button>
+            <button type="button"><span class="pfx">&gt;</span>süreçler<span class="key">P</span></button>
+            <button type="button"><span class="pfx">&gt;</span>kaynak izleyici<span class="key">M</span></button>
+            <button type="button"><span class="pfx">&gt;</span>klavye<span class="key">K</span></button>
+            <button type="button"><span class="pfx">&gt;</span>ayarlar<span class="key">S</span></button>
+          </div>
+        </nav>
+      </div>
+      <p class="note">Terminal diliyle tasarlanmış komut paleti: eşaralı yazı, ince çerçeve, sağda kısayol tuşları. Klavye kullanan için hızlı, ama dokunarak kullanan için en yoğun seçenek.</p>
+      <p class="spec">252px · 9dp köşe · 31dp satır · monospace + tuş ipuçları</p>
+    </article>
+
+    <!-- ============ 10 ============ -->
+    <article class="card">
+      <div class="card-head">
+        <span class="num">10</span>
+        <h2>Hızlı Şerit</h2>
+        <span class="tag">Minimal</span>
+      </div>
+      <div class="phone">
+        <pre class="term" aria-hidden="true"><span class="p">~ $</span> git status
+<span class="g">On branch main</span>
+nothing to commit,
+working tree clean
+<span class="p">~ $</span> ./run.sh
+<span class="w">building…</span>
+<span class="g">ok</span>  42 tests passed
+<span class="p">~ $</span> ▮</pre>
+        <div class="bar" aria-hidden="true">
+          <span class="bar-pill"><svg class="ico"><use href="#i-grid"/></svg></span>
+          <span class="bar-mid"><b>drosh</b><i>~/proje · 14:32</i></span>
+          <span class="bar-cap"><svg class="ico"><use href="#i-keyboard"/></svg><svg class="ico"><use href="#i-more"/></svg></span>
+        </div>
+        <nav class="menu m10" aria-label="Menü — Hızlı Şerit">
+          <div class="m10-strip">
+            <button type="button" aria-label="Çıktıda ara"><svg class="ico"><use href="#i-search"/></svg></button>
+            <button type="button" aria-label="Yenile"><svg class="ico"><use href="#i-refresh"/></svg></button>
+            <button type="button" aria-label="Klavye"><svg class="ico"><use href="#i-keyboard"/></svg></button>
+          </div>
+          <div class="m10-list">
+            <button type="button">Önceki komut</button>
+            <button type="button">Sonraki komut</button>
+            <button type="button">Süreçler</button>
+            <button type="button">Kaynak İzleyici</button>
+            <button type="button">Ayarlar</button>
+          </div>
+        </nav>
+      </div>
+      <p class="note">En sık kullanılan üç iş üstte ikon şeridi, kalanlar altta yalın yazı listesi. En kısa ve en hafif menü; başlık, ikon ve fazla süs yok.</p>
+      <p class="spec">208px · 16dp köşe · üstte 3 ikon · altta 5 yazı</p>
+    </article>
+
+  </div>
+
+  <footer>
+    <p><strong>Not:</strong> Bu sayfa yalnızca tasarım karşılaştırması içindir. Tüm stiller aynı 8 menü öğesini kullanır. Seçilen stil, Kotlin tarafında <code>DroshDropdownMenu</code> üzerine eklenir; "Yüzen Haplar" seçilirse bugünkü görünüm korunur.</p>
+  </footer>
+</div>
+
+</body>
+</html>

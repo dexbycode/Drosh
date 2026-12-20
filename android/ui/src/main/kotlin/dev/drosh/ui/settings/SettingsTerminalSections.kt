@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.domain.settings.TopBarMode
+import dev.drosh.domain.settings.TopBarStyle
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 import kotlin.math.roundToInt
@@ -169,7 +170,7 @@ fun TerminalTopBarSection(settings: DroshSettings, onUpdate: OnSettingsUpdate) {
 
     SettingsGroupColumn(
         label = stringResource(R.string.settings_section_top_bar),
-        items = 3,
+        items = 4,
     ) { index, cap ->
         when (index) {
             0 -> SettingsSelectRow(
@@ -194,7 +195,22 @@ fun TerminalTopBarSection(settings: DroshSettings, onUpdate: OnSettingsUpdate) {
                 },
             )
 
-            1 -> SettingsTile(
+            1 -> SettingsSelectRow(
+                cap = cap,
+                title = stringResource(R.string.settings_top_bar_style),
+                icon = DroshIcons.Square,
+                supporting = stringResource(R.string.settings_top_bar_style_desc),
+                options = listOf(
+                    TopBarStyle.Floating to stringResource(R.string.settings_top_bar_style_floating),
+                    TopBarStyle.Boxed to stringResource(R.string.settings_top_bar_style_boxed),
+                ),
+                selected = settings.terminal.topBarStyle,
+                onSelect = { style ->
+                    onUpdate { it.copy(terminal = it.terminal.copy(topBarStyle = style)) }
+                },
+            )
+
+            2 -> SettingsTile(
                 cap = cap,
                 title = stringResource(R.string.settings_top_bar_glass),
                 icon = DroshIcons.Eye,

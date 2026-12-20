@@ -7,6 +7,7 @@
     <string name="topbar_find">Çıktıda ara</string>
     <string name="topbar_previous_prompt">Önceki komut</string>
     <string name="topbar_next_prompt">Sonraki komut</string>
+  <string name="topbar_shrink_buttons">Düğmeleri gizle</string>
     <string name="topbar_tool_processes">Süreçler</string>
     <string name="topbar_tool_resources">Kaynak İzleyici</string>
     <string name="topbar_tool_keyboard">Klavye</string>

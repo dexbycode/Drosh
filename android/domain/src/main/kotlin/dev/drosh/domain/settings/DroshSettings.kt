@@ -144,6 +144,12 @@ data class TerminalSettings(
      * which it does, so zero is a legitimate setting rather than a broken one.
      */
     val glassBlurDp: Int = DEFAULT_GLASS_BLUR_DP,
+    /**
+     * The top bar's look: floating pills or one flat box.
+     *
+     * Boxed never hides, so [topBarMode] is ignored while it is selected.
+     */
+    val topBarStyle: TopBarStyle = TopBarStyle.DEFAULT,
     /** The colours the terminal draws with; a theme writes all of them. */
     val palette: ThemePalette = ThemePalette.DEFAULT,
     /** Which installed theme put the palette there; "" means the file's own. */
