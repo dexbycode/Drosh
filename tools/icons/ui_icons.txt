@@ -1,9 +1,7 @@
 # UI icon manifest for DroshIcons.
 #
-# Format: <KotlinName> = <iconify prefix>:<slug>
-#   tabler:*  — Tabler Icons, outline stroke style, 24x24 grid, 2px stroke (MIT).
-#   solar:*   — Solar Icons, linear style, 24x24 grid, 1.5px stroke (~80% Tabler,
-#               ~20% Solar for AI, audio, status and decorative glyphs).
+# Format: <KotlinName> = gravity-ui:<slug>
+#   gravity-ui:* — Gravity UI Icons (MIT), 16x16 grid, fill-based glyphs.
 #
 # `tools/icons/fetch_ui_icons.py` reads this file, downloads each icon from the
 # Iconify API and regenerates
@@ -11,85 +9,85 @@
 # The generated Kotlin is committed, so builds need no network.
 
 # Navigation and window chrome
-ALargeSmall = tabler:letter-case
-ArrowBigDown = tabler:arrow-big-down
-ArrowBigLeft = tabler:arrow-big-left
-ArrowBigRight = tabler:arrow-big-right
-ArrowBigUp = tabler:arrow-big-up
-ArrowDown = tabler:arrow-down
-ArrowLeft = tabler:arrow-left
-ArrowRight = tabler:arrow-right
-ArrowUp = tabler:arrow-up
-ArrowUpDown = tabler:arrows-up-down
-ChevronDown = tabler:chevron-down
-ChevronRight = tabler:chevron-right
-ChevronUp = tabler:chevron-up
-EllipsisVertical = tabler:dots-vertical
-Eye = tabler:eye
-EyeOff = tabler:eye-off
-Maximize = tabler:maximize
-Minimize = tabler:minimize
-PanelBottom = tabler:layout-bottombar
-PanelLeft = tabler:layout-sidebar
-SessionGrid = tabler:layout-grid
-Square = tabler:square
-SquarePlus = tabler:square-plus
-X = tabler:x
-XCircle = tabler:circle-x
+ALargeSmall = gravity-ui:font-case
+ArrowBigDown = gravity-ui:arrow-shape-down
+ArrowBigLeft = gravity-ui:arrow-shape-left
+ArrowBigRight = gravity-ui:arrow-shape-right
+ArrowBigUp = gravity-ui:arrow-shape-up
+ArrowDown = gravity-ui:arrow-down
+ArrowLeft = gravity-ui:arrow-left
+ArrowRight = gravity-ui:arrow-right
+ArrowUp = gravity-ui:arrow-up
+ArrowUpDown = gravity-ui:arrow-up-arrow-down
+ChevronDown = gravity-ui:chevron-down
+ChevronRight = gravity-ui:chevron-right
+ChevronUp = gravity-ui:chevron-up
+EllipsisVertical = gravity-ui:ellipsis-vertical
+Eye = gravity-ui:eye
+EyeOff = gravity-ui:eye-slash
+Maximize = gravity-ui:arrows-expand
+Minimize = gravity-ui:chevrons-collapse-horizontal
+PanelBottom = gravity-ui:layout-footer
+PanelLeft = gravity-ui:layout-side-content-left
+SessionGrid = gravity-ui:layout-cells
+Square = gravity-ui:square
+SquarePlus = gravity-ui:square-plus
+X = gravity-ui:xmark
+XCircle = gravity-ui:circle-xmark
 
 # Terminals, coding and files
-Archive = tabler:archive
-ClipboardPaste = tabler:clipboard
-Code = tabler:code
-Copy = tabler:copy
-Download = tabler:download
-ExternalLink = tabler:external-link
-File = tabler:file
-Folder = tabler:folder
-FolderOpen = tabler:folder-open
-ListChecks = tabler:list-check
-Minus = tabler:minus
-Package = tabler:package
-Pencil = tabler:pencil
-Pin = tabler:pin
-Plus = tabler:plus
-RotateCcw = tabler:rotate
-RotateCw = tabler:rotate-clockwise
-Resize = tabler:text-size
-Search = tabler:search
-Send = tabler:send
-Settings = tabler:settings
-Share = tabler:share
-SquareTerminal = tabler:terminal-2
-Terminal = tabler:terminal
-Trash2 = tabler:trash
-Type = tabler:typography
-Undo = tabler:arrow-back-up
+Archive = gravity-ui:archive
+ClipboardPaste = gravity-ui:files
+Code = gravity-ui:code
+Copy = gravity-ui:copy
+Download = gravity-ui:arrow-down-to-line
+ExternalLink = gravity-ui:arrow-up-right-from-square
+File = gravity-ui:file
+Folder = gravity-ui:folder
+FolderOpen = gravity-ui:folder-open
+ListChecks = gravity-ui:list-check
+Minus = gravity-ui:minus
+Package = gravity-ui:box
+Pencil = gravity-ui:pencil
+Pin = gravity-ui:pin
+Plus = gravity-ui:plus
+RotateCcw = gravity-ui:arrow-rotate-left
+RotateCw = gravity-ui:arrow-rotate-right
+Resize = gravity-ui:text
+Search = gravity-ui:magnifier
+Send = gravity-ui:paper-plane
+Settings = gravity-ui:gear
+Share = gravity-ui:arrow-up-from-square
+SquareTerminal = gravity-ui:terminal
+Terminal = gravity-ui:terminal-line
+Trash2 = gravity-ui:trash-bin
+Type = gravity-ui:font
+Undo = gravity-ui:arrow-uturn-ccw-left
 
 # Devices, network and system
-Clock = tabler:clock
-Gauge = tabler:gauge
-Globe = tabler:world
-Keyboard = tabler:keyboard
-KeyboardOff = tabler:keyboard-off
-Languages = tabler:language
-Lock = tabler:lock
-Monitor = tabler:device-desktop
-Smartphone = tabler:device-mobile
-Tablet = tabler:device-tablet
-CircleUser = tabler:user-circle
+Clock = gravity-ui:clock
+Gauge = gravity-ui:speedometer
+Globe = gravity-ui:globe
+Keyboard = gravity-ui:keyboard
+KeyboardOff = gravity-ui:keyboard
+Languages = gravity-ui:letter-group
+Lock = gravity-ui:lock
+Monitor = gravity-ui:display
+Smartphone = gravity-ui:smartphone
+Tablet = gravity-ui:display
+CircleUser = gravity-ui:person
 
-# Complement: AI, audio, status and decorative (Solar Icons)
-Bell = solar:bell-linear
-Brain = solar:brain-linear
-Camera = solar:camera-linear
-Check = solar:check-linear
-Image = solar:gallery-linear
-Info = solar:info-circle-linear
-Moon = solar:moon-linear
-Palette = solar:palette-linear
-Play = solar:play-linear
-Shield = solar:shield-linear
-ShieldCheck = solar:shield-check-linear
-Sun = solar:sun-linear
-Timer = solar:stopwatch-linear
+# AI, audio, status and decorative
+Bell = gravity-ui:bell
+Brain = gravity-ui:sparkles
+Camera = gravity-ui:camera
+Check = gravity-ui:check
+Image = gravity-ui:picture
+Info = gravity-ui:circle-info
+Moon = gravity-ui:moon
+Palette = gravity-ui:palette
+Play = gravity-ui:play
+Shield = gravity-ui:shield
+ShieldCheck = gravity-ui:shield-check
+Sun = gravity-ui:sun
+Timer = gravity-ui:stopwatch
