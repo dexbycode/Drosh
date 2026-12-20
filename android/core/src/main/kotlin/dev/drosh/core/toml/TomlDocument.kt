@@ -50,6 +50,16 @@ class TomlDocument {
     fun getStringList(section: String, key: String, default: List<String>): List<String> = (sections[section]?.get(key) as? TomlValue.StrList)?.value ?: default
 
     /**
+     * An array of string arrays, e.g. the key row's groups.
+     *
+     * Kept a separate value type rather than flattened into `StrList`: the
+     * groups are a layout, and a layout that lost its group boundaries on the
+     * way back would be a different row.
+     */
+    fun getStringListList(section: String, key: String, default: List<List<String>>): List<List<String>> =
+        (sections[section]?.get(key) as? TomlValue.StrListList)?.value ?: default
+
+    /**
      * True when [section] holds [key] at all, whatever its type.
      *
      * A key present with the wrong type is answered by the typed getters with
@@ -77,6 +87,10 @@ class TomlDocument {
 
     fun putStringList(section: String, key: String, value: List<String>) {
         tableFor(section)[key] = TomlValue.StrList(value.toList())
+    }
+
+    fun putStringListList(section: String, key: String, value: List<List<String>>) {
+        tableFor(section)[key] = TomlValue.StrListList(value.map { it.toList() })
     }
 
     private fun tableFor(section: String): LinkedHashMap<String, TomlValue> = sections.getOrPut(section) { LinkedHashMap() }
@@ -137,6 +151,7 @@ class TomlDocument {
 
         private fun parseValue(raw: String, lineNumber: Int): TomlValue = when {
             raw.startsWith("\"") -> TomlValue.Str(unescape(raw, lineNumber))
+            raw.startsWith("[[") -> TomlValue.StrListList(parseNestedStringArray(raw, lineNumber))
             raw.startsWith("[") -> TomlValue.StrList(parseStringArray(raw, lineNumber))
             raw == "true" -> TomlValue.Bool(true)
             raw == "false" -> TomlValue.Bool(false)
@@ -222,6 +237,51 @@ class TomlDocument {
             return out
         }
 
+        /**
+         * Parses `[["a", "b"], ["c"]]` into its inner string arrays.
+         *
+         * One line, like every other value the writer emits. The inner arrays
+         * are split at their unquoted `]`, so a slug containing a bracket (no
+         * catalog key does) would not end the group early.
+         */
+        private fun parseNestedStringArray(raw: String, lineNumber: Int): List<List<String>> {
+            if (!raw.endsWith("]]")) {
+                throw TomlParseException("unterminated array of arrays at line $lineNumber: $raw")
+            }
+            val body = raw.substring(1, raw.length - 1).trim()
+            if (body.isEmpty()) return emptyList()
+            val out = mutableListOf<List<String>>()
+            var rest = body
+            while (rest.isNotEmpty()) {
+                if (!rest.startsWith("[")) {
+                    throw TomlParseException("expected an array of strings at line $lineNumber: $raw")
+                }
+                var i = 1
+                var quoted = false
+                while (i < rest.length) {
+                    val c = rest[i]
+                    if (c == '\\') {
+                        i += 2
+                        continue
+                    }
+                    if (c == '"') quoted = !quoted
+                    if (c == ']' && !quoted) break
+                    i++
+                }
+                if (i >= rest.length) {
+                    throw TomlParseException("unterminated inner array at line $lineNumber: $raw")
+                }
+                out += parseStringArray(rest.substring(0, i + 1), lineNumber)
+                rest = rest.substring(i + 1).trim()
+                if (rest.isEmpty()) break
+                if (!rest.startsWith(",")) {
+                    throw TomlParseException("expected ',' between arrays at line $lineNumber: $raw")
+                }
+                rest = rest.substring(1).trim()
+            }
+            return out
+        }
+
         /** Strips the surrounding quotes and resolves `\\`, `\"`, `\n` and `\t`. */
         private fun unescape(quoted: String, lineNumber: Int): String {
             if (quoted.length < 2 || !quoted.startsWith("\"") || !quoted.endsWith("\"")) {
@@ -279,6 +339,12 @@ class TomlDocument {
 
         class StrList(val value: List<String>) : TomlValue {
             override fun render(): String = value.joinToString(", ", "[", "]") { "\"" + it.escape() + "\"" }
+        }
+
+        class StrListList(val value: List<List<String>>) : TomlValue {
+            override fun render(): String = value.joinToString(", ", "[", "]") { group ->
+                group.joinToString(", ", "[", "]") { "\"" + it.escape() + "\"" }
+            }
         }
     }
 }

@@ -82,7 +82,6 @@ import dev.drosh.feature.editor.EditorScreen
 import dev.drosh.feature.terminal.TerminalScreen
 import dev.drosh.feature.terminal.TerminalSessionLogSource
 import dev.drosh.linux.UbuntuSetupState
-import dev.drosh.terminal.session.ExtraKeyState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.theme.DroshBackground
 import dev.drosh.theme.DroshFonts
@@ -101,6 +100,7 @@ import dev.drosh.ui.settings.AboutCategory
 import dev.drosh.ui.settings.FontStoreScreen
 import dev.drosh.ui.settings.GeneralCategory
 import dev.drosh.ui.settings.KeyboardCategory
+import dev.drosh.ui.settings.keyrow.KeyRowEditorScreen
 import dev.drosh.ui.settings.OnSettingsUpdate
 import dev.drosh.ui.settings.SecurityCategory
 import dev.drosh.ui.settings.SettingsCategoryRoute
@@ -137,8 +137,6 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var firstLaunchUseCase: ObserveFirstLaunchUseCase
 
     @Inject lateinit var triggerBootstrap: TriggerBootstrapUseCase
-
-    @Inject lateinit var extraKeyState: ExtraKeyState
 
     @Inject lateinit var pinLock: PinLockRepository
 
@@ -546,6 +544,7 @@ class MainActivity : ComponentActivity() {
         onOpenThemeStore: () -> Unit,
         onOpenFontStore: () -> Unit,
         onOpenBackupRestore: () -> Unit,
+        onOpenKeyRowEditor: () -> Unit,
     ) {
         val viewModel: SettingsViewModel = hiltViewModel()
         val settings by viewModel.snapshot.collectAsStateWithLifecycle()
@@ -582,7 +581,7 @@ class MainActivity : ComponentActivity() {
                     listDirectories = { path -> terminalManager.listGuestDirectories(path) },
                 )
             SettingsCategoryRoute.Keyboard ->
-                KeyboardCategory(settings, onBack, onUpdate)
+                KeyboardCategory(settings, onBack, onUpdate, onOpenKeyRowEditor)
             SettingsCategoryRoute.Shell ->
                 ShellCategory(settings, onBack, onUpdate)
             SettingsCategoryRoute.Security ->
@@ -831,7 +830,6 @@ class MainActivity : ComponentActivity() {
                     ubuntuSetupState = UbuntuSetupState.Ready,
                     onRetry = { triggerBootstrap.retry() },
                     onOpenSettings = { navController.navigate("settings") },
-                    extraKeyState = extraKeyState,
                     onExit = { context.finish() },
                     onOpenEditor = { path -> navController.openEditor(path) },
                     onOpenAgent = { navController.navigate("agent_home") },
@@ -923,6 +921,17 @@ class MainActivity : ComponentActivity() {
                     onOpenThemeStore = { navController.navigate("settings/theme_store") },
                     onOpenFontStore = { navController.navigate("settings/font_store") },
                     onOpenBackupRestore = { navController.navigate("backup_restore") },
+                    onOpenKeyRowEditor = { navController.navigate("keyrow_editor") },
+                )
+            }
+
+            // The key row editor lives outside the category routes: reordering
+            // is a drag, and a drag inside the scrolling category list would
+            // fight the scroll.
+            composable("keyrow_editor") {
+                KeyRowEditorScreen(
+                    onBack = { navController.popBackStack() },
+                    viewModel = hiltViewModel(),
                 )
             }
 

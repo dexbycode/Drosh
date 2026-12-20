@@ -5,74 +5,85 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.drosh.domain.input.HardwareKeyboardPresence
 import dev.drosh.domain.input.ImePresence
-import dev.drosh.domain.input.InputIntent
 import dev.drosh.domain.input.InputPreferencesRepository
-import dev.drosh.domain.input.SendKeyIntentUseCase
-import dev.drosh.domain.input.StickyModifierState
-import dev.drosh.domain.input.SubmitRawByteUseCase
+import dev.drosh.domain.input.keyrow.KeyGesture
+import dev.drosh.domain.input.keyrow.KeyModifiers
+import dev.drosh.domain.input.keyrow.KeyRowCatalog
+import dev.drosh.domain.input.keyrow.KeyRowDensity
+import dev.drosh.domain.input.keyrow.KeyRowPort
+import dev.drosh.domain.input.keyrow.KeyRowStyle
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * UI state for the terminal input bar.
+ * UI state for the on-screen modifier key row.
  *
- * `barVisible` is the user's toggle persisted in DataStore — false on
- * first launch. `hardwareKeyboardPresent` suppresses the bar even when
- * the user has set `barVisible = true` (Termux convention — see
- * companion Drosh Keyboard IME is selected: that keyboard brings its own
- * special keys row, so a second one inside the app would be redundant.
- *
- * `ctrlStuck` / `altStuck` mirror the current state of
- * [StickyModifierState] so the extra-key buttons can paint the sticky
- * highlight. These values are pushed (not pulled) by
- * [InputBarViewModel] whenever a modifier is armed or consumed.
+ * Only visibility remains here: whether the user wants the bar, whether a
+ * hardware keyboard makes it redundant, and whether the Drosh Keyboard already
+ * brings its own row. The keys, the sticky modifiers and the bytes are Rust's
+ * and arrive through [KeyRowPort].
  */
 data class InputBarUiState(
     val barVisible: Boolean = false,
     val hardwareKeyboardPresent: Boolean = false,
     val droshKeyboardActive: Boolean = false,
-    val ctrlStuck: Boolean = false,
-    val altStuck: Boolean = false,
 )
 
-/**
- * Single source of truth for the on-screen extra-key bar.
- *
- * Depends only on `:domain` interfaces — concrete state lives behind
- * `StickyModifierState` (port in `:terminal`), byte flushing is owned
- * by `SubmitRawByteUseCase` (`:data`), intent dispatch goes through
- * `SendKeyIntentUseCase` (`:terminal`). Layering preserved per
- * AGENT.md §139.
- *
- * UNTESTED — verify on device.
- */
+/** Single source of truth for whether the modifier key row is on screen. */
 @HiltViewModel
 class InputBarViewModel @Inject constructor(
     private val prefs: InputPreferencesRepository,
     private val hardwareKeyboard: HardwareKeyboardPresence,
     private val imePresence: ImePresence,
-    private val submitRawByte: SubmitRawByteUseCase,
-    private val sendKeyIntent: SendKeyIntentUseCase,
-    private val modifierState: StickyModifierState,
+    private val keyRow: KeyRowPort,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InputBarUiState())
     val uiState: StateFlow<InputBarUiState> = _uiState.asStateFlow()
 
+    /** The catalog to draw. Rust's answer, never a Kotlin list. */
+    val catalog: StateFlow<KeyRowCatalog> = keyRow.catalog
+
+    /** The sticky paint state of Ctrl, Alt and Shift. */
+    val modifiers: StateFlow<KeyModifiers> = keyRow.modifiers
+
+    /** The stored bar density. */
+    val density: StateFlow<KeyRowDensity> = prefs.keyRowDensity
+        .stateIn(viewModelScope, SharingStarted.Eagerly, KeyRowDensity.Comfortable)
+
+    /** The stored bar style; v1 is always flat. */
+    val style: StateFlow<KeyRowStyle> = prefs.keyRowStyle
+        .stateIn(viewModelScope, SharingStarted.Eagerly, KeyRowStyle.Flat)
+
+    /** Whether the row buzzes on a press. */
+    val haptics: StateFlow<Boolean> = prefs.keyRowHaptics
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     init {
         observePreferences()
         observeHardwareKeyboard()
         observeDroshKeyboard()
-        // When hardware keyboard consumes a sticky modifier (readCtrl/readAlt),
-        // push refreshed state so the key-bar highlight clears.
-        modifierState.setOnModifierConsumed {
-            pushModifierState(
-                ctrl = modifierState.peekCtrl(),
-                alt = modifierState.peekAlt(),
-            )
+        observeStoredLayout()
+    }
+
+    /**
+     * Re-apply whatever layout is stored whenever it changes.
+     *
+     * This is also the external-edit path: a shell rewriting `settings.toml`
+     * reloads into the store, the flow emits, and the row changes without a
+     * restart. Nothing is written back here — the editor is the only writer of
+     * a canonical layout — so reacting to the file cannot feed itself.
+     */
+    private fun observeStoredLayout() {
+        viewModelScope.launch {
+            prefs.keyRowLayout.collect { groups ->
+                if (groups == null) keyRow.resetLayout() else keyRow.applyLayout(groups)
+            }
         }
     }
 
@@ -100,11 +111,7 @@ class InputBarViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Re-reads the active input method. Called on resume — the user may have
-     * switched to (or away from) the Drosh Keyboard while the app was in the
-     * background.
-     */
+    /** Re-reads the active input method; the user may have switched it away. */
     fun refreshImePresence() = imePresence.refresh()
 
     fun toggleBarVisible() {
@@ -112,50 +119,8 @@ class InputBarViewModel @Inject constructor(
         viewModelScope.launch { prefs.setExtraKeysBarVisible(next) }
     }
 
-    /**
-     * Consume a UI-fired intent. Translates block-mode "interrupt"
-     * intents to [submitRawByte] (so Ctrl+C etc. flush raw bytes to PTY
-     * rather than going through the BasicTextField — see
-     * updates the sticky-modifier state for the UI highlight.
-     */
-    fun onIntent(intent: InputIntent) {
-        if (intent is InputIntent.TypeChar) {
-            val ctrl = modifierState.consumeCtrl()
-            if (ctrl) {
-                // The alt is consumed and put back, so it stays armed for the
-                // next key: the control byte is the whole of this one.
-                val alt = modifierState.consumeAlt()
-                // Block mode override: flush the control byte straight to PTY
-                // instead of typing the literal char; matches the agreed
-                viewModelScope.launch {
-                    submitRawByte.submit(byteArrayOf(translateCtrlChar(intent.char).toByte()))
-                }
-                pushModifierState(ctrl = false, alt = alt)
-                return
-            }
-            // The alt is **not** consumed here. The dispatcher reads it and
-            // applies the ESC prefix; consuming it here took the modifier away
-            // from the key that was about to use it, so Alt+letter from the
-            // row sent a bare letter.
-        }
-        sendKeyIntent.dispatch(intent)
-        pushModifierState(ctrl = modifierState.peekCtrl(), alt = modifierState.peekAlt())
-    }
-
-    private fun pushModifierState(ctrl: Boolean, alt: Boolean) {
-        _uiState.value = _uiState.value.copy(ctrlStuck = ctrl, altStuck = alt)
-    }
-
-    private fun translateCtrlChar(char: Char): Int = when (char.code) {
-        in 'a'.code..'z'.code -> char.code - 'a'.code + 1
-        in 'A'.code..'Z'.code -> char.code - 'A'.code + 1
-        ' '.code, '2'.code -> 0
-        '['.code, '3'.code -> 27
-        '\\'.code, '4'.code -> 28
-        ']'.code, '5'.code -> 29
-        '^'.code, '6'.code -> 30
-        '_'.code, '7'.code, '/'.code -> 31
-        '8'.code -> 127
-        else -> char.code
+    /** Send one row press; Rust decides the bytes and the sticky result. */
+    fun press(keyId: Int, gesture: KeyGesture) {
+        keyRow.press(keyId, gesture)
     }
 }

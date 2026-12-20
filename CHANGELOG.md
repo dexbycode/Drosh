@@ -189,6 +189,25 @@ release when it ships.
 - The in-app browser gained navigation, a progress bar, a URL dropdown and a
   half-expanded default
 
+**The modifier key row**
+
+- The on-screen row above the keyboard is rebuilt from a catalog that lives in
+  Rust: the keys, their groups, their labels and styles, and the layout the user
+  chose. Kotlin draws it and writes its bytes and decides nothing else
+- Ctrl, Alt and Shift are sticky: a tap arms one for the next key, a long press
+  locks it until it is tapped off, and a physical key uses and clears the armed
+  bits in the same crossing. The state is per session, so two panes never share
+  an armed modifier
+- The row is edited on its own settings screen: drag a key by its handle to
+  reorder within a group, move keys between groups, add from the catalog's
+  palette and reset to the default, with TalkBack actions for every move. It
+  persists to `[input.keyrow]` in `settings.toml`, and Rust validates what is
+  stored, so a hand-edited file degrades to a known-good row
+- The long-press combo popup is gone. A long press now locks the modifier, and
+  every key has one plain meaning
+- The soft keyboard types through the same row: an armed Ctrl applies to what the
+  keyboard commits, and the armed state clears from the highlight when it does
+
 ### Fixed
 
 - The cold-start splash is a single static `>_` prompt now. The typed name,

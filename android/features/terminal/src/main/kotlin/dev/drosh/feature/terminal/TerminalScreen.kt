@@ -56,7 +56,6 @@ fun TerminalScreen(
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit = {},
     terminalViewModel: TerminalViewModel = hiltViewModel(),
-    extraKeyState: dev.drosh.terminal.session.ExtraKeyState? = null,
     onExit: () -> Unit = {},
     /**
      * Called with a guest path when the guest runs `dedit <path>`.
@@ -110,7 +109,6 @@ fun TerminalScreen(
                 terminalViewModel = terminalViewModel,
                 settingsRepository = settingsRepository,
                 onOpenSettings = onOpenSettings,
-                extraKeyState = extraKeyState,
                 onExit = onExit,
                 onOpenAgent = onOpenAgent,
                 onOpenSsh = onOpenSsh,

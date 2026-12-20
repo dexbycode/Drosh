@@ -14,7 +14,9 @@ import dev.drosh.terminal.engine.input.SelectionCell
 import dev.drosh.terminal.engine.input.SelectionEdges
 import dev.drosh.terminal.engine.input.SelectionSnapshot
 import dev.drosh.terminal.engine.input.SelectionText
+import dev.drosh.terminal.engine.input.KeyRowStateTracker
 import dev.drosh.terminal.engine.native.NativeInput
+import dev.drosh.terminal.engine.native.NativeKeyRow
 import dev.drosh.terminal.engine.native.NativePty
 import dev.drosh.terminal.engine.native.NativeSelection
 import dev.drosh.terminal.engine.native.NativeRenderLoop
@@ -1300,10 +1302,7 @@ class TerminalSurface(context: Context) :
 
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (!text.isNullOrEmpty()) {
-                    // AOSP keyboards send Enter as text, not as a key event. A
-                    // terminal wants CR: the tty's ICRNL turns it into a
-                    // newline for the shell.
-                    send(text.toString().replace('\n', '\r').toByteArray(Charsets.UTF_8))
+                    commitViaKeyRow(text.toString())
                 }
                 composing.clear()
                 return true
@@ -1386,6 +1385,35 @@ class TerminalSurface(context: Context) :
             written,
             System.nanoTime() - started,
         )
+        // The row's armed modifiers may have been spent by this physical key.
+        KeyRowStateTracker.consumed(session)
+    }
+
+    /**
+     * Type IME text through the row's encoder, so an armed modifier applies to
+     * what the soft keyboard commits.
+     *
+     * With no modifier armed Rust answers with the raw UTF-8 (newline as
+     * carriage return), byte-identical to the plain write this replaced. A
+     * session with no handle has no encoder state to read, so it falls back to
+     * the raw write as before.
+     */
+    private fun commitViaKeyRow(text: String) {
+        val session = sessionHandle
+        if (session != 0L) {
+            // Four bytes per UTF-16 unit is the widest a character can encode to.
+            val out = ByteArray(text.length * 4 + 1)
+            val written = NativeKeyRow.text(session, text, out)
+            if (written > 0) {
+                send(out.copyOf(written))
+                KeyRowStateTracker.consumed(session)
+                return
+            }
+            if (written == 0) return
+        }
+        // AOSP keyboards send Enter as text, not as a key event. A terminal
+        // wants CR: the tty's ICRNL turns it into a newline for the shell.
+        send(text.replace('\n', '\r').toByteArray(Charsets.UTF_8))
     }
 
     /**

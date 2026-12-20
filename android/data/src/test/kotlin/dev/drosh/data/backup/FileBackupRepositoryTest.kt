@@ -6,6 +6,8 @@ import dev.drosh.domain.backup.BackupOptions
 import dev.drosh.domain.backup.BackupProgress
 import dev.drosh.domain.backup.RestoreSelection
 import dev.drosh.domain.input.InputPreferencesRepository
+import dev.drosh.domain.input.keyrow.KeyRowDensity
+import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.session.DeviceIdentityRepository
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -595,12 +597,28 @@ private class FakeInputPreferences(visible: Boolean) : InputPreferencesRepositor
     private val state = MutableStateFlow(visible)
     override val extraKeysBarVisible: Flow<Boolean> = state.asStateFlow()
 
+    private val layout = MutableStateFlow<List<List<String>>?>(null)
+    override val keyRowLayout: Flow<List<List<String>>?> = layout.asStateFlow()
+    override val keyRowDensity: Flow<KeyRowDensity> = MutableStateFlow(KeyRowDensity.Comfortable).asStateFlow()
+    override val keyRowStyle: Flow<KeyRowStyle> = MutableStateFlow(KeyRowStyle.Flat).asStateFlow()
+    override val keyRowHaptics: Flow<Boolean> = MutableStateFlow(true).asStateFlow()
+
     val applied = mutableListOf<Boolean>()
 
     override suspend fun setExtraKeysBarVisible(visible: Boolean) {
         applied += visible
         state.value = visible
     }
+
+    override suspend fun setKeyRowLayout(groups: List<List<String>>) {
+        layout.value = groups
+    }
+
+    override suspend fun setKeyRowDensity(density: KeyRowDensity) = Unit
+
+    override suspend fun setKeyRowStyle(style: KeyRowStyle) = Unit
+
+    override suspend fun setKeyRowHaptics(enabled: Boolean) = Unit
 }
 
 private class FakeDeviceIdentityRepository : DeviceIdentityRepository {

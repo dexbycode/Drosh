@@ -298,6 +298,13 @@ pub struct Session {
     /// queries, kitty keyboard answers). The engine callback runs while the
     /// VT stream is parsed, so it appends here and the caller drains it.
     pending_writes: Box<CallbackState>,
+    /// The modifier key row's sticky modifiers.
+    ///
+    /// Per session, so two panes cannot poison each other: arming Ctrl in one
+    /// leaves the other alone, and the state dies with the session. Both
+    /// encoder paths share it — a row key and a physical key use and clear the
+    /// same bits.
+    sticky: crate::keys::StickySet,
 }
 
 /// Shared state the engine callbacks read and write on the reader thread.
@@ -672,6 +679,7 @@ impl Session {
             icon_name: None,
             icon: IconScanner::default(),
             pending_writes,
+            sticky: crate::keys::StickySet::new(),
         })
     }
 
@@ -686,6 +694,17 @@ impl Session {
 
     pub fn terminal(&self) -> ghostty::GhosttyTerminal {
         self.terminal
+    }
+
+    /// The session's sticky modifiers, for reading.
+    pub fn sticky(&self) -> crate::keys::StickySet {
+        self.sticky
+    }
+
+    /// The session's sticky modifiers, for the row and the physical key path
+    /// to arm, consume and clear.
+    pub fn sticky_mut(&mut self) -> &mut crate::keys::StickySet {
+        &mut self.sticky
     }
 
     /// Feed a byte stream to the parser.

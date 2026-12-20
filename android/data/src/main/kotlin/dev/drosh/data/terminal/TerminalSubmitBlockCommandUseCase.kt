@@ -22,15 +22,15 @@ class TerminalSubmitBlockCommandUseCase @Inject constructor(
 
     override suspend fun submit(command: String) {
         if (command.isBlank()) return
-        val writer = terminalManager.focusedWriter() ?: return
+        if (terminalManager.focusedTerminal() == null) return
         blockEngineWire.onCommandSubmitted(command)
-        writer.writeBytes((command + "\r").toByteArray())
+        terminalManager.writeToFocused((command + "\r").toByteArray())
     }
 
     override suspend fun submitRaw(line: String) {
         if (line.isEmpty()) return
-        val writer = terminalManager.focusedWriter() ?: return
+        if (terminalManager.focusedTerminal() == null) return
         // No onCommandSubmitted, so no block is opened and no echo is pending.
-        writer.writeBytes((line + "\r").toByteArray())
+        terminalManager.writeToFocused((line + "\r").toByteArray())
     }
 }

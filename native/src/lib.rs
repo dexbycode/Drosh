@@ -42,6 +42,10 @@ pub mod distro;
 pub mod font;
 #[cfg(feature = "engine")]
 pub mod ghostty;
+// The modifier key row: catalog, sticky modifiers and press resolution. Pure
+// Rust, so the host's test build covers it, with the engine-facing encoder
+// behind the `engine` feature inside the module.
+pub mod keys;
 // The logger that makes the lines above visible on a phone. Android only: on a
 // build machine the test runner installs its own.
 #[cfg(target_os = "android")]
