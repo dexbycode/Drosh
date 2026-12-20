@@ -50,6 +50,59 @@ code**: no subagent modified any file. Re-run them before P1 and P6, or collect
 the same lists inline; do not treat §5 as a verified file-by-file inventory
 until then.
 
+### Inventory re-run — 2026-12-20 (P0, on `5747a59a`)
+
+Both read-only inventories were re-run and verified by direct inspection; §5 and
+§4 are now file-level evidence. Corrections that change how the phases run:
+
+- **P1 agent.** Besides §5.1: `data/di/BindingsModule.kt` has five agent
+  bindings (`:253-281`, not one) and the `AgentLoop` type is fully qualified at
+  `:280`; `DatabaseModule.kt:10-11,65-75` provides the agent DAOs; the database
+  is v6, so P1 writes `MIGRATION_6_7`, exports `7.json` and updates
+  `IDENTITY_HASH`. `SessionLogSource` callers are `MainActivity.kt:83,97,868-875`
+  and `features/terminal/.../TerminalSessionLogSource.kt:5,32-34` — remove them
+  in the P1 PR. `ActionButton` moves out of `AgentComponents.kt` before that
+  file is deleted; `GlassPill.kt` is dead after P1 (only caller is
+  `AgentComponents.kt:194`) and joins P4 dead code.
+- **P2 SSH/editor.** The `features/ssh|dev.drosh.terminal|1` boundary rule must
+  be deleted in the P2 PR (the checker fails on a rule whose module is gone).
+  `di/TerminalModule.kt:15,18` and `MainActivity.kt:948-949` carry the SSH
+  wiring. `TerminalFileSheet.kt` has no editor action today; do not delete it
+  with the editor module without checking its callers.
+- **Boundary baseline.** After P2/P3 deletes `SshjSessionLauncher` and the
+  `BlockEventBridge` alias, `data|dev.drosh.terminal` falls from 14 to 11;
+  lower the baseline in the same PR. The remaining 11 are `:terminal:session`
+  (9) and `:terminal:engine` (2) symbols; reaching 0 in P8 needs domain ports
+  that are not scheduled yet. `checkModuleBoundaries` also ignores fully
+  qualified references and Gradle dependencies, so `data → :features:agent`
+  and `data → :linux` must be removed by hand and checked with grep.
+- **P6 extraction.** Three decisions are missing from this plan and must be
+  settled before P6a:
+  1. **Resources.** All 35 drawables and the string/locale files live in `:ui`
+     under namespace `dev.drosh.ui`; 44 `:ui` files plus `:app`
+     (`SetupForegroundService`, `UpdatesCategory`) and `:features:terminal`
+     (3 files) import `dev.drosh.ui.R`. Pick the owning module and the `R`
+     namespace in P6a.
+  2. **Settings → terminal imports.** `DeviceBadge`, `DeviceIdentityViewModel`
+     and `ModifierKeyRow` are needed by settings (`SettingsComponents.kt:74`,
+     `SettingsHomeScreen.kt:31-32`, `KeyRowEditorScreen.kt:58`) but the target
+     tree puts them under `:feature:terminal`. Move them to `:designsystem` or
+     add the graph edge; the plan currently allows neither.
+  3. **Boundary rules per PR.** `feature/*` rules are added in the PR that
+     creates the module, not in P8; the `ui|…` rules are renamed in P6e.
+- **P6 file corrections.** Dead, zero-caller files: `search/DraggableSearchBar.kt`,
+  `session/SessionCardMenu.kt`, `PinSetupScreen` (`PinEntryScreen.kt:347`).
+  §4 tree misses `SettingsDialogs.kt`, `SessionScreenChrome.kt`,
+  `SessionActionsMenu.kt`, `BrandIcons.kt`. §4 names two files that do not
+  exist: `feature/settings/updates/UpdatesViewModel.kt` and
+  `SettingsUpdatesScreen.kt` (`UpdatesViewModel` lives in
+  `app/.../ui/updates/UpdatesCategory.kt`); `SettingsTransform.kt` has no body
+  to move. `SettingsAppearanceScreen.kt` declares `GeneralCategory` and
+  `SettingsBackgroundScreen.kt` declares `BackgroundSection`. The five `:ui`
+  tests move with their subjects (three test `internal` declarations).
+  `haze` is unused in `:ui` and can be dropped in P1; the markdown deps leave
+  with the agent components.
+
 Current counts on `main`: `:ui` 102 files / 24,329 lines (generated icons
 inflate it), `:terminal` 71 / 16,268, `:domain` 103 / 9,467, `:theme` 3 / 408
 (new `KeyRowTokens`), `data → terminal` baseline 14 (was 16).
@@ -568,10 +621,14 @@ marked ready.
 
 ### P0 — Plan and contract (this document)
 - [x] Write this plan
-- [ ] Update `docs/ARCHITECTURE.md` §3 (module graph), §4 (naming, comment
+- [x] Update `docs/ARCHITECTURE.md` §3 (module graph), §4 (naming, comment
       policy), §5 (real overrun list) in a docs PR
-- [ ] Add `tools/check-kotlin-layout.py` report for comment ratio/banned phrases
-- [ ] Delete the stale `ModuleBoundaryPlugin` registration
+      — the file had been deleted as stale in `5747a59a`; rewritten short and
+      current (module table, enforced boundaries, naming, comment policy, size
+      budget; §5 points at the command that lists current overruns instead of
+      keeping a snapshot)
+- [x] Add `tools/check-kotlin-layout.py` report for comment ratio/banned phrases
+- [x] Delete the stale `ModuleBoundaryPlugin` registration
 
 Gate: `check-fast.sh`, `check-kotlin-layout.py`.
 
@@ -702,7 +759,7 @@ uncommitted schema and `DroshDatabase.IDENTITY_HASH` must be updated.
 | JNI class paths (`ClipboardSink`, `TerminalBell`) | Update `native/src/clipboard.rs`/`bell.rs` in the same PR; device smoke required because `check-jni-symbols.py` checks function names, not classes |
 | `:data` still imports `:terminal`/`:linux` after moves | The code moves to `:terminal:session`/`:linux` in P5; the boundary baseline goes to 0 in P8 |
 | Deleting the session-log chain breaks a hidden caller | Verified by the P1 inventory; if a caller remains, move the interface to `:feature:terminal` instead of deleting |
-| Deletion/UI inventories incomplete (free-model limit, 2026-12-18) | Dependency audit is done and in §5.1. Re-run the deletion inventory and `:ui` classification before P1/P6; until then §5 lists are targets, not verified call-site proofs |
+| Deletion/UI inventories incomplete (free-model limit, 2026-12-18) | Re-run 2026-12-20 and recorded under “Inventory re-run” at the top: §5 and §4 are now verified file-level evidence; P6 still needs the resources decision and the settings → terminal edge settled before P6a |
 | Build has no local NDK | Rust/Android cross-build stays in CI; host Rust tests only |
 | This plan was written against `d077071c`; that stack has merged | Measured on `main` `0e85ed7d` (2026-12-20). Branch new work from `main` per `AGENTS.md`; do not resurrect the old stack branches (`feat/*` remotes are pre-squash tips). |
 | Library removals (`haze`, `markdown-renderer`, `markdown-renderer-coil3`) | Verified: `haze` is agent-only and unused in `:ui`; the markdown chain exists only for the agent transcript. `coil` (`DeviceBadge`) stays; `lucide` was already removed by `#151` — icons are generated from `tools/icons/`. |
