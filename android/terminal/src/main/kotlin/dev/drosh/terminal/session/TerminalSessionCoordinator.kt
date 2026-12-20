@@ -3,7 +3,7 @@ package dev.drosh.terminal.session
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import dev.drosh.domain.agent.ToolResult
+import dev.drosh.domain.terminal.ToolResult
 import dev.drosh.domain.block.ShellStateSource
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.settings.BackgroundImageStore

@@ -109,7 +109,6 @@ internal fun ReadyScreen(
     blockEngineViewModel: BlockEngineViewModel = hiltViewModel(),
     inputBarViewModel: InputBarViewModel = hiltViewModel(),
     paneLayoutViewModel: PaneLayoutViewModel = hiltViewModel(),
-    onOpenAgent: () -> Unit = {},
     onOpenSsh: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
 ) {

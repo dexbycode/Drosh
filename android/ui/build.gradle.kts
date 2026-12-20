@@ -58,17 +58,6 @@ dependencies {
     // tools/icons/fetch_ui_icons.py from Gravity UI Icons (MIT). No third-party
     // icon library dependency.
 
-    // Real backdrop blur for the glass surfaces on the agent screens. Android 12+
-    // renders an offscreen layer and blurs it; below that Haze draws a scrim,
-    // because RenderEffect does not exist before API 31.
-    implementation(libs.haze)
-
-    // Markdown for assistant messages. Renders the AST with Compose Text, so
-    // selection, theming and our own code palette all keep working.
-    implementation(libs.markdown.renderer)
-    // Images in markdown bodies. Same Coil the rest of the app uses.
-    implementation(libs.markdown.renderer.coil3)
-
     // coroutines
     implementation(libs.kotlinx.coroutines.android)
 

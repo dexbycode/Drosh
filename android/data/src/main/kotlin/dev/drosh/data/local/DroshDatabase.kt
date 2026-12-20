@@ -4,10 +4,6 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import dev.drosh.data.agent.AgentChatDao
-import dev.drosh.data.agent.AgentChatEntity
-import dev.drosh.data.agent.AgentMessageDao
-import dev.drosh.data.agent.AgentMessageEntity
 import dev.drosh.data.session.SessionDao
 import dev.drosh.data.session.SessionEntity
 import dev.drosh.data.ssh.SshHostDao
@@ -32,20 +28,16 @@ import dev.drosh.data.workspace.WorkspaceEntity
     entities = [
         SessionEntity::class,
         WorkspaceEntity::class,
-        AgentChatEntity::class,
-        AgentMessageEntity::class,
         SshHostEntity::class,
         SshKeyEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class DroshDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
     abstract fun sshHostDao(): SshHostDao
     abstract fun sshKeyDao(): SshKeyDao
-    abstract fun agentChatDao(): AgentChatDao
-    abstract fun agentMessageDao(): AgentMessageDao
 
     companion object {
         const val DATABASE_NAME = "irisshell.db"
@@ -61,13 +53,13 @@ abstract class DroshDatabase : RoomDatabase() {
          * **Update this whenever the schema changes — not when the version does.**
          * Verified by exporting two snapshots over identical entities: the hash was
          * the same, so Room derives it from the schema alone. Only a schema change
-         * invalidates it. The value here is the one in 6.json, and 5.json holds the
+         * invalidates it. The value here is the one in 7.json, and 5.json holds the
          * previous one for the schema without tool-call arguments.
          *
          * CI diffs the exported `data/schemas/` snapshot against the committed one,
          * so a missed update is a red build rather than a crash on every install.
          */
-        const val IDENTITY_HASH = "04bf39ab05c9c4024cb891892ac54a62"
+        const val IDENTITY_HASH = "8a0654f1e81d8dd0d370e5cffc3d0ff5"
 
         /**
          * The identity hash for the version-3 schema — everything except agent
@@ -321,6 +313,15 @@ abstract class DroshDatabase : RoomDatabase() {
             }
         }
 
+        /** 6 → 7: drops the agent chat tables. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `agent_messages`")
+                db.execSQL("DROP TABLE IF EXISTS `agent_chats`")
+                writeIdentityHash(db)
+            }
+        }
+
         /**
          * Every migration, in order.
          *
@@ -329,6 +330,6 @@ abstract class DroshDatabase : RoomDatabase() {
          * 3 all reach the current schema.
          */
         val ALL_MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }

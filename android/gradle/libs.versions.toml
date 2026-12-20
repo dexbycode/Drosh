@@ -17,11 +17,9 @@
 # project's KGP 2.2.0, so the compiler-metadata reader has no problem with it.
 # 0.45.0 is the newest release and needs Kotlin 2.4 / Compose 1.12; 0.27.0-rc02
 # is the newest that ships an Android variant we can resolve.
-markdownRenderer = "0.27.0-rc02"
 # Real backdrop blur. 2.x is built with Kotlin 2.4 and 1.7.x with 2.3.20; this
 # project is on KGP 2.2.0, whose metadata reader cannot load either. 1.6.10 is
 # the newest release built with Kotlin 2.1.0.
-haze = "1.6.10"
 # Build tools
 agp = "8.13.0"
 kotlin = "2.2.0"
@@ -76,7 +74,6 @@ xz = "1.12"
 sshj = "0.41.1"
 
 # Diff utilities
-diffUtils = "4.12"
 
 # Native editor — Rosemoe/sora-editor (LGPL-2.1-or-later)
 # The two are pinned apart on purpose: `editor` is pure Java so it carries no
@@ -128,9 +125,6 @@ spotless = "7.0.2"
 detekt = "1.23.7"
 
 [libraries]
-markdown-renderer = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-m3-android", version.ref = "markdownRenderer" }
-markdown-renderer-coil3 = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-coil3-android", version.ref = "markdownRenderer" }
-haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 # AndroidX core
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidxAppCompat" }
@@ -183,14 +177,12 @@ room-testing = { group = "androidx.room", name = "room-testing", version.ref = "
 
 # Networking
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-okhttp-sse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref = "okhttp" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 
 # SSH
 sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
 
 # Diff
-diff-utils = { group = "io.github.java-diff-utils", name = "java-diff-utils", version.ref = "diffUtils" }
 
 # Native editor — Rosemoe/sora-editor. LGPL-2.1-or-later; see the version block.
 sora-editor = { group = "io.github.rosemoe", name = "editor", version.ref = "soraEditor" }

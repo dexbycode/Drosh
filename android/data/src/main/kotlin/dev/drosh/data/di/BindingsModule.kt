@@ -4,10 +4,6 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.drosh.data.agent.CatalogLlmProviderRepository
-import dev.drosh.data.agent.EncryptedToolCredentialRepository
-import dev.drosh.data.agent.RoomAgentChatRepository
-import dev.drosh.data.agent.RoomTranscriptStore
 import dev.drosh.data.backup.FileBackupRepository
 import dev.drosh.data.block.InMemoryBlockRepository
 import dev.drosh.data.block.TrafficStatsCollector
@@ -36,11 +32,6 @@ import dev.drosh.data.terminal.TerminalSubmitBlockCommandUseCase
 import dev.drosh.data.terminal.TriggerBootstrap
 import dev.drosh.data.theme.ApplyTheme
 import dev.drosh.data.theme.FileThemeRepository
-import dev.drosh.domain.agent.AgentChatRepository
-import dev.drosh.domain.agent.AgentSession
-import dev.drosh.domain.agent.LlmProviderRepository
-import dev.drosh.domain.agent.ToolCredentialRepository
-import dev.drosh.domain.agent.TranscriptStore
 import dev.drosh.domain.backup.BackupRepository
 import dev.drosh.domain.block.BlockRepository
 import dev.drosh.domain.block.NetworkMetricsCollector
@@ -249,36 +240,6 @@ abstract class BindingsModule {
     abstract fun bindImePresence(
         impl: AndroidImePresence,
     ): ImePresence
-
-    @Binds
-    @Singleton
-    abstract fun bindLlmProviderRepository(
-        impl: CatalogLlmProviderRepository,
-    ): LlmProviderRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindAgentChatRepository(
-        impl: RoomAgentChatRepository,
-    ): AgentChatRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindTranscriptStore(
-        impl: RoomTranscriptStore,
-    ): TranscriptStore
-
-    @Binds
-    @Singleton
-    abstract fun bindToolCredentialRepository(
-        impl: EncryptedToolCredentialRepository,
-    ): ToolCredentialRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindAgentSession(
-        impl: dev.drosh.feature.agent.runtime.AgentLoop,
-    ): AgentSession
 
     /**
      * Backup and restore.

@@ -76,11 +76,8 @@ import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.toMillis
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
-import dev.drosh.feature.agent.ui.AgentChatScreen
-import dev.drosh.feature.agent.ui.AgentHomeScreen
 import dev.drosh.feature.editor.EditorScreen
 import dev.drosh.feature.terminal.TerminalScreen
-import dev.drosh.feature.terminal.TerminalSessionLogSource
 import dev.drosh.linux.UbuntuSetupState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.theme.DroshBackground
@@ -94,8 +91,6 @@ import dev.drosh.ui.ProvideLocale
 import dev.drosh.ui.backup.BackupRestoreRoute
 import dev.drosh.ui.keyboard.KeyboardWindowModeState
 import dev.drosh.ui.pin.PinEntryScreen
-import dev.drosh.ui.session.SessionLogTarget
-import dev.drosh.ui.session.SessionSwitcherViewModel
 import dev.drosh.ui.settings.AboutCategory
 import dev.drosh.ui.settings.FontStoreScreen
 import dev.drosh.ui.settings.GeneralCategory
@@ -168,8 +163,6 @@ class MainActivity : ComponentActivity() {
         "loading",
         "lock",
         "terminal",
-        "agent_home",
-        "agent_chat/{chatId}",
     )
 
     /**
@@ -832,72 +825,7 @@ class MainActivity : ComponentActivity() {
                     onOpenSettings = { navController.navigate("settings") },
                     onExit = { context.finish() },
                     onOpenEditor = { path -> navController.openEditor(path) },
-                    onOpenAgent = { navController.navigate("agent_home") },
                     onOpenSsh = { navController.navigate("ssh") },
-                )
-            }
-
-            composable("agent_home") {
-                AgentHomeScreen(
-                    onOpenChat = { id -> navController.navigate("agent_chat/$id") },
-                    onNewChat = { navController.navigate("agent_chat/new") },
-                    onBack = { navController.popBackStack() },
-                    // The agent's own settings screen is gone; its gear lands
-                    // on the settings home instead of a route that no longer
-                    // exists.
-                    onOpenSettings = { navController.navigate("settings") },
-                )
-            }
-
-            composable("agent_chat/{chatId}") { entry ->
-                val chatId = entry.arguments?.getString("chatId")
-                val sessionSwitcherViewModel: SessionSwitcherViewModel = hiltViewModel()
-                // The sessions the log picker can read, and the reader itself.
-                //
-                // Live ones only, and live is what the terminal manager says
-                // rather than what the database says: a row can exist for a
-                // process that has exited, and offering it would open a sheet
-                // with nothing in it.
-                //
-                // There are no engine-backed sessions yet: the app still runs
-                // the vendored Termux terminal, and the engine's own screen
-                // arrives with the migration (project P3). Saying so here
-                // keeps the log reader honest — it reads the emulator's
-                // scrollback, which is where the output is.
-                val logSource = remember(terminalManager) {
-                    TerminalSessionLogSource(terminalManager)
-                }
-                val logSessions by sessionSwitcherViewModel.allSessions
-                    .collectAsStateWithLifecycle()
-                val liveSessionIds by terminalManager.liveSessionIdsFlow
-                    .collectAsStateWithLifecycle()
-                val logTargets = remember(logSessions, liveSessionIds) {
-                    logSessions
-                        .filter { it.id in liveSessionIds }
-                        .sortedByDescending { it.lastUsedAtMs }
-                        .map { SessionLogTarget(id = it.id, name = it.name) }
-                }
-
-                AgentChatScreen(
-                    chatId = chatId,
-                    onBack = { navController.popBackStack() },
-                    // Same as the home screen: the agent's settings screen was
-                    // removed, so the gear opens the settings home.
-                    onOpenSettings = { navController.navigate("settings") },
-                    // A chat created on the first send replaces this entry rather
-                    // than stacking on it, so Back from it returns to Agent Home
-                    // instead of to a placeholder chat that no longer exists.
-                    onChatCreated = { createdId ->
-                        navController.navigate("agent_chat/$createdId") {
-                            popUpTo("agent_chat/$chatId") { inclusive = true }
-                        }
-                    },
-                    sessionLogSource = logSource,
-                    sessionLogTargets = logTargets,
-                    // No "the session the user is in" here: the agent chat
-                    // is not a terminal, and the picker falls back to the only
-                    // live session rather than claiming a current one.
-                    activeSessionId = null,
                 )
             }
 

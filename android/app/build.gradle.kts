@@ -231,7 +231,6 @@ dependencies {
     // CI so a missing cross-build fails here, not on the device.
     implementation(project(":domain"))
     implementation(project(":data"))
-    implementation(project(":features:agent"))
     implementation(project(":features:terminal"))
     implementation(project(":terminal"))
     implementation(project(":linux"))

@@ -24,8 +24,6 @@ import dev.drosh.theme.DroshSurfaceVariant
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.LocalFontSet
 import dev.drosh.theme.provideDroshColors
-import dev.drosh.ui.components.provideCodePalette
-import dev.drosh.ui.components.provideMarkdownTheme
 
 @Composable
 private fun schemeFor(dark: Boolean): ColorScheme = if (dark) {
@@ -120,17 +118,7 @@ fun DroshAppTheme(
             typography = droshTypography(fontSet.sans),
             content = {
                 CompositionLocalProvider(LocalFontSet provides fontSet) {
-                    // The syntax palette follows the theme, and is provided here rather
-                    // than read from the app palette at each use site: it is a separate
-                    // set of colours entirely, so it needs its own scope to follow the
-                    // theme rather than a second theme lookup per token.
-                    provideCodePalette(dark = useDark) {
-                        // Markdown text, headings and spacing, expressed in the app's own
-                        // tokens. Without this the renderer falls back to its defaults,
-                        // which are Material's, and an assistant answer stops matching
-                        // the message it sits under.
-                        provideMarkdownTheme { content() }
-                    }
+                    content()
                 }
             },
         )

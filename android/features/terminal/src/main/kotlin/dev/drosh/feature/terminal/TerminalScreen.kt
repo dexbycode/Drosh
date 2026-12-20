@@ -66,7 +66,6 @@ fun TerminalScreen(
      * the terminal to one of those call sites.
      */
     onOpenEditor: (String) -> Unit = {},
-    onOpenAgent: () -> Unit = {},
     onOpenSsh: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
 ) {
@@ -110,7 +109,6 @@ fun TerminalScreen(
                 settingsRepository = settingsRepository,
                 onOpenSettings = onOpenSettings,
                 onExit = onExit,
-                onOpenAgent = onOpenAgent,
                 onOpenSsh = onOpenSsh,
                 onOpenProjects = onOpenProjects,
             )
