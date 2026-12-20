@@ -172,12 +172,32 @@ impl crate::renderer::frame::FrameSource {
                     continue;
                 }
 
+                // The picture's own size in pixels: the source rectangle is
+                // in these pixels, and the shader wants fractions of them.
+                let mut image_width: u32 = 0;
+                let mut image_height: u32 = 0;
+                let _ = ghostty::ghostty_kitty_graphics_image_get(
+                    image,
+                    ghostty::GHOSTTY_KITTY_IMAGE_DATA_WIDTH,
+                    &mut image_width as *mut u32 as *mut c_void,
+                );
+                let _ = ghostty::ghostty_kitty_graphics_image_get(
+                    image,
+                    ghostty::GHOSTTY_KITTY_IMAGE_DATA_HEIGHT,
+                    &mut image_height as *mut u32 as *mut c_void,
+                );
+
                 // The pixels: read once per generation, and only carried
                 // when they are new.
                 let cached = self.image_cache.get(&(image_id, generation)).cloned();
                 let (format, pixels) = match cached {
                     Some(entry) => (entry.0, Vec::new()),
                     None => {
+                        // The cache is bounded: a program that animates or
+                        // re-sends images must not grow the frame source forever.
+                        if self.image_cache.len() >= 64 {
+                            self.image_cache.clear();
+                        }
                         let pixels = std::slice::from_raw_parts(data_ptr, data_len).to_vec();
                         self.image_cache
                             .insert((image_id, generation), (format, pixels.clone()));
@@ -206,6 +226,8 @@ impl crate::renderer::frame::FrameSource {
                 push_u32(&mut out, src_height);
                 push_u32(&mut out, format);
                 push_u32(&mut out, data_len as u32);
+                push_u32(&mut out, image_width);
+                push_u32(&mut out, image_height);
                 push_u8(&mut out, if has_pixels { 1 } else { 0 });
                 if has_pixels {
                     out.extend_from_slice(&pixels);

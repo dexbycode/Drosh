@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use crate::ghostty;
 
 use super::wire::{
-    put_i16, put_u16, put_u32, rgba, ATTR_BLINK, ATTR_BOLD, ATTR_FAINT, ATTR_INVERSE,
+    put_i16, put_u16, put_u32, rgba, rgba_with_alpha, ATTR_BLINK, ATTR_BOLD, ATTR_FAINT, ATTR_INVERSE,
     ATTR_INVISIBLE, ATTR_ITALIC, ATTR_OVERLINE, ATTR_STRIKETHROUGH, ATTR_UNDERLINE_SHIFT,
     CELL_BYTES, CELL_FLAG_APP_SELECTED, CELL_FLAG_GRAPHEME, CELL_FLAG_HIGHLIGHT,
     CELL_FLAG_HIGHLIGHT_ALL, CELL_FLAG_SELECTED, CURSOR_BLINKING, CURSOR_IS_RECTANGLE,
@@ -91,6 +91,8 @@ pub struct FrameSource {
     ///
     /// The marks are consumed by the frame that carries them.
     app_dirty_rows: Vec<bool>,
+    /// Extra codepoints of grapheme clusters for this frame.
+    graphemes: Vec<u32>,
 }
 
 impl FrameSource {
@@ -149,6 +151,7 @@ impl FrameSource {
             highlights: Vec::new(),
             app_selection: None,
             app_dirty_rows: Vec::new(),
+            graphemes: Vec::new(),
             image_cache: std::collections::HashMap::new(),
         })
     }
@@ -261,6 +264,8 @@ impl FrameSource {
                 u32::from(rows) + u32::from(overscan.above) + u32::from(overscan.below);
             let cell_count = row_count * u32::from(cols);
 
+            let old_cols = self.columns;
+            let old_rows = self.rows;
             self.columns = cols;
             self.rows = rows;
             self.overscan_above = overscan.above;
@@ -281,11 +286,14 @@ impl FrameSource {
             // The buffer is reused, so a row that did not change keeps the
             // cells it had. A different size means the grid changed shape, and
             // then every cell is new.
-            if self.buffer.len() != needed {
+            if self.buffer.len() < needed || old_cols != cols || old_rows != rows {
                 self.buffer.clear();
                 self.buffer.resize(needed, 0);
                 full = true;
+            } else {
+                self.buffer.truncate(needed);
             }
+            self.graphemes.clear();
 
             self.sequence = self.sequence.wrapping_add(1);
             self.write_header(cols, rows, row_count, overscan, cell_count);
@@ -421,8 +429,22 @@ impl FrameSource {
             // The first row's place is written last: it is only known once the
             // rows have been visited.
             if seen_first_row {
-                put_i16(&mut self.buffer, 46, first_row_y);
+                put_i16(&mut self.buffer, 80, first_row_y);
             }
+
+            // Grapheme clusters: the wire has one codepoint per cell, so the
+            // extra codepoints travel in a table after the cells. Each entry is
+            // `u32 count` followed by the codepoints, and the cell's reserved
+            // field holds the byte offset into this table.
+            let grapheme_offset = self.buffer.len();
+            if !self.graphemes.is_empty() {
+                for cp in &self.graphemes {
+                    self.buffer.extend_from_slice(&cp.to_le_bytes());
+                }
+            }
+            let grapheme_bytes = self.buffer.len() - grapheme_offset;
+            put_u32(&mut self.buffer, 84, if grapheme_bytes == 0 { 0 } else { grapheme_offset as u32 });
+            put_u32(&mut self.buffer, 88, grapheme_bytes as u32);
 
             Ok(&self.buffer)
         }
@@ -767,6 +789,28 @@ impl FrameSource {
             false
         };
 
+        // The search's matches: the one the user is on, and the rest of them.
+        //
+        // The active match is drawn like the selection — its two colours
+        // swapped — so the place the find bar will go is unmistakable. The
+        // other matches get a band a quarter of the way from the cell's own
+        // background to its foreground: visible on any theme, and never the
+        // same colour as the cell it marks.
+        let on_match = |row: u16, from: u16, length: u16| {
+            viewport_row_for_app == row as i64
+                && cell_column_for_app >= from as usize
+                && cell_column_for_app < (from as usize) + length as usize
+        };
+        let active_match = self
+            .highlight
+            .map(|(row, from, length)| on_match(row, from, length))
+            .unwrap_or(false);
+        let other_match = !active_match
+            && self
+                .highlights
+                .iter()
+                .any(|&(row, from, length)| on_match(row, from, length));
+
         // The colours the cell is drawn with, by Ghostty's own rule.
         //
         // Reverse video is a *rendering* instruction the engine hands to the
@@ -806,8 +850,17 @@ impl FrameSource {
         // Swapping per cell is also what keeps a coloured background cell — a
         // status bar, a `diff` highlight — selectable: it inverts to its own
         // colours rather than to the theme's.
-        if selected || app_selected {
+        if selected || app_selected || active_match {
             std::mem::swap(&mut colors.foreground, &mut colors.background);
+        } else if other_match {
+            // Three parts the cell's ground, one part its ink: a band that
+            // reads as a marking and keeps the letters legible on top of it.
+            let band = |ground: u8, ink: u8| (u16::from(ground) * 3 + u16::from(ink)) / 4;
+            colors.background = crate::renderer::cell::Rgb {
+                r: band(colors.background.r, colors.foreground.r) as u8,
+                g: band(colors.background.g, colors.foreground.g) as u8,
+                b: band(colors.background.b, colors.foreground.b) as u8,
+            };
         }
         let fg = crate::renderer::cell::Rgb {
             r: colors.foreground.r,
@@ -856,41 +909,13 @@ impl FrameSource {
             flags |= CELL_FLAG_APP_SELECTED;
         }
 
-        // The search match, if this cell is part of it.
-        //
-        // The range is in viewport rows and the cell's own row is its index in
-        // the frame minus the overscan rows above the viewport — the same
-        // space, so the two can be compared directly. The cell's place is
-        // computed once: the active range and the others are marked from the
-        // same answer, so the two cannot disagree about where a cell is.
-        let cell_index = (at - HEADER_BYTES) / CELL_BYTES;
-        let viewport_row = self.viewport_row(cell_index);
-        if let Some((row, from, length)) = self.highlight {
-            let end = from as u32 + length as u32;
-            if viewport_row == row as i64
-                && column as u32 >= from as u32
-                && (column as u32) < end
-            {
-                flags |= CELL_FLAG_HIGHLIGHT;
-            }
+        // The search's matches, marked from the same answer their colours
+        // were: a cell cannot be painted as a match and not carry the flag.
+        if active_match {
+            flags |= CELL_FLAG_HIGHLIGHT;
         }
-
-        // The search's other matches, if this cell is part of one.
-        //
-        // The active match is marked above and wins: a cell that is both is
-        // the one the user is on, and it keeps the stronger flag. The list is
-        // the find bar's scan result — at most a few hundred short ranges —
-        // so a linear pass per cell is the cheap answer, and a range on a row
-        // the viewport does not show simply never matches.
-        for &(row, from, length) in &self.highlights {
-            let end = from as u32 + length as u32;
-            if viewport_row == row as i64
-                && column as u32 >= from as u32
-                && (column as u32) < end
-            {
-                flags |= CELL_FLAG_HIGHLIGHT_ALL;
-                break;
-            }
+        if other_match {
+            flags |= CELL_FLAG_HIGHLIGHT_ALL;
         }
         if grapheme_len > 1 {
             flags |= CELL_FLAG_GRAPHEME;
@@ -930,11 +955,16 @@ impl FrameSource {
 
         let cell = &mut self.buffer[at..at + CELL_BYTES];
         put_u32(cell, 0, codepoints[0]);
-        put_u32(cell, 4, rgba(ghostty::GhosttyColorRgb {
-            r: fg.r,
-            g: fg.g,
-            b: fg.b,
-        }));
+        // The foreground carries the alpha the resolver chose: a faint cell is
+        // translucent, every other cell is opaque.
+        put_u32(cell, 4, rgba_with_alpha(
+            ghostty::GhosttyColorRgb {
+                r: fg.r,
+                g: fg.g,
+                b: fg.b,
+            },
+            colors.foreground_alpha,
+        ));
         put_u32(cell, 8, rgba(ghostty::GhosttyColorRgb {
             r: bg.r,
             g: bg.g,
@@ -943,6 +973,18 @@ impl FrameSource {
         put_u32(cell, 12, attributes);
         cell[16] = cell_width;
         cell[17] = flags;
+        if grapheme_len > 1 {
+            // Store the full cluster, base included, in the frame's grapheme
+            // table. Offsets are byte offsets; a huge cluster that cannot fit
+            // a u16 is left as its base.
+            let count = grapheme_len.min(codepoints.len() as u32);
+            let offset = self.graphemes.len() * 4;
+            if offset + 4 * (count as usize + 1) <= usize::from(u16::MAX) {
+                self.graphemes.push(count);
+                self.graphemes.extend_from_slice(&codepoints[..count as usize]);
+                put_u16(cell, 18, offset as u16);
+            }
+        }
     }
 }
 

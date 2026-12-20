@@ -1,31 +1,45 @@
 package dev.drosh.feature.terminal
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,327 +48,315 @@ import dev.drosh.domain.settings.CpuSleep
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalSettings
+import dev.drosh.terminal.session.GuestEntry
+import dev.drosh.theme.DroshError
 import dev.drosh.theme.DroshPrimary
 import dev.drosh.theme.DroshSurface
 import dev.drosh.theme.DroshText
 import dev.drosh.theme.DroshTextMuted
 import dev.drosh.theme.DroshTextSecondary
 import dev.drosh.theme.DroshTrack
+import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 import dev.drosh.ui.settings.SettingsSegmented
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * The session's own sheet: what it is, where it starts, and what the two
+ * The nearest session's sheet: what it is, where it starts, and what the two
  * sleeps do.
  *
- * ## Why it exists next to the Settings screen
+ * A sheet rather than a screen because its facts are session facts and the
+ * moment a person wants them is while looking at a session. Its keys are the
+ * same keys the Settings screen edits, through the same store, so the two
+ * cannot disagree.
  *
- * The working directory and the sleep policy are session facts, and the moment
- * a person wants them is the moment they are looking at a session — not while
- * browsing a settings list three screens away. The same keys are edited here
- * and there, through the same store, so the file stays the one place the truth
- * lives and the two screens cannot disagree.
+ * The working directory saves itself when the field loses focus — there is
+ * no Save button — and it is the directory the *next* session starts in;
+ * handed to the launcher as `--work-dir` at start. A running shell moves with
+ * `cd`.
  *
- * ## Why the working directory does not move the running shell
- *
- * It is handed to the launcher as `--work-dir` when a session starts. A running
- * shell moves with `cd`; rewriting the setting under it would change where the
- * *next* session starts while pretending to have changed this one.
+ * No "switch": the grid button in the top bar is that door.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalSessionSheet(
     sessionName: String,
     settings: TerminalSettings,
-    listDirectories: suspend (String) -> List<String>?,
+    listEntries: suspend (String) -> List<GuestEntry>?,
     onUpdate: ((DroshSettings) -> DroshSettings) -> Unit,
     onDismiss: () -> Unit,
-    onSwitchSessions: () -> Unit,
     onRestart: () -> Unit,
     onClose: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var explorerOpen by remember { mutableStateOf(false) }
+    var directory by remember(settings.workingDirectory) { mutableStateOf(settings.workingDirectory) }
+    var hadFocus by remember { mutableStateOf(false) }
+    var entered by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { entered = true }
+
+    fun saveDirectory() {
+        val trimmed = directory.trim()
+        if (trimmed != settings.workingDirectory) {
+            onUpdate { it.copy(terminal = it.terminal.copy(workingDirectory = trimmed)) }
+        }
+    }
+
+    fun hide() {
+        scope.launch { sheetState.hide() }
+        onDismiss()
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = DroshSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(DroshTrack),
+            )
+        },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        AnimatedVisibility(
+            visible = entered,
+            enter = fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 6 },
         ) {
-            Text(
-                text = sessionName.ifBlank {
-                    stringResource(R.string.terminal_session_sheet_title)
-                },
-                color = DroshText,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 19.sp,
-            )
-
-            WorkingDirectorySection(
-                value = settings.workingDirectory,
-                listDirectories = listDirectories,
-                onSave = { path ->
-                    onUpdate { it.copy(terminal = it.terminal.copy(workingDirectory = path)) }
-                },
-            )
-
-            Spacer(Modifier.height(2.dp))
-
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_cpu),
-                color = DroshTextSecondary,
-                fontSize = 13.sp,
-            )
-            SettingsSegmented(
-                options = listOf(
-                    CpuSleep.System to stringResource(R.string.settings_cpu_sleep_system),
-                    CpuSleep.KeepRunning to stringResource(R.string.settings_cpu_sleep_keep),
-                ),
-                selected = settings.cpuSleep,
-                onSelect = { policy ->
-                    onUpdate { it.copy(terminal = it.terminal.copy(cpuSleep = policy)) }
-                },
-            )
-
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_screen),
-                color = DroshTextSecondary,
-                fontSize = 13.sp,
-            )
-            SettingsSegmented(
-                options = listOf(
-                    ScreenSleep.System to stringResource(R.string.settings_screen_sleep_system),
-                    ScreenSleep.KeepAwake to stringResource(R.string.settings_screen_sleep_keep),
-                    ScreenSleep.Veil to stringResource(R.string.settings_screen_sleep_veil),
-                ),
-                selected = settings.screenSleep,
-                onSelect = { policy ->
-                    onUpdate { it.copy(terminal = it.terminal.copy(screenSleep = policy)) }
-                },
-            )
-
-            Text(
-                text = stringResource(
-                    R.string.terminal_session_sheet_scrollback,
-                ) + ": " + stringResource(
-                    R.string.terminal_session_sheet_lines,
-                    settings.scrollbackLines,
-                ),
-                color = DroshTextMuted,
-                fontSize = 12.sp,
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onSwitchSessions) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Header: round icon, session name, X.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(DroshTrack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = DroshIcons.SessionGrid,
+                            contentDescription = null,
+                            tint = DroshTextSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.terminal_session_sheet_switch),
-                        color = DroshPrimary,
-                        fontSize = 14.sp,
+                        text = sessionName.ifBlank {
+                            stringResource(R.string.terminal_session_sheet_title)
+                        },
+                        color = DroshText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 19.sp,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
+                    IconButton(onClick = { hide() }) {
+                        Icon(
+                            imageVector = DroshIcons.X,
+                            contentDescription = stringResource(R.string.action_close),
+                            tint = DroshTextSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                // Info chips: start directory (or Home), scrollback size.
+                val dir = directory.ifBlank { stringResource(R.string.terminal_session_sheet_home) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    InfoChip(
+                        text = stringResource(R.string.terminal_session_sheet_start) + ": " + dir,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    InfoChip(
+                        text = stringResource(R.string.terminal_session_sheet_lines, settings.scrollbackLines),
                     )
                 }
-                TextButton(onClick = onRestart) {
+
+                // Start directory — saves itself when the focus leaves the field.
+                Text(
+                    text = stringResource(R.string.terminal_session_sheet_cwd),
+                    color = DroshTextSecondary,
+                    fontSize = 13.sp,
+                )
+                OutlinedTextField(
+                    value = directory,
+                    onValueChange = { directory = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.settings_working_directory_placeholder),
+                            color = DroshTextMuted,
+                        )
+                    },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = DroshText, fontSize = 14.sp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = DroshPrimary,
+                        unfocusedBorderColor = DroshTrack,
+                        focusedContainerColor = DroshTrack,
+                        unfocusedContainerColor = DroshTrack,
+                        cursorColor = DroshPrimary,
+                        focusedTextColor = DroshText,
+                        unfocusedTextColor = DroshText,
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = { explorerOpen = true }) {
+                            Icon(
+                                imageVector = DroshIcons.FolderOpen,
+                                contentDescription = stringResource(R.string.terminal_files_browse),
+                                tint = DroshTextSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .onFocusChanged { state ->
+                            if (state.isFocused) {
+                                hadFocus = true
+                            } else if (hadFocus) {
+                                hadFocus = false
+                                saveDirectory()
+                            }
+                        },
+                )
+
+                Spacer(Modifier.height(2.dp))
+
+                // Sleep — one card, two labelled rows.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DroshTrack)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.terminal_session_sheet_cpu),
+                        color = DroshTextSecondary,
+                        fontSize = 13.sp,
+                    )
+                    SettingsSegmented(
+                        options = listOf(
+                            CpuSleep.System to stringResource(R.string.settings_cpu_sleep_system),
+                            CpuSleep.KeepRunning to stringResource(R.string.settings_cpu_sleep_keep),
+                        ),
+                        selected = settings.cpuSleep,
+                        onSelect = { policy ->
+                            onUpdate { it.copy(terminal = it.terminal.copy(cpuSleep = policy)) }
+                        },
+                    )
+                    Text(
+                        text = stringResource(R.string.terminal_session_sheet_screen),
+                        color = DroshTextSecondary,
+                        fontSize = 13.sp,
+                    )
+                    SettingsSegmented(
+                        options = listOf(
+                            ScreenSleep.System to stringResource(R.string.settings_screen_sleep_system),
+                            ScreenSleep.KeepAwake to stringResource(R.string.settings_screen_sleep_keep),
+                            ScreenSleep.Veil to stringResource(R.string.settings_screen_sleep_veil),
+                        ),
+                        selected = settings.screenSleep,
+                        onSelect = { policy ->
+                            onUpdate { it.copy(terminal = it.terminal.copy(screenSleep = policy)) }
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(2.dp))
+
+                OutlinedButton(
+                    onClick = onRestart,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, DroshTrack),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                ) {
+                    Icon(
+                        imageVector = DroshIcons.RotateCw,
+                        contentDescription = null,
+                        tint = DroshTextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text(
                         text = stringResource(R.string.terminal_session_sheet_restart),
                         color = DroshTextSecondary,
                         fontSize = 14.sp,
+                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
-                TextButton(onClick = onClose) {
-                    Text(
-                        text = stringResource(R.string.terminal_session_sheet_close),
-                        color = DroshTextMuted,
-                        fontSize = 14.sp,
-                    )
-                }
-            }
-        }
-    }
-}
 
-/**
- * The directory field, with the guest's own listing under it.
- *
- * Typing and browsing write the same value; the button only changes how it is
- * filled in. Completion is the parent's listing filtered by the segment being
- * typed, which is what a shell does — the difference is that the list comes
- * from `ls` inside the guest, so it names directories a session can actually
- * start in.
- */
-@Composable
-private fun WorkingDirectorySection(
-    value: String,
-    listDirectories: suspend (String) -> List<String>?,
-    onSave: (String) -> Unit,
-) {
-    var text by remember(value) { mutableStateOf(value) }
-    var browsing by remember { mutableStateOf(false) }
-    var currentDir by remember(value) { mutableStateOf(value.ifBlank { "/" }) }
-    var entries by remember { mutableStateOf<List<String>?>(null) }
-
-    LaunchedEffect(browsing, currentDir, text) {
-        if (browsing) return@LaunchedEffect
-        delay(250)
-        entries = listDirectories(parentOf(text))
-    }
-
-    Text(
-        text = stringResource(R.string.terminal_session_sheet_cwd),
-        color = DroshTextSecondary,
-        fontSize = 13.sp,
-    )
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        placeholder = {
-            Text(
-                text = stringResource(R.string.settings_working_directory_placeholder),
-                color = DroshTextMuted,
-            )
-        },
-        textStyle = androidx.compose.ui.text.TextStyle(color = DroshText, fontSize = 14.sp),
-        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = DroshPrimary,
-            unfocusedBorderColor = DroshTrack,
-            focusedContainerColor = DroshTrack,
-            unfocusedContainerColor = DroshTrack,
-            cursorColor = DroshPrimary,
-            focusedTextColor = DroshText,
-            unfocusedTextColor = DroshText,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
-
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(
-            onClick = {
-                onSave(text.trim())
-            },
-        ) {
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_save),
-                color = DroshPrimary,
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-            )
-        }
-        TextButton(
-            onClick = {
-                currentDir = text.ifBlank { "/" }
-                browsing = !browsing
-            },
-        ) {
-            Text(
-                text = stringResource(R.string.terminal_session_sheet_pick),
-                color = DroshTextSecondary,
-                fontSize = 14.sp,
-            )
-        }
-    }
-
-    if (browsing) {
-        LaunchedEffect(currentDir) {
-            entries = listDirectories(currentDir)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(
-                onClick = { currentDir = parentOf(currentDir) },
-                enabled = currentDir != "/",
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_working_directory_up),
-                    color = if (currentDir == "/") DroshTextMuted else DroshPrimary,
-                    fontSize = 13.sp,
-                )
-            }
-            Text(
-                text = currentDir,
-                color = DroshTextSecondary,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 14.dp),
-            )
-        }
-        DirectoryList(
-            entries = entries,
-            onEnter = { name -> currentDir = joinPath(currentDir, name) },
-        )
-        TextButton(onClick = {
-            text = currentDir
-            browsing = false
-        }) {
-            Text(
-                text = stringResource(R.string.settings_working_directory_use),
-                color = DroshPrimary,
-                fontSize = 13.sp,
-            )
-        }
-    } else {
-        val prefix = text.substringAfterLast('/')
-        val matches = entries
-            ?.filter { it.startsWith(prefix, ignoreCase = true) }
-            ?.take(6)
-            .orEmpty()
-        if (matches.isNotEmpty()) {
-            Column {
-                matches.forEach { name ->
-                    Text(
-                        text = joinPath(parentOf(text), name),
-                        color = DroshTextSecondary,
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { text = joinPath(parentOf(text), name) }
-                            .padding(vertical = 7.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DirectoryList(entries: List<String>?, onEnter: (String) -> Unit) {
-    when {
-        entries == null -> Text(
-            text = stringResource(R.string.settings_working_directory_unavailable),
-            color = DroshTextMuted,
-            fontSize = 12.sp,
-        )
-        entries.isEmpty() -> Text(
-            text = stringResource(R.string.settings_working_directory_empty),
-            color = DroshTextMuted,
-            fontSize = 12.sp,
-        )
-        else -> LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
-            items(entries.orEmpty()) { name ->
-                Text(
-                    text = "$name/",
-                    color = DroshText,
-                    fontSize = 14.sp,
+                Button(
+                    onClick = onClose,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    border = BorderStroke(1.dp, DroshError),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onEnter(name) }
-                        .padding(vertical = 8.dp),
-                )
+                        .height(52.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.terminal_session_sheet_close),
+                        color = DroshError,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         }
     }
+
+    if (explorerOpen) {
+        GuestFileSheet(
+            startPath = directory.ifBlank { "/" },
+            listEntries = listEntries,
+            onDismiss = { explorerOpen = false },
+            onChoose = { path ->
+                directory = path
+                explorerOpen = false
+                saveDirectory()
+            },
+        )
+    }
 }
 
-private fun parentOf(path: String): String {
-    val trimmed = path.trim().trimEnd('/')
-    if (trimmed.isEmpty()) return "/"
-    val index = trimmed.lastIndexOf('/')
-    return if (index <= 0) "/" else trimmed.substring(0, index)
+@Composable
+private fun InfoChip(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(DroshTrack)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = text,
+            color = DroshTextMuted,
+            fontSize = 12.sp,
+            maxLines = 1,
+        )
+    }
 }
-
-private fun joinPath(dir: String, name: String): String = if (dir == "/") "/$name/" else "$dir/$name/"

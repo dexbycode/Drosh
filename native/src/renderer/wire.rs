@@ -6,7 +6,7 @@
 //! header and the cells are one snapshot.
 //!
 //! ```text
-//! header (80 bytes, little-endian)
+//! header (92 bytes, little-endian)
 //!   0  u32  magic          'DRSH'
 //!   4  u16  version
 //!   6  u16  header_bytes
@@ -25,8 +25,10 @@
 //!  36  u32  cell_stride
 //!  40  u32  cells_bytes
 //!  44  u32  cursor_color  R,G,B,A little-endian
-//!  46  i16  first_row_y   the first captured row's viewport row
 //!  48  u8x32 dirty_rows   one bit per captured row: the row changed
+//!  80  i16  first_row_y   the first captured row's viewport row
+//!  84  u32  grapheme_offset  byte offset of the grapheme table, 0 when none
+//!  88  u32  grapheme_bytes   size of the grapheme table in bytes
 //! ```
 //!
 //! Cells follow: `cell_count` records of `cell_stride` bytes, row-major.
@@ -39,7 +41,7 @@
 //! 16  u8   width     1 narrow, 2 wide, 0 spacer tail
 //! 17  u8   flags     bit0 selected, bit1 has grapheme, bit2 highlight,
 //!                    bit3 app-selected, bit4 all-matches highlight
-//! 18  u16  reserved
+//! 18  u16  grapheme_at  table offset, 0 when the cell has only its base
 //! ```
 //!
 //! The colours are *resolved*: the library has already applied the palette, the
@@ -47,9 +49,9 @@
 //! with a colour and a glyph; it does not decide what a colour means.
 
 pub const MAGIC: u32 = 0x4853_5244; // 'DRSH' little-endian
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 4;
 
-pub const HEADER_BYTES: usize = 80;
+pub const HEADER_BYTES: usize = 92;
 pub const CELL_BYTES: usize = 20;
 
 /// How many rows the dirty bitmap can name.
@@ -98,7 +100,17 @@ pub const CURSOR_IS_RECTANGLE: u16 = 1 << 2;
 /// red, blue as green, and the real alpha byte as a colour channel.
 #[cfg(feature = "engine")]
 pub(super) fn rgba(color: crate::ghostty::GhosttyColorRgb) -> u32 {
-    u32::from(color.r) | (u32::from(color.g) << 8) | (u32::from(color.b) << 16) | (0xff << 24)
+    rgba_with_alpha(color, 0xff)
+}
+
+/// The same packing with an alpha byte the caller chose.
+///
+/// Opaque is the usual case, but a faint cell is drawn translucent: the
+/// renderer measured that alpha and dropped it here, so faint text came out at
+/// full strength.
+#[cfg(feature = "engine")]
+pub(super) fn rgba_with_alpha(color: crate::ghostty::GhosttyColorRgb, alpha: u8) -> u32 {
+    u32::from(color.r) | (u32::from(color.g) << 8) | (u32::from(color.b) << 16) | (u32::from(alpha) << 24)
 }
 
 pub(super) fn push_u8(out: &mut Vec<u8>, value: u8) {

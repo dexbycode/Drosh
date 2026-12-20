@@ -60,9 +60,9 @@ object FrameFormat {
     /** `'DRSH'` little-endian. */
     const val MAGIC: Int = 0x48535244
 
-    const val VERSION: Int = 2
+    const val VERSION: Int = 4
 
-    const val HEADER_BYTES: Int = 80
+    const val HEADER_BYTES: Int = 92
     const val CELL_BYTES: Int = 20
 
     // --- header offsets ---------------------------------------------------
@@ -78,7 +78,7 @@ object FrameFormat {
     const val OFFSET_OVERSCAN_BELOW = 20
     const val OFFSET_CURSOR_X = 22
     const val OFFSET_CURSOR_Y = 24
-    const val OFFSET_FIRST_ROW_Y = 46
+    const val OFFSET_FIRST_ROW_Y = 80
     const val OFFSET_CURSOR_STYLE = 26
     const val OFFSET_CURSOR_FLAGS = 28
     const val OFFSET_DIRTY = 30

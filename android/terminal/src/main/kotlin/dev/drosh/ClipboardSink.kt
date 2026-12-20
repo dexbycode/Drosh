@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The terminal's clipboard sink, reached from the native engine.
@@ -72,6 +74,31 @@ object ClipboardSink {
      * `dev.drosh.ClipboardSink.write(String): Boolean`, the signature the Rust
      * bridge calls.
      */
+    /**
+     * Read the clipboard text for an OSC 52 read request.
+     *
+     * Runs on the PTY reader thread while the VT stream is paused, so the
+     * main-thread read is awaited with a short timeout. Refused unless the
+     * user allowed clipboard access ([allowWrites]).
+     */
+    @JvmStatic
+    fun read(): String? {
+        if (!allowWrites) return null
+        val context = applicationContext ?: return null
+        val latch = CountDownLatch(1)
+        var result: String? = null
+        main.post {
+            runCatching {
+                val clipboard =
+                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                result = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+            }.onFailure { Log.w(TAG, "the clipboard read failed", it) }
+            latch.countDown()
+        }
+        runCatching { latch.await(500, TimeUnit.MILLISECONDS) }
+        return result?.takeIf { it.isNotEmpty() }
+    }
+
     @JvmStatic
     fun write(text: String): Boolean {
         if (text.isEmpty() || !allowWrites) return false

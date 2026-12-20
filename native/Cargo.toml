@@ -29,10 +29,21 @@ log = "0.4"
 # version was checked against docs.rs before use; do not float it here, a
 # decoder API change is a frame that silently stops being drawn.
 png = "=0.17.16"
-# Glyph rasterization: the coverage mask a shaped glyph is drawn from. Pinned
-# for the same reason as the shaper — the outline API is what the renderer's
-# mask arithmetic is written against.
-ab_glyph = "=0.2.32"
+# Glyph rasterization: the coverage mask a shaped glyph is drawn from, plus the
+# metrics the cell is laid out by. `ab_glyph` was here first and cannot open a
+# face inside a collection: Android's CJK fonts are `.ttc` files, and the
+# fallback list is mostly those. Swash also reads colour bitmaps (the emoji
+# face) and COLR layers, which is the same job Ghostty gives FreeType. Pinned:
+# the scaler's image and placement types are what the atlas is written against.
+swash = "=0.2.10"
+# The colour font itself. swash paints COLR v0 and bitmap strikes; Android 15's
+# emoji are COLR v1, which is a small paint program (`skrifa`) over glyph
+# outlines, so the two crates are needed together. Both are already in the
+# build through swash; naming them here is what makes the paint ours to write.
+skrifa = "=0.44.0"
+# The scan converter the colour paint is filled with: the same one swash uses,
+# so a filled outline and a pixel mask land on the same anti-aliased grid.
+zeno = "=0.3.3"
 # Shaping (ligatures, graphemes, scripts). RustyBuzz is archived as of
 # 2026-07-26; HarfRust is its maintained fork and tracks HarfBuzz (v15.1.0 at
 # this version). Pinned: the glyph/position APIs are not stable across minor
@@ -59,6 +70,22 @@ tar = "=0.4.46"
 # suite prove every shipped distro is well formed before a device sees it.
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+# The graphics API. Android only: the host's test run is the renderer's rules,
+# and a rule does not need a GPU.
+[target.'cfg(target_os = "android")'.dependencies]
+# OpenGL ES calls, behind function pointers. Ghostty uses `zig-opengl` for the
+# same job; this is the maintained Rust equivalent, and it loads through
+# `eglGetProcAddress`, which is the only loader Android guarantees.
+glow = "0.18"
+# The context itself. Ghostty's `gl.egl` module is the same layer.
+#
+# Dynamic, not static: the `static` feature asks pkg-config to find libEGL at
+# build time, and a cross-compiled NDK build has no pkg-config file to find.
+# `libEGL.so` is on every Android device, so loading it at runtime is the
+# honest description of the dependency. The default version features stay on:
+# `EGL1_4` is the API this code names.
+khronos-egl = { version = "6.0", features = ["dynamic"] }
 
 [build-dependencies]
 # The engine's ABI is described by the headers that ship next to it. Generating

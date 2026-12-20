@@ -522,12 +522,9 @@ class TerminalSessionCoordinator(
     private fun applyCursorBlinkRate(rate: Int) {
         cursorBlinkRateMs = rate
         blinkJob?.cancel()
-        // One clock for every pane's renderer: the rate a settings change sets
-        // is the rate the loop wakes on and the rate the cursor's phase is
-        // measured against. Out of range means the user asked for a steady
-        // cursor, which is zero on that clock.
-        dev.drosh.terminal.engine.render.RenderClock.blinkMillis =
-            if (rate in VALID_BLINK_RANGE) rate.toLong() else 0L
+        // The Rust renderer draws the cursor itself and does not blink it yet,
+        // so the rate is only remembered here. It is the value a blink becomes
+        // when the renderer is told about the clock.
     }
 
     /** The pane's view, or null when the pane is not on screen. */
@@ -1036,6 +1033,7 @@ class TerminalSessionCoordinator(
                 engineCursorStyle = when (style.trim().lowercase()) {
                     "beam", "bar" -> CURSOR_STYLE_BAR
                     "underline" -> CURSOR_STYLE_UNDERLINE
+                    "hollow" -> CURSOR_STYLE_HOLLOW
                     else -> CURSOR_STYLE_BLOCK
                 }
                 applyEngineCursor()
@@ -1321,6 +1319,22 @@ class TerminalSessionCoordinator(
     }
 
     /**
+     * Republishes the focused pane's directory from the engine's shell state.
+     *
+     * A JNI read on a path the engine tracks itself, so it is only done for
+     * the focused pane, by the watch that already runs for it. Published
+     * only when it changed: a directory changes once per `cd`, and writing
+     * the same value every poll would recompose the top bar for nothing.
+     */
+    private fun publishFocusedDirectory(pane: TerminalEngine) {
+        if (enginePanes[focusedPane.value] !== pane) return
+        val directory = pane.shellSession()?.shellState()?.workingDirectory.orEmpty()
+        if (directory != _focusedSessionDirectory.value) {
+            _focusedSessionDirectory.value = directory
+        }
+    }
+
+    /**
      * Watches the focused engine pane and republishes what the chrome shows.
      *
      * The engine's view has no scroll callback — the vendored view has
@@ -1353,6 +1367,12 @@ class TerminalSessionCoordinator(
                     // mode read on the engine's own state, so it is read with
                     // the scroll.
                     publishAltBufferState()
+                    // The focused shell's directory, for the top bar's second
+                    // line. Read here with the scroll: the engine reports it
+                    // through `shellState()`, and a `cd` has no callback to
+                    // ride on, so the same poll that watches the viewport
+                    // watches the directory.
+                    publishFocusedDirectory(pane)
                     // The transcript is a JNI read of up to four thousand lines,
                     // so it is never done on the main thread: polling it there
                     // is what stalled the UI on a busy session.
@@ -1646,6 +1666,19 @@ class TerminalSessionCoordinator(
      */
     private val _sessionTitles = MutableStateFlow<Map<String, String>>(emptyMap())
     val sessionTitles: StateFlow<Map<String, String>> = _sessionTitles.asStateFlow()
+
+    /**
+     * The focused pane-session's current directory, as the shell reports it.
+     *
+     * The top bar's second line is a live fact about the terminal, not the
+     * setting it started in: a `cd` moves the shell, and the line has to
+     * follow. The engine's marks are read in [startEngineWatch], beside the
+     * scroll — a poll, like that one, because the engine has no directory
+     * callback. Empty while there is no focused session or no directory yet:
+     * the bar then shows nothing on that line instead of a stale path.
+     */
+    private val _focusedSessionDirectory = MutableStateFlow("")
+    val focusedSessionDirectory: StateFlow<String> = _focusedSessionDirectory.asStateFlow()
 
     /**
      * The icon names the programs asked for, by session id (`OSC 1`).
@@ -2444,7 +2477,8 @@ class TerminalSessionCoordinator(
         environment = listOf(
             "PATH=/system/bin:/system/xbin",
             "HOME=/",
-            "TERM=vt100",
+            "TERM=xterm-ghostty",
+            "COLORTERM=truecolor",
         ),
     )
 
@@ -2504,7 +2538,8 @@ class TerminalSessionCoordinator(
         val cleanTemplate = """
                 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
                 export HOME=/home
-                export TERM=xterm-256color
+                export TERM=xterm-ghostty
+export COLORTERM=truecolor
                 export LANG=C.UTF-8
                 export TMPDIR=/tmp
 
@@ -2655,17 +2690,36 @@ class TerminalSessionCoordinator(
      * Null when the path is not a directory the guest can list — the caller
      * shows that as "no suggestions" rather than as an empty directory.
      */
-    suspend fun listGuestDirectories(path: String): List<String>? {
+    suspend fun listGuestDirectories(path: String): List<String>? =
+        listGuestEntries(path)
+            ?.filter { it.isDirectory }
+            ?.map { it.name }
+
+    /**
+     * One directory in the guest, files and folders alike.
+     *
+     * The same `ls -1p` the directory picker uses: the trailing slash is `-p`'s
+     * own mark, so whether an entry is a folder comes from the shell rather
+     * than from a second `stat` per line. Null means the listing failed — a
+     * path that does not exist, a guest that is not up — which is a different
+     * answer from "empty", and the sheet says so.
+     */
+    suspend fun listGuestEntries(path: String): List<GuestEntry>? {
         val dir = path.trim().takeIf { it.startsWith("/") } ?: return null
         val result = executeCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L)
         if (result !is ToolResult.Success) return null
         return result.output.lineSequence()
             .map { it.trim() }
-            .filter { it.endsWith("/") && it != "./" && it != "../" }
-            .map { it.removeSuffix("/") }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .sorted()
+            .filter { it.isNotEmpty() && it != "./" && it != "../" }
+            .map { line ->
+                val directory = line.endsWith("/")
+                GuestEntry(name = line.removeSuffix("/"), isDirectory = directory)
+            }
+            .filter { it.name.isNotEmpty() }
+            .distinctBy { it.name }
+            // Folders first, then by name, which is the order a file browser
+            // uses: the thing you are looking for is usually a folder.
+            .sortedWith(compareByDescending<GuestEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
             .toList()
     }
 
@@ -2725,6 +2779,7 @@ class TerminalSessionCoordinator(
         const val CURSOR_STYLE_BAR = 0
         const val CURSOR_STYLE_BLOCK = 1
         const val CURSOR_STYLE_UNDERLINE = 2
+        const val CURSOR_STYLE_HOLLOW = 3
 
         /**
          * The rates the vendored view accepts, mirroring its own
@@ -2804,63 +2859,3 @@ internal fun chromeIsAtLiveEdge(topRow: Int, wasAtLiveEdge: Boolean): Boolean = 
     // Between the two: hold still.
     else -> wasAtLiveEdge
 }
-
-/**
- * Whether the top chrome is collapsed: the system status bar hidden and the pill
- * row flush with the top of the screen, in the space it vacated.
- *
- * The whole rule.
- *
- *  - **Up** — the viewport is in the scrollback, a session nobody has scrolled
- *    yet, or a TUI owns the terminal. The app goes fullscreen, the pill row moves
- *    up into the band the status bar vacated, and the grid's top padding shrinks to
- *    that band.
- *  - **At the live edge** — the prompt, once the user has actually scrolled and
- *    come back. The status bar is back and the row sits below it at
- *    `statusBarH + 10dp`, floating over the output.
- *
- * **A session that has never been scrolled opens up.** It is not at the live edge
- * in any sense the user can observe -- there is nothing to have come back to. So
- * `hasScrolled` is its own piece of state, and a freshly opened terminal, or one
- * returned to by switching sessions, starts fullscreen.
- *  - **A TUI** (nano, vim, htop) draws fullscreen and has no scrollback, so it is
- *    always collapsed. Stated rather than left implicit because it is the case
- *    where a clock over somebody else's fullscreen interface is most in the way.
- *
- * Dead zone of zero was tried first and is not what this is: one row of movement
- * is one transition, and `mTopRow` is an integer, so there is no half state to
- * resolve. The dead zone is hysteresis — it holds the previous answer between the
- * two thresholds, which is what stops a slow drag from moving the bar several
- * times.
- *
- * @param topRow the focused terminal's first visible row.
- * @param wasAtLiveEdge the hysteresis input [chromeIsAtLiveEdge] resolves from.
- * @param tuiActive the focused pane is showing the alternate screen buffer.
- * @param hasScrolled the user has moved this terminal's viewport at all. False
- *   opens a session collapsed, which is the state a new session is meant to be in.
- */
-fun chromeCollapsed(
-    topRow: Int,
-    wasAtLiveEdge: Boolean,
-    tuiActive: Boolean,
-    hasScrolled: Boolean,
-): Boolean = tuiActive || !hasScrolled || !chromeIsAtLiveEdge(topRow, wasAtLiveEdge)
-
-/**
- * Whether the top chrome is collapsed, from the answer the manager already has.
- *
- * The overload above needs the raw row because that row is what applies the
- * dead zone. The manager applies [chromeIsAtLiveEdge] itself on every scroll and
- * publishes the outcome as `isAtLiveEdge`, which is the same value by
- * construction: the function is idempotent, so re-deriving it from the row it
- * was derived from cannot disagree.
- *
- * Reading that row in the UI is what this exists to avoid. It changes once per
- * row of a fling, and a screen that reads it recomposes per row — both panes,
- * the key bar, the top bar — to arrive at a boolean it already had.
- */
-fun chromeCollapsed(
-    atLiveEdge: Boolean,
-    tuiActive: Boolean,
-    hasScrolled: Boolean,
-): Boolean = tuiActive || !hasScrolled || !atLiveEdge

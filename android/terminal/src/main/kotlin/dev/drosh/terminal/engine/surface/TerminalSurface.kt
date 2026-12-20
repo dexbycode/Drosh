@@ -1,6 +1,7 @@
 package dev.drosh.terminal.engine.surface
 
 import android.content.Context
+import android.text.SpannableStringBuilder
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -16,8 +17,10 @@ import dev.drosh.terminal.engine.input.SelectionText
 import dev.drosh.terminal.engine.native.NativeInput
 import dev.drosh.terminal.engine.native.NativePty
 import dev.drosh.terminal.engine.native.NativeSelection
+import dev.drosh.terminal.engine.native.NativeRenderLoop
 import dev.drosh.terminal.engine.native.NativeSession
-import dev.drosh.terminal.engine.render.RenderThread
+import dev.drosh.terminal.engine.render.RenderCommand
+import dev.drosh.terminal.engine.render.TerminalRenderLoop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,16 +30,17 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * ## What it is
  *
- * A `SurfaceView` — not a `GLSurfaceView` — because the render loop is ours. See
- * [RenderThread] for why: `GLSurfaceView` swaps buffers whether or not a frame
- * was drawn (the one-frame wipe), loses its context on pause (the black
- * rectangle when a keyboard opens), and orders its resize callback against its
- * draw callback badly enough that a frame can be drawn at one size with a grid
- * from another.
+ * A `SurfaceView` — not a `GLSurfaceView` — because the render loop is ours and
+ * it runs in Rust. `GLSurfaceView` swaps buffers whether or not a frame was
+ * drawn (the one-frame wipe), loses its context on pause (the black rectangle
+ * when a keyboard opens), and orders its resize callback against its draw
+ * callback badly enough that a frame can be drawn at one size with a grid from
+ * another.
  *
  * ## The thread it owns
  *
- * - **The render loop**, from [RenderThread]: GL, the atlas, the frame.
+ * - **The render loop**, from [NativeRenderLoop]: a JNI call per change, and the
+ *   GL work on the native side.
  *
  * The child's output is read by the session, not by this view — a session
  * outlives the pane that shows it, and the grid's thumbnail is made of output
@@ -79,29 +83,10 @@ class TerminalSurface(context: Context) :
      * without a surface draws into nothing, and a surface without a loop is a
      * black rectangle.
      */
-    private val renderThread = RenderThread { timing ->
-        if (timing.swapped) {
-            framesDrawn += 1
-            lastCellsDrawn = timing.cellsDrawn
-        }
-    }
-
-    /** The last frame's shape, as the engine reported it. */
-    @Volatile
-    var lastFrameShape: String = "none"
+    private val renderThread: TerminalRenderLoop = NativeRenderLoop(context)
 
     /** Why the renderer is not drawing, when it is not. */
     val rendererFailure: String? get() = renderThread.rendererFailure
-
-    /** Cells the last drawn frame carried. */
-    @Volatile
-    var lastCellsDrawn: Int = 0
-        private set
-
-    /** Frames the loop drew. */
-    @Volatile
-    var framesDrawn: Int = 0
-        private set
 
     /** Told when the child exits, with its status. */
     var onExit: ((Int) -> Unit)? = null
@@ -109,30 +94,13 @@ class TerminalSurface(context: Context) :
     /** Told when the grid's shape changed, so the PTY can be resized too. */
     var onGridChanged: ((columns: Int, rows: Int) -> Unit)? = null
 
+    /** One pending debounced grid resize, so animation steps collapse into one. */
+    private var pendingGridResize: Runnable? = null
+
+    /** False until the first grid shape has reached the engine. */
+    private var gridResizeApplied = false
+
     init {
-        renderThread.onFrameShape = {
-                columns: Int,
-                rows: Int,
-                cells: Int,
-                stepX: Float,
-                stepY: Float,
-                cursorColumn: Int,
-                cursorRow: Int,
-                cursorStyle: Int,
-                cursorVisible: Boolean,
-                cursorColor: Int,
-                cellColours: String,
-            ->
-            lastFrameShape = "${columns}x$rows cells=$cells " +
-                "step=${"%.1f".format(stepX)}x${"%.1f".format(stepY)} " +
-                // The cursor, as the engine reported it: where it is, what it
-                // looks like, and the colour it was given. A cursor in the
-                // wrong place is a question the numbers answer and the code
-                // cannot.
-                "cursor=$cursorColumn,$cursorRow style=$cursorStyle " +
-                "vis=$cursorVisible #${"%06x".format(cursorColor and 0xffffff)}" +
-                cellColours
-        }
         holder.addCallback(this)
         // The surface draws its own pixels; the platform must not clear it to
         // the window background between frames.
@@ -142,13 +110,29 @@ class TerminalSurface(context: Context) :
         // The face, before the loop starts: the atlas rasterises with it and
         // the host measures its cell with it.
         renderThread.typeface = dev.drosh.terminal.engine.font.TerminalFont.of(context)
-        renderThread.frameSource = { buffer -> frameInto(buffer) }
-        // The pictures a program drew.
-        renderThread.imageSource = {
-            val session = sessionHandle
-            if (session == 0L) null else NativeSession.images(session)
+        renderThread.onGridChange = gridResize@{ columns, rows ->
+            // A keyboard animation reports a new height on every frame. The
+            // first resize is applied at once so startup is not delayed; after
+            // that, wait for the shape to settle before telling the engine and
+            // the PTY. Resizing on every animation step reflows the shell's
+            // output and redraws old prompts.
+            if (gridResizeApplied) {
+                pendingGridResize?.let { removeCallbacks(it) }
+                val settle = Runnable {
+                    pendingGridResize = null
+                    applyGridResize(columns, rows)
+                }
+                pendingGridResize = settle
+                postDelayed(settle, GRID_RESIZE_SETTLE_MILLIS)
+                return@gridResize
+            }
+            gridResizeApplied = true
+            applyGridResize(columns, rows)
         }
-        renderThread.onGridChange = { columns, rows ->
+    }
+
+    /** Send one settled grid shape to the engine and the PTY. */
+    private fun applyGridResize(columns: Int, rows: Int) {
             // Three things have to agree about the shape: the grid drawn, the
             // engine's own terminal, and the process. The engine's terminal is
             // the one that decides where a line wraps, so a resize that missed
@@ -187,7 +171,6 @@ class TerminalSurface(context: Context) :
                 NativePty.resize(pty, columns, rows, cellWidth.toInt(), cellHeight.toInt())
             }
             onGridChanged?.invoke(columns, rows)
-        }
     }
 
     // --- lifecycle ----------------------------------------------------------
@@ -212,23 +195,25 @@ class TerminalSurface(context: Context) :
 
         renderThread.start()
         renderThread.post(
-            RenderThread.Command.Surface(holder.surface, width, height),
+            RenderCommand.Surface(holder.surface, width, height),
         )
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        renderThread.post(RenderThread.Command.Surface(holder.surface, width, height))
+        renderThread.post(RenderCommand.Surface(holder.surface, width, height))
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         // The surface is going away, not the context: detach the window and
         // keep the GL context alive, so a keyboard opening does not have to
         // rebuild the atlas.
-        renderThread.post(RenderThread.Command.Surface(null, 0, 0))
+        renderThread.post(RenderCommand.Surface(null, 0, 0))
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        pendingGridResize?.let { removeCallbacks(it) }
+        pendingGridResize = null
         renderThread.stop()
     }
 
@@ -244,6 +229,10 @@ class TerminalSurface(context: Context) :
     fun attach(session: Long, pty: Long, cellWidthPx: Float, cellHeightPx: Float) {
         sessionHandle = session
         ptyHandle = pty
+        // The renderer is told which session's frames are its own: a handle
+        // made for another session would draw that session's screen in this
+        // pane.
+        renderThread.attach(session)
         cellWidth = cellWidthPx
         cellHeight = cellHeightPx
         // A new session, a new viewport: the fraction the last one was left at
@@ -251,12 +240,12 @@ class TerminalSurface(context: Context) :
         scrollMachine.reset()
         // The cell first, the surface second: a surface laid out against the
         // default one-pixel cell is a grid of a thousand columns.
-        renderThread.post(RenderThread.Command.Cell(cellWidthPx, cellHeightPx, 0f))
+        renderThread.post(RenderCommand.Cell(cellWidthPx, cellHeightPx, 0f))
         // And the screen is wiped: the session behind this pane is a different
         // one now, and until its shell prints there is nothing to draw — the
         // renderer keeps the previous picture when a frame draws nothing, so
         // without this the old session stays on screen.
-        renderThread.post(RenderThread.Command.Clear)
+        renderThread.post(RenderCommand.Clear)
         renderThread.invalidate()
     }
 
@@ -268,11 +257,11 @@ class TerminalSurface(context: Context) :
      */
     /** The colour the bell's wash is in, from the theme. */
     fun setBellColour(argb: Int) {
-        renderThread.post(RenderThread.Command.BellColour(argb))
+        renderThread.post(RenderCommand.BellColour(argb))
     }
 
     fun bell() {
-        renderThread.post(RenderThread.Command.Bell)
+        renderThread.post(RenderCommand.Bell)
         renderThread.invalidate()
         // The buzz is the phone's half of the bell: the flash is the screen's.
         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
@@ -290,7 +279,7 @@ class TerminalSurface(context: Context) :
         if (bitmap == null) {
             background = null
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            renderThread.post(RenderThread.Command.TransparentBackground(false))
+            renderThread.post(RenderCommand.TransparentBackground(false))
             renderThread.invalidate()
             return
         }
@@ -300,7 +289,7 @@ class TerminalSurface(context: Context) :
         }
         background = drawable
         setBackground(drawable)
-        renderThread.post(RenderThread.Command.TransparentBackground(true))
+        renderThread.post(RenderCommand.TransparentBackground(true))
         renderThread.invalidate()
     }
 
@@ -349,19 +338,19 @@ class TerminalSurface(context: Context) :
 
     /** The colour a search match is drawn in, from the theme. */
     fun setHighlightColour(argb: Int) {
-        renderThread.post(RenderThread.Command.HighlightColour(argb))
+        renderThread.post(RenderCommand.HighlightColour(argb))
         renderThread.invalidate()
     }
 
     /** The colour the search's other matches are drawn in, from the theme. */
     fun setHighlightAllColour(argb: Int) {
-        renderThread.post(RenderThread.Command.HighlightAllColour(argb))
+        renderThread.post(RenderCommand.HighlightAllColour(argb))
         renderThread.invalidate()
     }
 
     /** The theme's terminal background, for the surface the grid is drawn on. */
     fun setBackground(argb: Int) {
-        renderThread.post(RenderThread.Command.Background(argb))
+        renderThread.post(RenderCommand.Background(argb))
         renderThread.invalidate()
     }
 
@@ -373,7 +362,7 @@ class TerminalSurface(context: Context) :
      * glyphs that cover more than one cell are rebuilt.
      */
     fun setLigatures(enabled: Boolean) {
-        renderThread.post(RenderThread.Command.Ligatures(enabled))
+        renderThread.post(RenderCommand.Ligatures(enabled))
         renderThread.invalidateFull()
     }
 
@@ -395,6 +384,7 @@ class TerminalSurface(context: Context) :
     fun detach() {
         ptyHandle = 0
         sessionHandle = 0
+        renderThread.attach(0)
         // An in-flight drag belonged to the old session: its press was never
         // released, and a release sent to the next one would be a click the
         // new program never asked for.
@@ -412,7 +402,7 @@ class TerminalSurface(context: Context) :
         cellWidth = width
         cellHeight = height
         this.fontPx = fontPx
-        renderThread.post(RenderThread.Command.Cell(width, height, fontPx))
+        renderThread.post(RenderCommand.Cell(width, height, fontPx))
         // A cell is the unit the selection box is measured in. A new cell with
         // the old rows would leave the menu and grips a cell away from the
         // text they belong to.
@@ -430,7 +420,7 @@ class TerminalSurface(context: Context) :
         cellWidth = width
         cellHeight = height
         this.fontPx = fontPx
-        renderThread.post(RenderThread.Command.Cell(width, height, fontPx, reflow = false))
+        renderThread.post(RenderCommand.Cell(width, height, fontPx, reflow = false))
         if (selectionSnapshot != null) refreshSelectionFromEngine(chromeSelection)
     }
 
@@ -444,7 +434,7 @@ class TerminalSurface(context: Context) :
      * by a row for every row of travel.
      */
     private fun postScrollOffset(pixels: Float) {
-        renderThread.post(RenderThread.Command.ScrollOffset(pixels))
+        renderThread.post(RenderCommand.ScrollOffset(pixels))
         val snapshot = selectionSnapshot ?: return
         _selectionBounds.value = snapshot.bounds(cellWidth, cellHeight, pixels)
     }
@@ -1279,6 +1269,22 @@ class TerminalSurface(context: Context) :
         manager.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
 
+    /**
+     * The word the IME is still building.
+     *
+     * Held here so a new input connection does not lose it, and so the
+     * connection can send a composition exactly once: when it is committed,
+     * or when a key arrives before the IME commits it.
+     */
+    private val composing = SpannableStringBuilder()
+
+    private fun flushComposing() {
+        if (composing.isEmpty()) return
+        val text = composing.toString()
+        composing.clear()
+        send(text.replace('\n', '\r').toByteArray(Charsets.UTF_8))
+    }
+
     override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection {
@@ -1290,6 +1296,8 @@ class TerminalSurface(context: Context) :
 
         return object : android.view.inputmethod.BaseInputConnection(this@TerminalSurface, false) {
 
+            override fun getEditable(): android.text.Editable = composing
+
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (!text.isNullOrEmpty()) {
                     // AOSP keyboards send Enter as text, not as a key event. A
@@ -1297,16 +1305,25 @@ class TerminalSurface(context: Context) :
                     // newline for the shell.
                     send(text.toString().replace('\n', '\r').toByteArray(Charsets.UTF_8))
                 }
+                composing.clear()
                 return true
             }
 
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 // Held, not sent: the keyboard may still replace it, and a shell
                 // cannot take a character back.
+                composing.clear()
+                if (!text.isNullOrEmpty()) composing.append(text)
+                return true
+            }
+
+            override fun finishComposingText(): Boolean {
+                flushComposing()
                 return true
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                composing.clear()
                 // The same one-byte array every time: a DEL per deletion was
                 // an allocation the child cannot tell from a reused one.
                 repeat(beforeLength) { send(DEL_BYTES) }
@@ -1315,8 +1332,8 @@ class TerminalSurface(context: Context) :
 
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    flushComposing()
                     sendKey(event)
-                    return true
                 }
                 return true
             }
@@ -1324,6 +1341,7 @@ class TerminalSurface(context: Context) :
     }
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        flushComposing()
         sendKey(event)
         return true
     }
@@ -1788,22 +1806,6 @@ class TerminalSurface(context: Context) :
      * the engine had nothing coherent to say, and the loop leaves the previous
      * picture alone rather than presenting an empty one.
      */
-    /**
-     * The next frame, written into the buffer the render loop lends.
-     *
-     * The engine writes the frame straight into the buffer, so a frame does
-     * not become a Java array on the way. The buffer is the loop's own and is
-     * reused from frame to frame.
-     *
-     * @return the bytes written, 0 when there was no frame, and -1 when the
-     *   buffer was too small.
-     */
-    private fun frameInto(buffer: java.nio.ByteBuffer): Int {
-        val session = sessionHandle
-        if (session == 0L) return 0
-        return NativeSession.frameInto(session, buffer)
-    }
-
     // --- reading ------------------------------------------------------------
     //
     // The child's output is read by the *session*, not by this view: a session
@@ -1847,5 +1849,9 @@ class TerminalSurface(context: Context) :
 
         /** Time between auto-scroll rows: about 16 rows a second. */
         const val SELECTION_AUTOSCROLL_INTERVAL_MS = 60L
+
+        /** How long the surface must hold one shape before the PTY resizes. */
+        const val GRID_RESIZE_SETTLE_MILLIS = 120L
     }
+
 }

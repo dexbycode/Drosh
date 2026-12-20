@@ -123,7 +123,7 @@ class ChrootNgRunnerTest {
         assertTrue("the shell must be set for the guest", envs.any { it == "SHELL=/bin/bash" })
         assertTrue("a hook must reach the guest", envs.any { it == "ZDOTDIR=/home/zsh" })
 
-        assertEquals(listOf("TERM=xterm-256color"), command.environment)
+        assertEquals(listOf("TERM=xterm-ghostty", "COLORTERM=truecolor"), command.environment)
     }
 
     @Test

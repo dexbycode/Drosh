@@ -17,6 +17,13 @@ plugins {
 // debug signing key checked into git (see .gitignore and keystore.properties)
 // so that CI-built APKs and locally-built APKs share a signing identity and
 // can be installed over each other without uninstalling.
+//
+// A machine without the file falls back to the committed debug keystore
+// below (see `debug-keystore` in signingConfigs). That fallback matters:
+// signing with the default per-machine debug key instead made every CI APK
+// a different signature, so Android refused each update over the previous
+// one with a package parse error (INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES)
+// on the device — with the version numbers looking innocent the whole time.
 val keystoreProperties =
     Properties().apply {
         val f = rootProject.file("keystore.properties")
@@ -57,15 +64,28 @@ android {
         // The committed debug key (keystore.properties / debug-keystore):
         // debug builds only, so CI-built and locally-built debug APKs share
         // one signing identity and install over each other.
-        if (keystoreProperties.isNotEmpty()) {
-            create("debug-keystore") {
+        //
+        // The keystore and its well-known debug passwords are committed on
+        // purpose (android/keystore/debug.keystore) precisely so that no
+        // machine needs a local keystore.properties: a checkout without
+        // that file used to fall back to Gradle's own per-machine debug key,
+        // and every CI build then shipped a different signature, which
+        // Android rejects over an existing install of the same app.
+        create("debug-keystore") {
+            val committed = rootProject.file("keystore/debug.keystore")
+            if (keystoreProperties.isNotEmpty()) {
                 storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                enableV1Signing = true
-                enableV2Signing = true
+            } else if (committed.exists()) {
+                storeFile = committed
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
+            enableV1Signing = true
+            enableV2Signing = true
         }
         // The real release key, from the environment. Deliberately separate
         // from the debug config above: a release build must never silently
@@ -109,7 +129,10 @@ android {
         // Debug stays unshrunk: readable stack traces, fast iteration, and the
         // compose tooling, which reaches for classes by name.
         getByName("debug") {
-            if (keystoreProperties.isNotEmpty()) {
+            // Always the shared debug key, never the per-machine default:
+            // the default differs on every runner, so CI APKs would not
+            // install over each other (`package was not parsed` on update).
+            if (keystoreProperties.isNotEmpty() || rootProject.file("keystore/debug.keystore").exists()) {
                 signingConfig = signingConfigs.getByName("debug-keystore")
             }
             isMinifyEnabled = false

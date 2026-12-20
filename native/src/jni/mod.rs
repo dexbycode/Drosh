@@ -10,9 +10,31 @@
 
 use jni::JNIEnv;
 
+/// Called by the JVM when `System.loadLibrary` finds this one.
+///
+/// It installs the logger and the panic hook and nothing else: a library that
+/// writes its failures to no logger leaves a blank screen with no explanation.
+/// The version it returns is what the JVM accepts this library for.
+///
+/// # Safety
+///
+/// The JVM calls this with a valid `JavaVM` and a reserved pointer it owns; the
+/// function neither keeps nor reads them.
+#[no_mangle]
+pub extern "system" fn JNI_OnLoad(
+    _vm: jni::JavaVM,
+    _reserved: *mut std::ffi::c_void,
+) -> jni::sys::jint {
+    crate::install_logging();
+    jni::sys::JNI_VERSION_1_6
+}
+
 pub mod font;
 pub mod input;
 pub mod pty;
+// The renderer's boundary: a surface, a size, the cursor. It reads no frames
+// yet, so it shares nothing with the session's entry points.
+pub mod renderer;
 pub mod rootfs;
 pub mod search;
 pub mod selection;

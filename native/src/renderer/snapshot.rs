@@ -88,7 +88,7 @@ pub fn render(frame: &[u8], width_budget: u32) -> Option<Snapshot> {
     let base = Cell::parse(frame, origin, header.cell_stride)?;
     fill(&mut rgba, base.background);
 
-    let mut glyphs: HashMap<(u32, u32), Option<crate::font::GlyphMask>> = HashMap::new();
+    let mut glyphs: HashMap<(u32, u32, u32), Option<crate::font::GlyphMask>> = HashMap::new();
     let font_size = (cell_height as f32 * 0.82).round();
 
     for row in 0..u32::from(header.rows) {
@@ -124,13 +124,18 @@ pub fn render(frame: &[u8], width_budget: u32) -> Option<Snapshot> {
             if character.is_control() || character == ' ' {
                 continue;
             }
-            let Some(glyph_id) = crate::font::glyph_id(character) else {
+            // The face is asked before the glyph: a preview of a Chinese line
+            // has to use the CJK face, not the app's Latin one.
+            let Some(face) = crate::font::face_for(character) else {
                 continue;
             };
-            let key = (glyph_id, font_size.to_bits());
+            let Some(glyph_id) = crate::font::glyph_in(face, character) else {
+                continue;
+            };
+            let key = (u32::from(face), glyph_id, font_size.to_bits());
             let mask = glyphs
                 .entry(key)
-                .or_insert_with(|| crate::font::rasterize(glyph_id, font_size));
+                .or_insert_with(|| crate::font::rasterize_in(face, glyph_id, font_size));
             let Some(mask) = mask.as_ref() else {
                 continue;
             };
@@ -219,7 +224,7 @@ impl Header {
             columns: u16_at(frame, 12)?,
             rows: u16_at(frame, 14)?,
             row_count: u16_at(frame, 16)?,
-            first_row_y: i16_at(frame, 46)?,
+            first_row_y: i16_at(frame, 80)?,
             cursor_x: u16_at(frame, 22)?,
             cursor_y: u16_at(frame, 24)?,
             cursor_flags: u16_at(frame, 28)?,
@@ -414,6 +419,7 @@ mod tests {
 
     #[test]
     fn installing_the_font_puts_glyphs_in_the_picture() {
+        let _fonts = crate::font::test_lock();
         // The card's picture is only useful if the text is in it. A frame of
         // solid cells would pass every other test here without ever drawing a
         // letter, which is exactly how a preview came out as a coloured

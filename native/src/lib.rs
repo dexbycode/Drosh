@@ -42,6 +42,10 @@ pub mod distro;
 pub mod font;
 #[cfg(feature = "engine")]
 pub mod ghostty;
+// The logger that makes the lines above visible on a phone. Android only: on a
+// build machine the test runner installs its own.
+#[cfg(target_os = "android")]
+pub mod logcat;
 #[cfg(feature = "engine")]
 pub mod png;
 #[cfg(feature = "engine")]
@@ -65,3 +69,20 @@ pub fn install_panic_hook() {
         log::error!("drosh-native: panic: {info}");
     }));
 }
+
+/// Make the crate's `log` lines visible, and a panic a line instead of a crash
+/// with no message.
+///
+/// Called from `JNI_OnLoad`, so it runs once per process, before any entry
+/// point can fail. Without it every report the native half makes is written to
+/// a logger that does not exist, which is how a blank screen came with no
+/// explanation.
+#[cfg(target_os = "android")]
+pub fn install_logging() {
+    logcat::init();
+    install_panic_hook();
+}
+
+/// Nothing to install: a build-machine build has no logcat to write to.
+#[cfg(not(target_os = "android"))]
+pub fn install_logging() {}

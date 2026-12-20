@@ -141,7 +141,7 @@ private fun SetupScreenPreview() {
         logDrawerOpen = false,
         rootfsDownload = RootfsDownloadProgress(
             downloadedBytes = 84_300_000L,
-            totalBytes = 216_215_656L,
+            totalBytes = 210_312_616L,
             bytesPerSecond = 12_400_000L,
         ),
         onToggleLogDrawer = {},

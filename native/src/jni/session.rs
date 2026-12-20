@@ -91,6 +91,129 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
     0
 }
 
+/// Drain the terminal's replies and query answers that must go back to the PTY.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeDrainWrites(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jbyteArray {
+    let Some(mut session) = session_lock(handle) else {
+        return std::ptr::null_mut();
+    };
+    let bytes = session.take_pty_writes();
+    if bytes.is_empty() {
+        return std::ptr::null_mut();
+    }
+    new_byte_array(&mut env, &bytes)
+}
+
+/// Paste text into the terminal, honouring bracketed paste and mode rules.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativePasteText(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    data: JByteArray,
+    length: jint,
+) -> jint {
+    let Some(mut session) = session_lock(handle) else {
+        return -1;
+    };
+    if length < 0 {
+        return -1;
+    }
+    let mut bytes = match env.convert_byte_array(&data) {
+        Ok(bytes) => bytes,
+        Err(_) => return -2,
+    };
+    bytes.truncate(length as usize);
+    session.paste_text(&bytes);
+    0
+}
+
+/// Send a focus-in or focus-out report when mode 1004 is enabled.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeFocus(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    focused: jboolean,
+) -> jint {
+    let Some(mut session) = session_lock(handle) else {
+        return -1;
+    };
+    session.focus_event(focused != 0);
+    0
+}
+
+/// Whether synchronized output is holding the renderer.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeRenderHeld(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jboolean {
+    let Some(session) = session_lock(handle) else {
+        return 0;
+    };
+    if session.render_held() { 1 } else { 0 }
+}
+
+/// How many full resets (RIS) the program performed.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResetCount(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(session) = session_lock(handle) else {
+        return 0;
+    };
+    session.reset_count() as jint
+}
+
+/// Latest OSC 9;4 progress report packed as `(state << 8) | (progress & 0xff)`.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeProgress(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(session) = session_lock(handle) else {
+        return -1;
+    };
+    let (state, progress) = session.progress();
+    ((state as i32) << 8) | (progress as u8 as i32)
+}
+
+/// Latest OSC 7501 program status as app/title/message, or "".
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeProgramStatus(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jstring {
+    let Some(session) = session_lock(handle) else {
+        return new_string(&mut env, "");
+    };
+    let status = session.program_status();
+    new_string(&mut env, &status)
+}
+
+/// How many unsupported APC/OSC sequences were seen.
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeUnknownCount(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(session) = session_lock(handle) else {
+        return 0;
+    };
+    session.unknown_sequence_count() as jint
+}
+
 /// Resize the grid and record the cell size.
 #[no_mangle]
 pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResize(
@@ -229,7 +352,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
     let capacity = env.get_direct_buffer_capacity(&buffer).unwrap_or(0);
     let address = env.get_direct_buffer_address(&buffer).ok();
     session
-        .with_frame(|bytes| {
+        .with_frame(|bytes, _images| {
             let Some(address) = address else {
                 return -1;
             };
