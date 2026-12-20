@@ -100,9 +100,6 @@ coil = "3.3.0"                # 3.4+ built with Kotlin 2.3.10/2.4.0; KGP 2.2.0 r
 # Animation
 lottie = "6.7.1"
 
-# Icons
-lucide-ardasoyturk = "2.0.7"
-
 
 # Device model codename -> marketing name. Offline, Apache-2.0.
 # Pinned to 1.0.0: 1.0.10 requires compiling against SDK 37, this project is on 36.
@@ -208,9 +205,6 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 
 # Animation
 lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
-
-# Icons
-lucide-compose = { group = "io.github.ardasoyturk.compose.icons", name = "lucide-android", version.ref = "lucide-ardasoyturk" }
 
 # Device identity
 device-marketing-names = { group = "de.boehrsi", name = "devicemarketingnames", version.ref = "device-marketing-names" }
