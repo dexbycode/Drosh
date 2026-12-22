@@ -762,6 +762,16 @@ Branch `refactor/structure-closeout`.
 
 Gate: `./gradlew check`, `check-fast.sh`, device checklist.
 
+**P8 status — 2026-12-22:** rules exist for all feature, terminal and
+designsystem modules; `ssh` rules are gone; `plannedModules` is empty;
+`docs/ARCHITECTURE.md` and `CHANGELOG.md` are updated. Debt zero is **not**
+reached: `data|dev.drosh.terminal` stays at a ratchet of 12 imports because
+clearing them needs new domain ports (session coordinator, snippet store,
+engine diagnostics/bench) that are not part of this structure plan. The
+Gradle gate and device checklist were not run (the branches were built
+without Gradle on purpose); schema `8.json`, the v8 `IDENTITY_HASH` and the
+compile/unit-test pass are the first things the next Gradle run must cover.
+
 ---
 
 ## 9. Deferred — code quality (separate plan)

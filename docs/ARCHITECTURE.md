@@ -28,8 +28,10 @@ match; `tools/check-jni-symbols.py` checks that.
 
 Known debt, recorded as ratchet entries in `android/build.gradle.kts`:
 
-- `:data` imports `:terminal:engine` and `:terminal:session` and depends on
-  `:linux`.
+- `:data` imports `:terminal:engine` and `:terminal:session` (the ratchet in
+  `boundaryRules` allows 12) and depends on `:linux`. Clearing those imports
+  needs domain ports for the session coordinator, snippet store and engine
+  diagnostics/bench; that is deferred to the code-quality plan.
 - `:designsystem` still carries the R/string/font resources every feature
   imports; there is no separate resources module.
 

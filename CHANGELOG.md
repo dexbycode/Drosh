@@ -339,6 +339,9 @@ release when it ships.
   removed
 - The built-in code editor is gone. `editor <path>` and `dedit` no longer open
   a text editor inside the app
+- The MOTD greeting is gone. The banner, its three display modes, the
+  `motd_mode`/`motd_text` settings keys and the stale `.drosh_motd` file are
+  removed
 
 ### Fixed
 
