@@ -6,7 +6,6 @@
     <string name="settings_projects">Mga Project</string>
     <string name="settings_projects_desc">I-grupo ang mga session ayon sa project</string>
     <string name="settings_section_startup">Startup</string>
-    <string name="settings_section_motd">Mensahe ng araw</string>
     <string name="settings_section_language">Wika</string>
     <string name="settings_section_security">Seguridad</string>
     <string name="settings_section_about">Tungkol dito</string>
@@ -31,15 +30,6 @@
     <string name="settings_cursor_style_beam_desc">Isang manipis na patayong guhit</string>
     <string name="settings_startup_command">Startup command</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">Ipakita bilang</string>
-    <string name="settings_motd_off">Naka-off</string>
-    <string name="settings_motd_card">Card</string>
-    <string name="settings_motd_disabled_desc">Huwag ipakita</string>
-    <string name="settings_motd_plain_desc">Ini-echo ng shell ang teksto</string>
-    <string name="settings_motd_compose_desc">Ipinapakita bilang interactive na card</string>
-    <string name="settings_motd_message">Mensahe</string>
-    <string name="settings_motd_empty">I-tap para i-edit</string>
-    <string name="settings_motd_default">Maligayang pagdating sa Drosh</string>
     <string name="settings_language">Wika</string>
     <string name="settings_language_search">Maghanap ng wika</string>
     <string name="settings_pin_lock">PIN lock</string>

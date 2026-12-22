@@ -6,7 +6,6 @@
     <string name="settings_projects">المشاريع</string>
     <string name="settings_projects_desc">تجميع sessions حسب المشروع</string>
     <string name="settings_section_startup">بدء التشغيل</string>
-    <string name="settings_section_motd">رسالة اليوم</string>
     <string name="settings_section_language">اللغة</string>
     <string name="settings_section_security">الأمان</string>
     <string name="settings_section_about">حول</string>
@@ -31,15 +30,6 @@
     <string name="settings_cursor_style_beam_desc">شريط رأسي رفيع</string>
     <string name="settings_startup_command">أمر بدء التشغيل</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">إظهار كـ</string>
-    <string name="settings_motd_off">إيقاف</string>
-    <string name="settings_motd_card">بطاقة</string>
-    <string name="settings_motd_disabled_desc">عدم إظهارها</string>
-    <string name="settings_motd_plain_desc">تعرض الـ shell النص</string>
-    <string name="settings_motd_compose_desc">تُعرض كبطاقة تفاعلية</string>
-    <string name="settings_motd_message">الرسالة</string>
-    <string name="settings_motd_empty">اضغط للتعديل</string>
-    <string name="settings_motd_default">مرحبًا بك في Drosh</string>
     <string name="settings_language">اللغة</string>
     <string name="settings_language_search">البحث عن اللغات</string>
     <string name="settings_pin_lock">قفل برمز PIN</string>

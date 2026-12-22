@@ -12,5 +12,4 @@
     <string name="terminal_ready">Listo</string>
     <string name="terminal_setting_up">Configurando el terminal</string>
     <string name="terminal_setup_failed">Error al configurar el terminal</string>
-    <string name="motd_dismiss">Descartar MOTD</string>
 </resources>

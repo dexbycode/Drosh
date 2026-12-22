@@ -6,7 +6,6 @@
     <string name="settings_projects">プロジェクト</string>
     <string name="settings_projects_desc">session をプロジェクトごとにグループ化</string>
     <string name="settings_section_startup">起動</string>
-    <string name="settings_section_motd">今日のメッセージ</string>
     <string name="settings_section_language">言語</string>
     <string name="settings_section_security">セキュリティ</string>
     <string name="settings_section_about">このアプリについて</string>
@@ -31,15 +30,6 @@
     <string name="settings_cursor_style_beam_desc">細い縦線</string>
     <string name="settings_startup_command">起動コマンド</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">表示形式</string>
-    <string name="settings_motd_off">オフ</string>
-    <string name="settings_motd_card">カード</string>
-    <string name="settings_motd_disabled_desc">表示しない</string>
-    <string name="settings_motd_plain_desc">shell がテキストを出力します</string>
-    <string name="settings_motd_compose_desc">インタラクティブなカードとして表示されます</string>
-    <string name="settings_motd_message">メッセージ</string>
-    <string name="settings_motd_empty">タップして編集</string>
-    <string name="settings_motd_default">Drosh へようこそ</string>
     <string name="settings_language">言語</string>
     <string name="settings_language_search">言語を検索</string>
     <string name="settings_pin_lock">PIN ロック</string>

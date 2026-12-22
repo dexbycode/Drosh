@@ -5,7 +5,6 @@
     <string name="settings_projects">Projeler</string>
     <string name="settings_projects_desc">Oturumları projeye göre grupla</string>
     <string name="settings_section_startup">Açılış</string>
-    <string name="settings_section_motd">Karşılama mesajı</string>
     <string name="settings_section_language">Dil</string>
     <string name="settings_section_security">Güvenlik</string>
     <string name="settings_section_about">Hakkında</string>
@@ -32,15 +31,6 @@
     <string name="settings_cursor_style_beam_desc">İnce dikey çubuk</string>
     <string name="settings_startup_command">Açılış komutu</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">Gösterim biçimi</string>
-    <string name="settings_motd_off">Kapalı</string>
-    <string name="settings_motd_card">Kart</string>
-    <string name="settings_motd_disabled_desc">Gösterilmez</string>
-    <string name="settings_motd_plain_desc">Kabuk metni olduğu gibi yazar</string>
-    <string name="settings_motd_compose_desc">Etkileşimli kart olarak çizilir</string>
-    <string name="settings_motd_message">Mesaj</string>
-    <string name="settings_motd_empty">Düzenlemek için dokun</string>
-    <string name="settings_motd_default">Drosh\'a hoş geldin</string>
     <string name="settings_language">Dil</string>
     <string name="settings_language_search">Dil ara</string>
     <string name="settings_pin_lock">PIN kilidi</string>

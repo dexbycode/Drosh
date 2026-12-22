@@ -260,7 +260,6 @@ private fun inputSummary(settings: DroshSettings): String = if (settings.input.e
 
 @Composable
 private fun shellSummary(settings: DroshSettings): String = ShellLocaleCatalog.displayName(settings.shell.locale)
-    .ifBlank { stringResource(R.string.settings_motd_message) }
 
 @Composable
 private fun securitySummary(settings: DroshSettings): String = when (settings.security.autoLock) {

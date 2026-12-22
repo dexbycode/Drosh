@@ -9,7 +9,6 @@ import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
@@ -144,14 +143,6 @@ class SettingsViewModel @Inject constructor(
     val autoLockTimeout: StateFlow<String> = settings.autoLockTimeout
         .stateIn(viewModelScope, SharingStarted.Eagerly, "Immediately")
 
-    // ── MOTD ────────────────────────────────────────────────────────────────────
-
-    val motdMode: StateFlow<MotdMode> = settings.motdMode
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MotdMode.PlainText)
-
-    val motdText: StateFlow<String> = settings.motdText
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
-
     // ── Setters ───────────────────────────────────────────────────────────────
 
     fun setUseBlockEngine(enabled: Boolean) {
@@ -194,16 +185,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoLockTimeout(timeout: AutoLockTimeout) {
         viewModelScope.launch { settings.setAutoLockTimeout(timeout.name) }
-    }
-
-    // ── MOTD Setters ─────────────────────────────────────────────────────────────
-
-    fun setMotdMode(mode: MotdMode) {
-        viewModelScope.launch { settings.setMotdMode(mode) }
-    }
-
-    fun setMotdText(text: String) {
-        viewModelScope.launch { settings.setMotdText(text) }
     }
 
     // ── App Info ────────────────────────────────────────────────────────────────

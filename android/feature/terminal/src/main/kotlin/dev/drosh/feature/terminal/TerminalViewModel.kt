@@ -7,7 +7,6 @@ import dev.drosh.domain.settings.AboutInfo
 import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.BackgroundSettings
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.TerminalConfig
@@ -79,14 +78,6 @@ class TerminalViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     val guestStartCommand: StateFlow<String> = settingsRepository.guestStartCommand
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
-
-    // ── MOTD ────────────────────────────────────────────────────────────────────
-
-    val motdMode: StateFlow<MotdMode> = settingsRepository.motdMode
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MotdMode.PlainText)
-
-    val motdText: StateFlow<String> = settingsRepository.motdText
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     val appInfo: StateFlow<AboutInfo?> = settingsRepository.appInfo

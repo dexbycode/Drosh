@@ -6,7 +6,6 @@
     <string name="settings_projects">Проекты</string>
     <string name="settings_projects_desc">Группировать sessions по проектам</string>
     <string name="settings_section_startup">Запуск</string>
-    <string name="settings_section_motd">Сообщение дня</string>
     <string name="settings_section_language">Язык</string>
     <string name="settings_section_security">Безопасность</string>
     <string name="settings_section_about">О программе</string>
@@ -31,15 +30,6 @@
     <string name="settings_cursor_style_beam_desc">Тонкая вертикальная черта</string>
     <string name="settings_startup_command">Команда запуска</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">Показывать как</string>
-    <string name="settings_motd_off">Выкл.</string>
-    <string name="settings_motd_card">Карточка</string>
-    <string name="settings_motd_disabled_desc">Не показывать</string>
-    <string name="settings_motd_plain_desc">Shell выводит текст</string>
-    <string name="settings_motd_compose_desc">Отображается как интерактивная карточка</string>
-    <string name="settings_motd_message">Сообщение</string>
-    <string name="settings_motd_empty">Нажмите, чтобы изменить</string>
-    <string name="settings_motd_default">Добро пожаловать в Drosh</string>
     <string name="settings_language">Язык</string>
     <string name="settings_language_search">Поиск языков</string>
     <string name="settings_pin_lock">Блокировка PIN-кодом</string>

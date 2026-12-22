@@ -35,5 +35,4 @@
   <string name="topbar_tool_resources">Resource Monitor</string>
   <string name="topbar_tool_keyboard">Keyboard</string>
   <string name="topbar_tool_settings">Settings</string>
-  <string name="motd_dismiss">Dismiss MOTD</string>
 </resources>

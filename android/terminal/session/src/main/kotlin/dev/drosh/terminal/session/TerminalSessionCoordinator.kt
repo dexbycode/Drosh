@@ -7,8 +7,6 @@ import dev.drosh.domain.block.ShellStateSource
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.GuestIsolation
-import dev.drosh.domain.settings.MotdDefaults
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.terminal.PaneSessionBinder
@@ -958,9 +956,6 @@ class TerminalSessionCoordinator(
     /** The shell's locale, from the file; "" leaves the image's default. */
     private var shellLocale: String = ""
 
-    private var motdMode: MotdMode = MotdMode.PlainText
-    private var motdText: String = MotdDefaults.DEFAULT_MOTD_TEXT
-
     /**
      * The guest path a new session starts in, from the settings file.
      *
@@ -1048,10 +1043,6 @@ class TerminalSessionCoordinator(
             }
             .launchIn(managerScope)
 
-        settingsRepository.motdMode
-            .onEach { mode -> motdMode = mode }
-            .launchIn(managerScope)
-
         settingsRepository.useBlockEngine
             .onEach { enabled ->
                 if (blockEngineEnabled == enabled) return@onEach
@@ -1062,10 +1053,6 @@ class TerminalSessionCoordinator(
                 // the switch.
                 if (enabled) reanchorBlockWire()
             }
-            .launchIn(managerScope)
-
-        settingsRepository.motdText
-            .onEach { text -> motdText = text }
             .launchIn(managerScope)
 
         bootstrapStatePort.state
@@ -2455,17 +2442,6 @@ class TerminalSessionCoordinator(
         // theirs — setup no longer writes one, so never clobber it.
         if (zshrc.exists() && omzPath.exists()) return
 
-        // ── MOTD file ──────────────────────────────────────────────────────────
-        // When mode is PlainText, write the custom MOTD text to a separate file
-        // that .zshrc sources on shell startup. For Compose/Disabled modes,
-        // remove any stale MOTD file so the shell stays clean.
-        val motdFile = File(homeDir, ".drosh_motd")
-        if (motdMode == MotdMode.PlainText) {
-            motdFile.writeText(motdText)
-        } else {
-            if (motdFile.exists()) motdFile.delete()
-        }
-
         val cleanTemplate = """
                 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
                 export HOME=/home
@@ -2484,11 +2460,6 @@ export COLORTERM=truecolor
                 alias grep='grep --color=auto'
 
                 PROMPT='%F{yellow}%n@drosh%f:%F{blue}%~%f$d '
-
-                if [[ -f "${d}HOME/.drosh_motd" ]]; then
-                    cat "${d}HOME/.drosh_motd"
-                    echo ""
-                fi
         """.trimIndent() + "\n"
 
         if (!zshrc.exists()) {

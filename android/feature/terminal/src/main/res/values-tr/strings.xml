@@ -31,5 +31,4 @@
     <string name="terminal_find_no_matches">Eşleşme yok</string>
     <string name="terminal_preparing">Hazırlanıyor…</string>
     <string name="terminal_ready">Hazır</string>
-    <string name="motd_dismiss">MOTD\'u kapat</string>
 </resources>

@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.core.copyToClipboard
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.terminal.PaneSlot
 import dev.drosh.feature.terminal.R
 import dev.drosh.terminal.session.TerminalSessionCoordinator
@@ -102,11 +101,6 @@ internal fun TerminalPaneBody(
      */
     topPadding: Dp,
     inputBarState: dev.drosh.feature.terminal.input.InputBarUiState,
-    motdMode: MotdMode,
-    motdText: String,
-    systemInfo: SystemStats,
-    motdDismissed: Boolean,
-    onDismissMotd: () -> Unit,
     awaitingShellInput: Boolean,
     searchActive: Boolean,
     searchQuery: String,

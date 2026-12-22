@@ -12,5 +12,4 @@
     <string name="terminal_ready">Bereit</string>
     <string name="terminal_setting_up">Terminal wird eingerichtet</string>
     <string name="terminal_setup_failed">Terminaleinrichtung fehlgeschlagen</string>
-    <string name="motd_dismiss">MOTD ausblenden</string>
 </resources>

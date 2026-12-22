@@ -12,5 +12,4 @@
     <string name="terminal_ready">Готово</string>
     <string name="terminal_setting_up">Настройка терминала</string>
     <string name="terminal_setup_failed">Не удалось настроить терминал</string>
-    <string name="motd_dismiss">Скрыть MOTD</string>
 </resources>

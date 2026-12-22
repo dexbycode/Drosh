@@ -267,25 +267,14 @@ data class KeyRowSettings(
 )
 
 /**
- * The Linux environment's shell, prompt and greeting.
+ * The Linux environment's shell and prompt.
  *
- * Only what the app actually controls at runtime: the shell it launches,
- * how it greets, and the language it speaks. Anything else — zsh themes,
+ * Only what the app actually controls at runtime: the shell it launches
+ * and the language it speaks. Anything else — zsh themes,
  * plugins, history size — belongs to the user's dotfiles, which are
  * theirs, not ours to duplicate.
  */
 data class ShellSettings(
-    /**
-     * The greeting, off unless the user asks for it.
-     *
-     * It used to be plain text by default, which put a card in front of the
-     * prompt on every new session for a message nobody had written: a terminal
-     * that opens with a speech from the app is a terminal someone has to dismiss
-     * before they can type. The setting is still here, and one tap turns the
-     * greeting back on for whoever wants it.
-     */
-    val motdMode: MotdMode = MotdMode.Disabled,
-    val motdText: String = MotdDefaults.DEFAULT_MOTD_TEXT,
     /** Custom guest start command; "" is the default shell. */
     val startupCommand: String = "",
     /**

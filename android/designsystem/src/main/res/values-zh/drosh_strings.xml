@@ -6,7 +6,6 @@
     <string name="settings_projects">项目</string>
     <string name="settings_projects_desc">按项目对 sessions 分组</string>
     <string name="settings_section_startup">启动</string>
-    <string name="settings_section_motd">每日消息</string>
     <string name="settings_section_language">语言</string>
     <string name="settings_section_security">安全</string>
     <string name="settings_section_about">关于</string>
@@ -31,15 +30,6 @@
     <string name="settings_cursor_style_beam_desc">细竖线</string>
     <string name="settings_startup_command">启动命令</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">显示为</string>
-    <string name="settings_motd_off">关闭</string>
-    <string name="settings_motd_card">卡片</string>
-    <string name="settings_motd_disabled_desc">不显示</string>
-    <string name="settings_motd_plain_desc">由 shell 输出该文本</string>
-    <string name="settings_motd_compose_desc">以交互式卡片呈现</string>
-    <string name="settings_motd_message">消息</string>
-    <string name="settings_motd_empty">点按以编辑</string>
-    <string name="settings_motd_default">欢迎使用 Drosh</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_search">搜索语言</string>
     <string name="settings_pin_lock">PIN 锁定</string>

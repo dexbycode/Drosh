@@ -6,7 +6,6 @@
     <string name="settings_projects">Proyectos</string>
     <string name="settings_projects_desc">Agrupar sessions por proyecto</string>
     <string name="settings_section_startup">Inicio</string>
-    <string name="settings_section_motd">Mensaje del día</string>
     <string name="settings_section_language">Idioma</string>
     <string name="settings_section_security">Seguridad</string>
     <string name="settings_section_about">Acerca de</string>
@@ -31,15 +30,6 @@
     <string name="settings_cursor_style_beam_desc">Una barra vertical fina</string>
     <string name="settings_startup_command">Comando de inicio</string>
     <string name="settings_startup_default">$shell --login</string>
-    <string name="settings_motd_show_as">Mostrar como</string>
-    <string name="settings_motd_off">Desactivado</string>
-    <string name="settings_motd_card">Tarjeta</string>
-    <string name="settings_motd_disabled_desc">No mostrarlo</string>
-    <string name="settings_motd_plain_desc">La shell muestra el texto</string>
-    <string name="settings_motd_compose_desc">Se muestra como tarjeta interactiva</string>
-    <string name="settings_motd_message">Mensaje</string>
-    <string name="settings_motd_empty">Toca para editar</string>
-    <string name="settings_motd_default">Bienvenido a Drosh</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_search">Buscar idiomas</string>
     <string name="settings_pin_lock">Bloqueo por PIN</string>
