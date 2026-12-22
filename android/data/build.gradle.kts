@@ -27,7 +27,8 @@ dependencies {
     implementation(project(":core"))
     // The bootstrap port lives in :terminal — :data consumes it through this seam
     // so the UI never imports Android-specific types from :terminal.
-    implementation(project(":terminal"))
+    implementation(project(":terminal:engine"))
+    implementation(project(":terminal:session"))
     // The rootfs, the bootstrap pipeline and the rootfs archive.
     implementation(project(":linux"))
     // storage — DataStore

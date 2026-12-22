@@ -43,7 +43,7 @@ macro_rules! row_get {
 
 /// Run the whole pipeline and return a report.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSmoke_nativeSelfTest(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SmokeCheck_nativeSelfTest(
     mut env: JNIEnv,
     _class: JClass,
 ) -> jstring {
@@ -193,7 +193,7 @@ fn _unused(_: JString) {}
 /// background colour, one with reverse video — and reports what came back for
 /// each, next to the cursor's own numbers.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSmoke_nativeProbe(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SmokeCheck_nativeProbe(
     mut env: JNIEnv,
     _class: JClass,
 ) -> jstring {

@@ -74,7 +74,7 @@ pub(crate) fn write_locked(handle: jlong, bytes: &[u8]) -> bool {
 /// `argv` and `environment` are newline-separated, the shape the host already
 /// uses so it does not have to learn a second convention.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeSpawn(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeSpawn(
     mut env: JNIEnv,
     _class: JClass,
     argv_text: JString,
@@ -129,7 +129,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeSpa
 /// The caller must have joined its reader first: the handle is freed here, so a
 /// read still in flight would touch freed memory.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeClose(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeClose(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -147,7 +147,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeClo
 /// Returns the number of bytes written into `out`, 0 when there is nothing to
 /// read, or a negative code. Zero is the normal answer between keystrokes.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeRead(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeRead(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -190,7 +190,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeRea
 
 /// Write bytes to the child. Returns 0 on success.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeWrite(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeWrite(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -227,7 +227,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeWri
 /// negative code on error. The caller keeps the rest and retries when the fd
 /// becomes writable.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeWriteSome(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeWriteSome(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -262,7 +262,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeWri
 
 /// Tell the kernel the terminal changed size.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeResize(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeResize(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -290,7 +290,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeRes
 
 /// The child's exit status, or -1 while it runs.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeTryWait(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeTryWait(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -303,7 +303,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeTry
 
 /// The child's process id, or -1 when there is none.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativePid(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativePid(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -316,7 +316,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativePid
 
 /// The foreground process group's id, or -1 when the kernel has none.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeForegroundPid(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeForegroundPid(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -329,7 +329,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeFor
 
 /// The slave side's path, e.g. `/dev/pts/3`, or null when it cannot be read.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeTtyName(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeTtyName(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -348,7 +348,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeTty
 
 /// The local modes as bits — 1 canonical, 2 echo — or -1 when unknown.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeMode(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeMode(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -368,7 +368,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeMod
 
 /// The size the kernel has, as `[rows, cols, xpixel, ypixel]`, or null.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeSize(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeSize(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -396,7 +396,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeSiz
 /// failed call. The caller treats 0 as "nothing to read, but my queue may have
 /// work".
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativePoll(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativePoll(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -464,7 +464,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativePol
 
 /// Poke the reader awake. False when there is no wake pipe.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeWake(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeWake(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -484,7 +484,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeWak
 /// Without one a queued write would wait out the reader's poll, so the caller
 /// writes straight through instead of queueing.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativePty_nativeHasWake(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_PtyBindings_nativeHasWake(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,

@@ -19,7 +19,8 @@ android {
 dependencies {
     // Public parameters of TerminalScreen.
     api(project(":domain"))
-    api(project(":terminal"))
+    api(project(":terminal:engine"))
+    api(project(":terminal:session"))
     api(project(":linux"))
 
     // Shared Compose screens and components the terminal composes.

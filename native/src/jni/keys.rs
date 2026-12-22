@@ -11,7 +11,7 @@ use crate::keys::dispatch::{
 use crate::keys::Gesture;
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_nativeCatalog(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_KeyRowBindings_nativeCatalog(
     mut env: JNIEnv,
     _class: JClass,
 ) -> jstring {
@@ -19,7 +19,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_nativeApplyLayout(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_KeyRowBindings_nativeApplyLayout(
     mut env: JNIEnv,
     _class: JClass,
     json: JString,
@@ -32,7 +32,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_nativePress(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_KeyRowBindings_nativePress(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -64,7 +64,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_nativeText(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_KeyRowBindings_nativeText(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -94,7 +94,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_nativeModifiers(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_KeyRowBindings_nativeModifiers(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -106,7 +106,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeKeyRow_nativeResetModifiers(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_KeyRowBindings_nativeResetModifiers(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,

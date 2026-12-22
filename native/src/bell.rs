@@ -22,7 +22,7 @@ use jni::JavaVM;
 use crate::ghostty;
 
 /// The class the bell is handed to.
-const SINK_CLASS: &str = "dev/drosh/TerminalBell";
+const SINK_CLASS: &str = "dev/drosh/terminal/engine/callback/TerminalBell";
 
 /// `TerminalBell.ring()` — no arguments, no answer.
 const SINK_METHOD: &str = "ring";

@@ -10,15 +10,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.drosh.terminal.engine.update.ApkRepository
-import dev.drosh.terminal.engine.update.ChrootNgRepository
-import dev.drosh.terminal.engine.update.ComponentId
-import dev.drosh.terminal.engine.update.ComponentLoader
-import dev.drosh.terminal.engine.update.ComponentRelease
-import dev.drosh.terminal.engine.update.ComponentStore
-import dev.drosh.terminal.engine.update.InstallSource
-import dev.drosh.terminal.engine.update.UpdateChannel
-import dev.drosh.terminal.engine.update.UpstreamVtRepository
+import dev.drosh.data.update.ApkRepository
+import dev.drosh.data.update.ChrootNgRepository
+import dev.drosh.data.update.ComponentId
+import dev.drosh.data.update.ComponentLoader
+import dev.drosh.data.update.ComponentRelease
+import dev.drosh.data.update.ComponentStore
+import dev.drosh.data.update.InstallSource
+import dev.drosh.data.update.UpdateChannel
+import dev.drosh.data.update.UpstreamVtRepository
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -145,7 +145,7 @@ class UpdatesViewModel @Inject constructor(
         }
     }
 
-    fun installed(id: ComponentId): dev.drosh.terminal.engine.update.InstalledState? = store.installed(id)
+    fun installed(id: ComponentId): dev.drosh.data.update.InstalledState? = store.installed(id)
 }
 
 @Composable

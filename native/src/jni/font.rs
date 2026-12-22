@@ -44,7 +44,7 @@ use crate::font as fontmod;
 /// process-wide singleton, the same way the engine's is: a terminal draws
 /// with one face.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeFont_nativeLoad(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_FontBindings_nativeLoad(
     mut env: JNIEnv,
     _class: jni::sys::jclass,
     data: jni::sys::jbyteArray,
@@ -70,7 +70,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeFont_nativeLo
 ///
 /// Returns the encoded glyph buffer, or an empty array on failure.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeFont_nativeShape(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_FontBindings_nativeShape(
     mut env: JNIEnv,
     _class: jni::sys::jclass,
     text: jni::sys::jstring,
@@ -97,7 +97,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeFont_nativeSh
 ///
 /// Returns the encoded mask, or an empty array when the glyph has no outline.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeFont_nativeRasterize(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_FontBindings_nativeRasterize(
     mut env: JNIEnv,
     _class: jni::sys::jclass,
     glyph_id: jni::sys::jint,

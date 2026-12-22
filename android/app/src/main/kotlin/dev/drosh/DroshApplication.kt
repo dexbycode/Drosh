@@ -8,7 +8,7 @@ import dagger.hilt.android.HiltAndroidApp
 import dev.drosh.core.AppLocale
 import dev.drosh.data.session.SessionManagerAdapter
 import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.terminal.engine.native.NativeLibraries
+import dev.drosh.terminal.engine.ffi.LibraryLoader
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +45,7 @@ class DroshApplication : Application() {
         ClipboardSink.attach(this)
         // The component store needs a context before the first JNI call; the
         // application is the earliest point it exists.
-        NativeLibraries.appContext = this
+        LibraryLoader.appContext = this
         // The persisted setting is the authority: a session may be created
         // (and a program may write) before any terminal screen is composed, so
         // the sink's gate is seeded from the store synchronously, then kept in

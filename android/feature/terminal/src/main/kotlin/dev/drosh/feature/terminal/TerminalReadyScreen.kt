@@ -49,8 +49,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.drosh.ClipboardSink
-import dev.drosh.TerminalBell
+import dev.drosh.terminal.engine.callback.ClipboardSink
+import dev.drosh.terminal.engine.callback.TerminalBell
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.session.SessionState
 import dev.drosh.domain.settings.CpuSleep
@@ -63,7 +63,7 @@ import dev.drosh.feature.terminal.topbar.TOP_BAR_GLASS_STRIP
 import dev.drosh.feature.terminal.topbar.TerminalTool
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.rememberTerminalSnapshot
-import dev.drosh.terminal.engine.native.NativeSearch
+import dev.drosh.terminal.engine.ffi.SearchBindings
 import dev.drosh.terminal.session.GhosttySession
 import dev.drosh.terminal.session.GhosttyTerminal
 import dev.drosh.terminal.session.TerminalSessionCoordinator
@@ -697,7 +697,7 @@ internal fun ReadyScreen(
         if (s.activeRow < 0) return
         val pane = terminalManager.focusedTerminal() ?: return
         val handle = focusedSession()?.terminalHandle ?: 0L
-        val others = NativeSearch.viewportMatches(handle)
+        val others = SearchBindings.viewportMatches(handle)
             .filter { it.first != s.activeRow || it.second != s.activeColumn }
         pane.setHighlights(others)
         pane.setHighlight(s.activeRow, s.activeColumn, s.activeLength)
@@ -738,24 +738,24 @@ internal fun ReadyScreen(
         var total = 0
         var selectedIdx = -1
         withContext(Dispatchers.Default) {
-            NativeSearch.setSelectScroll(handle, NativeSearch.SCROLL_NONE)
-            NativeSearch.setNeedle(handle, query)
+            SearchBindings.setSelectScroll(handle, SearchBindings.SCROLL_NONE)
+            SearchBindings.setNeedle(handle, query)
             var guard = 0
             while (guard < 100_000) {
-                NativeSearch.feed(handle)
-                var status = NativeSearch.tick(handle)
-                while (status == NativeSearch.STATUS_RUNNING) {
-                    status = NativeSearch.tick(handle)
+                SearchBindings.feed(handle)
+                var status = SearchBindings.tick(handle)
+                while (status == SearchBindings.STATUS_RUNNING) {
+                    status = SearchBindings.tick(handle)
                 }
-                if (status == NativeSearch.STATUS_COMPLETE) break
+                if (status == SearchBindings.STATUS_COMPLETE) break
                 guard++
             }
-            total = NativeSearch.totalMatches(handle)
+            total = SearchBindings.totalMatches(handle)
             if (total > 0 && rememberedIndex < 0) {
-                NativeSearch.selectNext(handle)
+                SearchBindings.selectNext(handle)
             }
-            NativeSearch.setSelectScroll(handle, NativeSearch.SCROLL_IF_NEEDED)
-            selectedIdx = if (total > 0) NativeSearch.selectedIndex(handle) else -1
+            SearchBindings.setSelectScroll(handle, SearchBindings.SCROLL_IF_NEEDED)
+            selectedIdx = if (total > 0) SearchBindings.selectedIndex(handle) else -1
         }
 
         val active = when {
@@ -771,17 +771,17 @@ internal fun ReadyScreen(
             var current = selectedIdx
             var steps = 0
             while (current != active && steps < total) {
-                NativeSearch.selectNext(handle)
-                current = NativeSearch.selectedIndex(handle).let { if (it < 0) 0 else it }
+                SearchBindings.selectNext(handle)
+                current = SearchBindings.selectedIndex(handle).let { if (it < 0) 0 else it }
                 steps++
             }
         }
 
-        val finalVp = NativeSearch.selectedMatch(handle)
+        val finalVp = SearchBindings.selectedMatch(handle)
         val finalRow = finalVp.getOrElse(0) { -1 }
         val finalCol = finalVp.getOrElse(1) { 0 }
         val finalLen = finalVp.getOrElse(2) { 0 }
-        val finalText = NativeSearch.selectedMatchText(handle)
+        val finalText = SearchBindings.selectedMatchText(handle)
 
         findState = TerminalFindState(
             query = query,
@@ -834,18 +834,18 @@ internal fun ReadyScreen(
             else -> (state.activeIndex - 1 + count) % count
         }
         // Drive the engine's selection. It scrolls the viewport itself.
-        if (forward) NativeSearch.selectNext(handle) else NativeSearch.selectPrev(handle)
+        if (forward) SearchBindings.selectNext(handle) else SearchBindings.selectPrev(handle)
         // If wrapping was needed, the modulo above already describes it; the
         // engine wraps on its own, so a single select is enough.
-        val vp = NativeSearch.selectedMatch(handle)
+        val vp = SearchBindings.selectedMatch(handle)
         val row = vp.getOrElse(0) { -1 }
         val col = vp.getOrElse(1) { 0 }
         val len = vp.getOrElse(2) { 0 }
-        val text = NativeSearch.selectedMatchText(handle)
-        val idx = NativeSearch.selectedIndex(handle).let { if (it < 0) next else it }
+        val text = SearchBindings.selectedMatchText(handle)
+        val idx = SearchBindings.selectedIndex(handle).let { if (it < 0) next else it }
         findState = state.copy(
             activeIndex = idx.coerceIn(0, (count - 1).coerceAtLeast(0)),
-            matchCountOverride = NativeSearch.totalMatches(handle).let { if (it <= 0) count else it },
+            matchCountOverride = SearchBindings.totalMatches(handle).let { if (it <= 0) count else it },
             activeTextOverride = text,
             activeRow = row,
             activeColumn = col,
@@ -1348,7 +1348,7 @@ internal fun ReadyScreen(
                         searchQuery = ""
                         scannedQuery = ""
                         val handle = focusedSession()?.terminalHandle ?: 0L
-                        NativeSearch.free(handle)
+                        SearchBindings.free(handle)
                         findState = null
                         // The match is not highlighted any more.
                         terminalManager.focusedTerminal()?.clearHighlights()

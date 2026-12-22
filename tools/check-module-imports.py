@@ -105,7 +105,9 @@ def main() -> int:
         if namespace:
             visible.add(namespace)
         for dep in deps[name]:
-            visible |= own.get(dep, set())
+            # Nested Gradle modules use colons (`:terminal:engine`); module
+            # directories use slashes (`terminal/engine`).
+            visible |= own.get(dep.replace(":", "/"), set())
         for kt in (directory / "src").rglob("*.kt"):
             text = kt.read_text(encoding="utf-8", errors="ignore")
             for imported in IMPORT.findall(text):
@@ -120,7 +122,8 @@ def main() -> int:
                     if imported == package or imported.startswith(package + ".")
                     for o in o
                 }
-                if owners & (deps[name] | {name}):
+                dep_names = {dep.replace(":", "/") for dep in deps[name]}
+                if owners & (dep_names | {name}):
                     continue
                 problems.append(
                     f"{kt.relative_to(ROOT)}: {imported} is not visible from "

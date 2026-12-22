@@ -32,7 +32,8 @@ include(":core")
 include(":domain")
 include(":data")
 include(":feature:terminal")
-include(":terminal")
+include(":terminal:engine")
+include(":terminal:session")
 // The Linux guest: rootfs, bootstrap, archive, and the launcher that execs a
 // shell inside it. See docs/ARCHITECTURE.md §1.
 include(":linux")

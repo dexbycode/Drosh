@@ -14,8 +14,9 @@ enforced present and the plan is the direction.
 | `:domain` | models, ports, use cases | Android, any Drosh module |
 | `:data` | Room, DataStore, TOML parser, settings persistence, vault, backups, update download, remote catalogs | Compose, feature UI |
 | `:linux` | rootfs, bootstrap, chroot, guest launcher, rootfs archive | sessions, engine, UI, data |
-| `:terminal` | the engine half (JNI surface, render loop, input encoding, surface view) and the session half (session lifecycle, panes, blocks, shell integration) | Compose |
-| `:ui` | Compose design system, app theme and font resources, plus the terminal, settings, onboarding, lock and backup screens | `:terminal`, `:feature:*` |
+| `:terminal:engine` | JNI bindings (ffi), render loop, protocol, input encoding, surface view, engine callbacks | sessions, linux, data, UI, Compose |
+| `:terminal:session` | session lifecycle, panes, blocks, shell integration, guest commands | Compose, data, UI, app |
+| `:ui` | Compose design system, app theme and font resources, plus the terminal, settings, onboarding, lock and backup screens | `:terminal:*`, `:feature:*` |
 | `:feature:terminal` | terminal feature: route, input bar, panes, session grid, sheets | `:data`, `:app` |
 
 `native/` is a separate Cargo crate (VT core, renderer, JNI exports), not a
@@ -24,18 +25,19 @@ match; `tools/check-jni-symbols.py` checks that.
 
 Known debt, recorded as ratchet entries in `android/build.gradle.kts`:
 
-- `:data` imports `:terminal` and depends on `:linux`.
-- The engine/session split inside `:terminal` is a package rule, not a module
-  boundary.
+- `:data` imports `:terminal:engine` and `:terminal:session` and depends on
+  `:linux`.
+- The engine/session boundary is a module boundary; `internalRules` is gone.
 
 ## 2. Dependency graph
 
 ```
-:app ──► :core :domain :data :terminal :linux :ui :feature:terminal
-:feature:terminal ──► :domain :terminal :linux :ui :core
-:terminal ──► :domain :linux :core
+:app ──► :core :domain :data :terminal:engine :terminal:session :linux :ui :feature:terminal
+:feature:terminal ──► :domain :terminal:engine :terminal:session :linux :ui :core
+:terminal:session ──► :domain :terminal:engine :linux
+:terminal:engine ──► :domain
 :linux    ──► :domain
-:data     ──► :domain :core :terminal :linux
+:data     ──► :domain :core :terminal:engine :terminal:session :linux
 :ui       ──► :domain :core
 :core     ──► (nothing)
 :domain   ──► (nothing)
@@ -50,8 +52,6 @@ the rule list or its debt numbers into this document.
   `src/main` must not import a forbidden package more often than `allowed`.
   `allowed` is a ratchet: the PR that removes imports lowers the number, and no
   PR raises it without recording why.
-- `internalRules` — `source package|forbidden package` for rules inside one
-  module. Today only the engine half of `:terminal` is constrained this way.
 - `plannedModules` — modules the plan expects but that do not exist yet; a rule
   may name one and the checker then asserts it is still absent.
 - `tools/check-module-imports.py` — the other half: every `dev.drosh.*` import

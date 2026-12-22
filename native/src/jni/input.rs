@@ -68,7 +68,7 @@ fn mods_for(meta: i32) -> ghostty::GhosttyMods {
 /// `action` is 0 press, 1 release, 2 repeat. `utf8` is the character the key
 /// produced, when it produced one.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeEncodeKey(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEncodeKey(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -164,7 +164,7 @@ fn unshifted_of(text: &str) -> u32 {
 // UNTESTED — verify before use (mirrors nativeWrite's raw-pointer borrow and
 // nativeEncodeKey's encode path; nothing here was compiled or run)
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeEncodeWriteKey(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEncodeWriteKey(
     _env: JNIEnv,
     _class: JClass,
     session_handle: jlong,
@@ -243,7 +243,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeE
 /// mode — the host is tracking the finger, the engine cannot see it.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeEncodeMouse(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEncodeMouse(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -309,7 +309,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeE
 /// written to the PTY, so a tap or a drag is one crossing and no allocation.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeInput_nativeEncodeWriteMouse(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEncodeWriteMouse(
     mut env: JNIEnv,
     _class: JClass,
     session_handle: jlong,

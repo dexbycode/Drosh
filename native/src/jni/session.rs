@@ -17,7 +17,7 @@ use crate::session::{Session, SessionHandle};
 
 /// Create a session with a `columns` x `rows` terminal. Zero on failure.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeCreate(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeCreate(
     mut env: JNIEnv,
     _class: JClass,
     columns: jint,
@@ -54,7 +54,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Destroy a session. A zero handle is a no-op.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeFree(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeFree(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -68,7 +68,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Feed a byte stream to the parser.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeWrite(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeWrite(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -93,7 +93,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Drain the terminal's replies and query answers that must go back to the PTY.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeDrainWrites(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeDrainWrites(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -110,7 +110,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Paste text into the terminal, honouring bracketed paste and mode rules.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativePasteText(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativePasteText(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -134,7 +134,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Send a focus-in or focus-out report when mode 1004 is enabled.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeFocus(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeFocus(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -149,7 +149,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Whether synchronized output is holding the renderer.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeRenderHeld(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeRenderHeld(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -162,7 +162,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// How many full resets (RIS) the program performed.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResetCount(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeResetCount(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -175,7 +175,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Latest OSC 9;4 progress report packed as `(state << 8) | (progress & 0xff)`.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeProgress(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeProgress(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -189,7 +189,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Latest OSC 7501 program status as app/title/message, or "".
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeProgramStatus(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeProgramStatus(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -203,7 +203,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// How many unsupported APC/OSC sequences were seen.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeUnknownCount(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeUnknownCount(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -216,7 +216,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Resize the grid and record the cell size.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeResize(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeResize(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -252,7 +252,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// first one needs the terminal. That is what keeps the keyboard responsive
 /// while a program floods the screen.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeFrame(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeFrame(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -272,7 +272,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// limit prunes immediately, so this is safe to call on a live session rather
 /// than only at start.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSetScrollback(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSetScrollback(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -291,7 +291,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// same packing; a shorter array leaves the palette alone, because half a
 /// palette is not a palette.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSetColors(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSetColors(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -340,7 +340,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// the next call — the renderer reads and draws the frame before it asks for
 /// the next one, which is what makes the reuse safe.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeFrameInto(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeFrameInto(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -371,7 +371,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Set the default cursor's shape (`style`) and whether it blinks.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSetCursor(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSetCursor(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -387,7 +387,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Highlight the range the search matched, in viewport rows.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSetHighlight(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSetHighlight(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -414,7 +414,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// range marks a different place than the one the caller named, and a wrong
 /// highlight is worse than a missing one.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSetHighlights(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSetHighlights(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -454,7 +454,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Draw no all-matches highlight; the active one is untouched.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeClearHighlights(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeClearHighlights(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -472,7 +472,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// engine for a *snapshot* of a selection and the engine does not install a
 /// snapshot, so the range is marked here.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSetSelectionRange(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSetSelectionRange(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -492,7 +492,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The frame's images: the pictures a program drew, and where they are.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeImages(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeImages(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -514,7 +514,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The icon name the program asked for (OSC 1), or null.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeIconName(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeIconName(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -534,7 +534,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// session that is in the background and has no Surface. Null when the session
 /// has no frame yet.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSnapshot(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSnapshot(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -554,7 +554,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The window title the program asked for (OSC 0/2), or the process name.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeTitle(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeTitle(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -570,7 +570,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The scrollbar: `[total rows, viewport offset]`.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeScrollbar(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeScrollbar(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -593,7 +593,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// True when the alternate screen is on: a program, not a shell.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeAlternateScreen(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeAlternateScreen(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -613,7 +613,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// The C API has no mode bitfield; it exposes the two flags an embedder acts on,
 /// so they are packed into the shape the host expects.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeModes(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeModes(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -634,7 +634,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Scroll the viewport. `tag` is a `GhosttyTerminalScrollViewportTag`.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeScroll(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeScroll(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -678,7 +678,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// The values are the frame's own packed colours — red in the low byte — so
 /// the caller reads them with the same helpers the renderer uses.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeCellColors(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeCellColors(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -709,7 +709,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// engine formats them. It does not go through the render state, so it can be
 /// read while the render thread is drawing.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeTranscript(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeTranscript(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -723,7 +723,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The shell's phase, as its `OSC 133` marks report it.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeShellPhase(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeShellPhase(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -741,7 +741,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// defined in `crate::block` and parsed by `EngineBlockBridge` on the Kotlin
 /// side.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeDrainBlockEvents(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeDrainBlockEvents(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -755,7 +755,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The exit status of the last finished command, or -1 when none was reported.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeExitStatus(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeExitStatus(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -769,7 +769,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 /// True while the alternate screen is active: a TUI owns the surface, so the UI
 /// falls back to the classic terminal rather than rendering command blocks.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeAltScreen(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeAltScreen(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -786,7 +786,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The working directory the shell last reported, or an empty string.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeWorkingDirectory(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeWorkingDirectory(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -800,7 +800,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// Search the grid; returns `(row, column, length)` triples.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeSearch(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeSearch(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -820,7 +820,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativ
 
 /// The URI of the hyperlink the cell at a viewport position belongs to, or null.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSession_nativeHyperlink(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SessionBindings_nativeHyperlink(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,

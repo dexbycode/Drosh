@@ -121,6 +121,16 @@ present** under `android/data/schemas/dev.drosh.data.local.DroshDatabase/`
 (only `3.json`–`7.json` are there), so both the 8-schema export and the
 `IDENTITY_HASH` check are pending a Gradle run.
 
+P4 (module names and theme/core dissolutions) is executed on
+`refactor/module-names`; P5 (terminal split) is executed on
+`refactor/terminal-split`: `:terminal` is now `:terminal:engine` and
+`:terminal:session`, `engine/update` moved to `:data/update`, `engine/native`
+became `engine/ffi` with the §6.1 bindings renames (Rust JNI symbols follow),
+`ClipboardSink`/`TerminalBell` moved to `engine/callback` with the Rust class
+paths updated, `internalRules` was removed from `build.gradle.kts`, and the CI
+jniLibs destination now points at `android/terminal/engine/src/main/jniLibs`.
+Gradle compile/tests for P1–P5 are still pending.
+
 ---
 
 ## 1. Decisions (locked)
