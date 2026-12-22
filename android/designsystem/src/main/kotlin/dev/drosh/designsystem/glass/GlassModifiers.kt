@@ -1,4 +1,4 @@
-package dev.drosh.designsystem.components
+package dev.drosh.designsystem.glass
 
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable

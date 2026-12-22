@@ -1,5 +1,6 @@
 package dev.drosh.designsystem.components
 
+import dev.drosh.designsystem.glass.glassEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box

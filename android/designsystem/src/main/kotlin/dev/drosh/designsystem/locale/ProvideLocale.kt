@@ -1,4 +1,4 @@
-package dev.drosh.designsystem
+package dev.drosh.designsystem.locale
 
 import android.app.Activity
 import android.content.res.Configuration

@@ -83,13 +83,13 @@ import dev.drosh.designsystem.theme.DroshPrimary
 import dev.drosh.designsystem.theme.DroshSurfaceVariant
 import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextSecondary
-import dev.drosh.designsystem.LocalDroshActivity
-import dev.drosh.designsystem.ProvideLocale
+import dev.drosh.designsystem.locale.LocalDroshActivity
+import dev.drosh.designsystem.locale.ProvideLocale
 import dev.drosh.feature.settings.backup.BackupRestoreRoute
-import dev.drosh.designsystem.keyboard.KeyboardWindowModeState
+import dev.drosh.designsystem.ime.KeyboardWindowModeState
 import dev.drosh.feature.lock.PinEntryScreen
 import dev.drosh.feature.settings.AboutCategory
-import dev.drosh.feature.settings.FontStoreScreen
+import dev.drosh.feature.settings.font.FontStoreScreen
 import dev.drosh.feature.settings.GeneralCategory
 import dev.drosh.feature.settings.KeyboardCategory
 import dev.drosh.feature.settings.keyrow.KeyRowEditorScreen
@@ -100,7 +100,7 @@ import dev.drosh.feature.settings.SettingsHomeScreen
 import dev.drosh.feature.settings.SettingsViewModel
 import dev.drosh.feature.settings.ShellCategory
 import dev.drosh.feature.settings.TerminalCategory
-import dev.drosh.feature.settings.ThemeStoreScreen
+import dev.drosh.feature.settings.theme.ThemeStoreScreen
 import dev.drosh.feature.onboarding.SetupFlowScreen
 import dev.drosh.feature.onboarding.SetupRecoveryScreen
 import dev.drosh.feature.onboarding.SplashScreen

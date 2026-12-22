@@ -26,7 +26,7 @@ import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.designsystem.theme.DroshBackground
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 import dev.drosh.feature.settings.device.DeviceBadge
 import dev.drosh.feature.settings.device.DeviceIdentityViewModel

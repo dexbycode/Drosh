@@ -63,9 +63,9 @@ import dev.drosh.designsystem.theme.DroshPrimary
 import dev.drosh.designsystem.theme.DroshSurface
 import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextSecondary
-import dev.drosh.designsystem.DroshDropdownMenu
-import dev.drosh.designsystem.DroshIcons
-import dev.drosh.designsystem.DroshMenuItem
+import dev.drosh.designsystem.menu.DroshDropdownMenu
+import dev.drosh.designsystem.icons.DroshIcons
+import dev.drosh.designsystem.menu.DroshMenuItem
 import kotlinx.coroutines.launch
 
 /** Snapping points for the sheet, as a fraction of screen height. */

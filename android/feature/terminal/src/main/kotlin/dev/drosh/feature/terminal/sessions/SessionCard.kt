@@ -56,7 +56,7 @@ import dev.drosh.designsystem.theme.DroshSurfaceHigh
 import dev.drosh.designsystem.theme.DroshSurfaceVariant
 import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextMuted
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 
 /**

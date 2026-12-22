@@ -78,7 +78,7 @@ import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextSecondary
 import dev.drosh.designsystem.theme.DroshTile
 import dev.drosh.designsystem.theme.LocalFontSet
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.feature.terminal.sessions.SessionSwitcherViewModel
 import kotlinx.coroutines.delay
 

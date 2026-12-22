@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.find
 
 /**
  * Which terminal a find answer came from.

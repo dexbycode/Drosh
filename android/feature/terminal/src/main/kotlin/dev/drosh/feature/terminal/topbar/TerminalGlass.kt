@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import dev.drosh.feature.terminal.TerminalAppearanceSource
+import dev.drosh.feature.terminal.appearance.TerminalAppearanceSource
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 

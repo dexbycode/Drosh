@@ -1,4 +1,4 @@
-package dev.drosh.feature.settings
+package dev.drosh.feature.settings.language
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +46,7 @@ import dev.drosh.designsystem.theme.DroshTile
 import dev.drosh.designsystem.theme.DroshTilePressed
 import dev.drosh.designsystem.theme.DroshTileSelected
 import dev.drosh.designsystem.theme.DroshTrack
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 
 /**
  * Language picker as a sheet with a search field over the list.

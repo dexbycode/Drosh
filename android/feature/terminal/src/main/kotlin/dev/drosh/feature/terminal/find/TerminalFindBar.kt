@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.find
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +42,7 @@ import dev.drosh.designsystem.theme.DroshSurfaceVariant
 import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextMuted
 import dev.drosh.designsystem.theme.DroshTextSecondary
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 
 /**
  * The terminal's find bar: a query, where it is, and a way out.

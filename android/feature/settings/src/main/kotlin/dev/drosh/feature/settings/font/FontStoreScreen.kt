@@ -1,4 +1,4 @@
-package dev.drosh.feature.settings
+package dev.drosh.feature.settings.font
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -25,7 +25,7 @@ import dev.drosh.domain.font.TerminalFontCatalog
 import dev.drosh.designsystem.theme.DroshPrimary
 import dev.drosh.designsystem.theme.DroshTextMuted
 import dev.drosh.designsystem.theme.DroshTextSecondary
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 
 /**

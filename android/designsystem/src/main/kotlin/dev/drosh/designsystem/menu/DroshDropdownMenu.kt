@@ -1,4 +1,4 @@
-package dev.drosh.designsystem
+package dev.drosh.designsystem.menu
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

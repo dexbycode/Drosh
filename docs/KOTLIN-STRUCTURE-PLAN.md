@@ -144,9 +144,7 @@ the §6.1 session renames (EnginePane, LiveSession, SessionRecord,
 LaunchSpec, SnippetStore, ShellIntegration, SessionLifecycleListener),
 feature renames (TerminalSurfaceHost, MotdBanner, SystemStats,
 SessionGridOverlay, SessionSearchChip, ProgramGlyphMap) and
-`Locale.kt` → `ProvideLocale.kt` are applied. Remaining P7 work: move the
-flat designsystem/settings/find files into the §4 area subpackages and
-finish the §4 tree; P8 closeout is still open.
+`Locale.kt` → `ProvideLocale.kt` are applied. The remaining §4 moves are done too: designsystem menu/locale/ime/glass/icons, settings theme/font/language/updates, terminal find/appearance subpackages; P8 closeout is still open.
 
 ---
 

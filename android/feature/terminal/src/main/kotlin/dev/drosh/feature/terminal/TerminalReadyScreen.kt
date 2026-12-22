@@ -1,5 +1,11 @@
 package dev.drosh.feature.terminal
 
+import dev.drosh.feature.terminal.appearance.SessionAppearanceSource
+import dev.drosh.feature.terminal.appearance.TerminalAppearanceSource
+import dev.drosh.feature.terminal.find.TerminalFindKind
+import dev.drosh.feature.terminal.find.TerminalFindMatches
+import dev.drosh.feature.terminal.find.TerminalFindState
+import dev.drosh.feature.terminal.find.TerminalFindBar
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Log
@@ -73,13 +79,13 @@ import dev.drosh.designsystem.theme.DroshSurface
 import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextSecondary
 import dev.drosh.designsystem.theme.LocalFontSet
-import dev.drosh.designsystem.LocalDroshActivity
+import dev.drosh.designsystem.locale.LocalDroshActivity
 import dev.drosh.feature.terminal.block.BlockEngineViewModel
 import dev.drosh.feature.terminal.browser.WebViewSheet
 import dev.drosh.designsystem.input.ModifierKeyRow
 import dev.drosh.feature.terminal.input.InputBarViewModel
-import dev.drosh.designsystem.keyboard.droshImePadding
-import dev.drosh.designsystem.keyboard.droshNavigationBarPadding
+import dev.drosh.designsystem.ime.droshImePadding
+import dev.drosh.designsystem.ime.droshNavigationBarPadding
 import dev.drosh.feature.terminal.pane.PaneLayoutViewModel
 import dev.drosh.feature.terminal.pane.SplitPaneHost
 import dev.drosh.feature.terminal.sessions.ProcessesSheet

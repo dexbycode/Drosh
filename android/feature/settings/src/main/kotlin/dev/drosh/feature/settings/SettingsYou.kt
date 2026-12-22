@@ -71,7 +71,7 @@ import dev.drosh.designsystem.theme.DroshTile
 import dev.drosh.designsystem.theme.DroshTilePressed
 import dev.drosh.designsystem.theme.DroshTileSelected
 import dev.drosh.designsystem.theme.DroshTrack
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 
 /**
@@ -647,7 +647,7 @@ fun SettingsChevron(modifier: Modifier = Modifier) {
 @Composable
 fun SettingsCheck(modifier: Modifier = Modifier) {
     Icon(
-        imageVector = dev.drosh.designsystem.DroshIcons.Check,
+        imageVector = dev.drosh.designsystem.icons.DroshIcons.Check,
         contentDescription = null,
         tint = DroshPrimary,
         modifier = modifier.size(18.dp),

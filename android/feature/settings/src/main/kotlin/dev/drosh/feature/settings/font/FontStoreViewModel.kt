@@ -1,4 +1,4 @@
-package dev.drosh.feature.settings
+package dev.drosh.feature.settings.font
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

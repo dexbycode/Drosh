@@ -8,7 +8,7 @@ from Gravity UI Icons (https://github.com/gravity-ui/icons, MIT), listed in
 The script fetches each icon from the Iconify API
 (https://api.iconify.design), converts its SVG shapes to path strings, and
 writes Compose ``ImageVector`` definitions into
-``android/ui/src/main/kotlin/dev/drosh/ui/DroshIcons.kt``.
+``android/designsystem/src/main/kotlin/dev/drosh/designsystem/icons/DroshIcons.kt``.
 
 Nothing here runs at build time. The generated Kotlin is committed, so the APK
 build needs no network; run this script only when the manifest changes.
@@ -29,7 +29,7 @@ import xml.etree.ElementTree as ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "tools/icons/ui_icons.txt"
-OUTPUT = ROOT / "android/ui/src/main/kotlin/dev/drosh/ui/DroshIcons.kt"
+OUTPUT = ROOT / "android/designsystem/src/main/kotlin/dev/drosh/designsystem/icons/DroshIcons.kt"
 API = "https://api.iconify.design/{prefix}.json"
 HEADERS = {"User-Agent": "drosh-icon-fetch/1.0"}
 
@@ -201,7 +201,7 @@ def kt_join(join: str) -> str:
 
 def build_icon(entries, icons) -> str:
     lines: list[str] = []
-    lines.append("package dev.drosh.ui")
+    lines.append("package dev.drosh.designsystem.icons")
     lines.append("")
     lines.append("import androidx.compose.ui.graphics.Color")
     lines.append("import androidx.compose.ui.graphics.PathFillType")

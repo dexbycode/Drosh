@@ -1,4 +1,4 @@
-package dev.drosh.feature.settings
+package dev.drosh.feature.settings.language
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +36,7 @@ import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextMuted
 import dev.drosh.designsystem.theme.DroshTextSecondary
 import dev.drosh.designsystem.theme.DroshTile
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 import kotlinx.coroutines.delay
 

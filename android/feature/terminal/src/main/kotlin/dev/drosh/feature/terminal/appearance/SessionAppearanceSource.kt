@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.appearance
 
 import android.graphics.Bitmap
 import android.graphics.Canvas

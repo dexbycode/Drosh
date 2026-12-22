@@ -1,5 +1,6 @@
 package dev.drosh.feature.terminal
 
+import dev.drosh.feature.terminal.appearance.TerminalAppearanceSource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas

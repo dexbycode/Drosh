@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.find
 
 /**
  * What one find query found in one terminal.

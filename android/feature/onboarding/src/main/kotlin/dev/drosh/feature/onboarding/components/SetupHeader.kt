@@ -23,7 +23,7 @@ import dev.drosh.designsystem.theme.DroshPrimary
 import dev.drosh.designsystem.theme.DroshText
 import dev.drosh.designsystem.theme.DroshTextSecondary
 import dev.drosh.designsystem.theme.LocalFontSet
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 
 @Composable

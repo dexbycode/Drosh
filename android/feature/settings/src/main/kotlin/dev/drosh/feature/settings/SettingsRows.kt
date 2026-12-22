@@ -56,7 +56,7 @@ import dev.drosh.designsystem.theme.DroshTextMuted
 import dev.drosh.designsystem.theme.DroshTile
 import dev.drosh.designsystem.theme.DroshTileSelected
 import dev.drosh.designsystem.theme.DroshTrack
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 
 /**

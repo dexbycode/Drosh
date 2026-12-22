@@ -1,4 +1,4 @@
-package dev.drosh.feature.settings
+package dev.drosh.feature.settings.theme
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -61,7 +61,7 @@ import dev.drosh.designsystem.theme.DroshTextMuted
 import dev.drosh.designsystem.theme.DroshTextSecondary
 import dev.drosh.designsystem.theme.DroshTile
 import dev.drosh.designsystem.theme.DroshTrack
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 
 /**

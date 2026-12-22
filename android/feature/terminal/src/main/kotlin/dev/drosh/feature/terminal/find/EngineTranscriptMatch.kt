@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.find
 
 /**
  * One match in the engine's output log.

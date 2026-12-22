@@ -9,7 +9,7 @@ import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.domain.settings.TopBarMode
 import dev.drosh.domain.settings.TopBarStyle
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.R
 import kotlin.math.roundToInt
 

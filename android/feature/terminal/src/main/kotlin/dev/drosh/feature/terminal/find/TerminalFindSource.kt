@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.find
 
 /**
  * Where the find bar asks a terminal what a query finds.

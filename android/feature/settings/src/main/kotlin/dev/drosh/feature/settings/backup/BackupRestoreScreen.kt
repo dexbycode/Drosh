@@ -1,5 +1,6 @@
 package dev.drosh.feature.settings.backup
 
+import dev.drosh.designsystem.locale.ProvideLocale
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +39,7 @@ import dev.drosh.designsystem.theme.DroshTextMuted
 import dev.drosh.designsystem.theme.DroshTextSecondary
 import dev.drosh.designsystem.theme.DroshTrack
 import dev.drosh.designsystem.theme.LocalFontSet
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import dev.drosh.designsystem.components.ActionButton
 import dev.drosh.feature.settings.GROUP_GAP
 import dev.drosh.feature.settings.SettingsCategoryScreen

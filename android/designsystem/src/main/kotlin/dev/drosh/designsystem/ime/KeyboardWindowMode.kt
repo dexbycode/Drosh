@@ -1,4 +1,4 @@
-package dev.drosh.designsystem.keyboard
+package dev.drosh.designsystem.ime
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues

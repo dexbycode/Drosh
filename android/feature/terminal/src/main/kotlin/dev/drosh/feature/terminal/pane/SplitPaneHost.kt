@@ -47,7 +47,7 @@ import dev.drosh.designsystem.theme.DroshOutline
 import dev.drosh.designsystem.theme.DroshPrimary
 import dev.drosh.designsystem.theme.DroshSurfaceHigh
 import dev.drosh.designsystem.theme.DroshText
-import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.icons.DroshIcons
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

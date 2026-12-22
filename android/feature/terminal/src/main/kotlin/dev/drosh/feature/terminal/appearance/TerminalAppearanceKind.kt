@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal
+package dev.drosh.feature.terminal.appearance
 
 /**
  * What draws a terminal, as far as the chrome above it is concerned.

@@ -1,5 +1,8 @@
 package dev.drosh.feature.settings
 
+import dev.drosh.feature.settings.language.WorkingDirectoryRow
+import dev.drosh.feature.settings.language.ShellLocaleSheet
+import dev.drosh.feature.settings.language.LanguagePickerSheet
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -39,8 +42,8 @@ import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.terminal.TerminalZoom
 import dev.drosh.designsystem.theme.DroshPrimary
-import dev.drosh.designsystem.DroshIcons
-import dev.drosh.designsystem.LocalDroshActivity
+import dev.drosh.designsystem.icons.DroshIcons
+import dev.drosh.designsystem.locale.LocalDroshActivity
 import dev.drosh.designsystem.R
 import java.util.Locale
 import kotlinx.coroutines.launch
