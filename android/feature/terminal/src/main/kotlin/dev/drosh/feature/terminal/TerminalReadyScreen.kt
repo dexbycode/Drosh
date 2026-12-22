@@ -64,8 +64,8 @@ import dev.drosh.feature.terminal.topbar.TerminalTool
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.rememberTerminalSnapshot
 import dev.drosh.terminal.engine.ffi.SearchBindings
-import dev.drosh.terminal.session.GhosttySession
-import dev.drosh.terminal.session.GhosttyTerminal
+import dev.drosh.terminal.session.LiveSession
+import dev.drosh.terminal.session.EnginePane
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.designsystem.theme.DroshError
 import dev.drosh.designsystem.theme.DroshPrimary
@@ -84,7 +84,7 @@ import dev.drosh.feature.terminal.pane.PaneLayoutViewModel
 import dev.drosh.feature.terminal.pane.SplitPaneHost
 import dev.drosh.feature.terminal.sessions.ProcessesSheet
 import dev.drosh.feature.terminal.sessions.ResourceMonitorSheet
-import dev.drosh.feature.terminal.sessions.SessionScreen
+import dev.drosh.feature.terminal.sessions.SessionGridOverlay
 import dev.drosh.feature.terminal.sessions.SessionSwitcherViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -592,12 +592,12 @@ internal fun ReadyScreen(
      * searches.
      *
      * The engine's session owns the grid and its scrollback, and the engine's
-     * own text of both is what [GhosttySession.search] scans. The manager hands
+     * own text of both is what [LiveSession.search] scans. The manager hands
      * out panes, so the session is reached through the focused one and asked
      * for at the moment it is needed — a session resolved once would keep
      * answering for a terminal that is no longer on screen.
      */
-    fun focusedSession(): GhosttySession? = (terminalManager.focusedTerminal() as? GhosttyTerminal)?.session
+    fun focusedSession(): LiveSession? = (terminalManager.focusedTerminal() as? EnginePane)?.session
 
     /**
      * The find matches, for whichever pane they were scanned against.
@@ -1366,7 +1366,7 @@ internal fun ReadyScreen(
             }
 
             // The selection's menu and its handles are drawn by the pane's own
-            // host (`GhosttyTerminalHost`), next to the view that owns the gesture.
+            // host (`TerminalSurfaceHost`), next to the view that owns the gesture.
             // They used to be drawn here, an ancestor of the host: the rectangle is
             // in the pane's pixels, and a menu placed from outside the pane had to
             // be told where the pane sat before it could sit on the selection —
@@ -1391,7 +1391,7 @@ internal fun ReadyScreen(
             ) {
                 BackHandler { sessionsGridOpen = false }
 
-                SessionScreen(
+                SessionGridOverlay(
                     backgroundIds = backgroundSessionIds,
                     titles = sessionTitles,
                     icons = sessionIcons,

@@ -37,7 +37,7 @@ import java.io.File
  * `dash`/`sh` have no pre-exec hook of any kind, so exit status is not
  * reachable for them without wrapping every command. That is not attempted.
  */
-object DroshShellIntegration {
+object ShellIntegration {
 
     const val SCRIPT_FILE_NAME = "dev_drosh_shell_integration"
 

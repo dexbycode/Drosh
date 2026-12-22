@@ -514,7 +514,7 @@ internal fun SessionBottomBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SessionSearchPill(
+            SessionSearchChip(
                 query = query,
                 onQueryChange = onQueryChange,
                 modifier = Modifier.width(SEARCH_PILL_WIDTH),

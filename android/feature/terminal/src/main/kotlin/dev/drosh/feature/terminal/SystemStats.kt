@@ -4,10 +4,10 @@ package dev.drosh.feature.terminal
  * Lightweight snapshot of system information shown in the MOTD widget.
  *
  * Fetched by the `app` layer (TerminalScreen) via Android system APIs and
- * passed into [MotdWidget] as an immutable parameter so the widget stays
+ * passed into [MotdBanner] as an immutable parameter so the widget stays
  * a pure Composable with no Android imports.
  */
-data class SystemInfo(
+data class SystemStats(
     /** App version string (e.g. "1.0.0"). */
     val version: String,
     /** Human-readable total RAM (e.g. "7.8 GB"). */

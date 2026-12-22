@@ -14,7 +14,7 @@ package dev.drosh.terminal.session
  * Ported from: mmuhofy/IrisCode — terminal/TerminalSessionCoordinator.kt
  * Adapted for Drosh — dev.drosh
  */
-interface SessionLifecycleCallbacks {
+interface SessionLifecycleListener {
 
     /**
      * A session's process has exited, either naturally or by being killed.

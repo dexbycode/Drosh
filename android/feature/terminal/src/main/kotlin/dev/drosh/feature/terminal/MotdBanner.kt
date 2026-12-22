@@ -58,9 +58,9 @@ import dev.drosh.designsystem.DroshIcons
  * Inspired by: Warp's welcome banner + system info overlay concept.
  */
 @Composable
-fun MotdWidget(
+fun MotdBanner(
     motdText: String,
-    systemInfo: SystemInfo?,
+    systemInfo: SystemStats?,
     onHelpClick: () -> Unit,
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit,
@@ -124,7 +124,7 @@ fun MotdWidget(
 }
 
 @Composable
-private fun SystemInfoRow(info: SystemInfo) {
+private fun SystemInfoRow(info: SystemStats) {
     val items = listOf(
         "v${info.version}" to DroshIcons.Info,
         "RAM: ${info.ramAvailable} / ${info.ramTotal}" to DroshIcons.Square,

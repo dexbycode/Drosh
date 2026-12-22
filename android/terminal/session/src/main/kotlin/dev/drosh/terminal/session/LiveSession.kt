@@ -40,7 +40,7 @@ import java.io.File
  */
 internal const val SESSION_PREVIEW_WIDTH = 480
 
-class GhosttySession(
+class LiveSession(
     /** The app's id for this session — the row in the session table. */
     val persistentId: String,
     /** The name the sidebar and the grid show. */
@@ -187,7 +187,7 @@ class GhosttySession(
             return false
         }
 
-        val launch = EngineLaunch.from(command)
+        val launch = LaunchSpec.from(command)
         val pty = PtyBindings.spawn(
             argv = listOf(launch.program) + launch.args,
             environment = launch.env.toMap(),

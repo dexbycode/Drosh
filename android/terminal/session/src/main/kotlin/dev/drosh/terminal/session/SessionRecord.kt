@@ -14,7 +14,7 @@ package dev.drosh.terminal.session
  * Ported from: mmuhofy/IrisCode — terminal/TerminalSessionCoordinator.kt
  * Adapted for Drosh — dev.drosh
  */
-class SessionEntry(
+class SessionRecord(
     /** The pane showing this session, when one does. */
     var enginePane: TerminalEngine? = null,
     /** The app's id for the session. */
@@ -32,11 +32,11 @@ class SessionEntry(
      * the pane that showed it: a session that is not on screen keeps running
      * and keeps its output, which is what its thumbnail is made of.
      */
-    var liveSession: GhosttySession? = null,
+    var liveSession: LiveSession? = null,
 ) {
     /**
      * The session behind the pane, or null when the pane has not been
      * registered yet.
      */
-    val session: GhosttySession? get() = liveSession
+    val session: LiveSession? get() = liveSession
 }

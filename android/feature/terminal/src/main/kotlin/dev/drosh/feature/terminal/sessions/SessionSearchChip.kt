@@ -102,7 +102,7 @@ private fun Modifier.glassPillEdge(shape: Shape, width: Dp = 1.dp): Modifier = t
  * hairline gradient edge as the terminal's pills — not a heavy filled field.
  */
 @Composable
-internal fun SessionSearchPill(
+internal fun SessionSearchChip(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,

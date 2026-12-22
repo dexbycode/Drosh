@@ -16,7 +16,7 @@ class EngineLaunchTest {
 
     @Test
     fun the_executable_is_not_repeated_in_the_arguments() {
-        val launch = EngineLaunch.from(
+        val launch = LaunchSpec.from(
             GuestCommand(
                 executable = "/system/bin/linker64",
                 argv = listOf("/system/bin/linker64", "/data/proot", "-r", "/rootfs"),
@@ -31,7 +31,7 @@ class EngineLaunchTest {
 
     @Test
     fun the_environment_becomes_pairs() {
-        val launch = EngineLaunch.from(
+        val launch = LaunchSpec.from(
             GuestCommand(
                 executable = "/bin/sh",
                 argv = listOf("/bin/sh", "-l"),
@@ -48,7 +48,7 @@ class EngineLaunchTest {
 
     @Test
     fun a_value_may_hold_an_equals_sign() {
-        val launch = EngineLaunch.from(
+        val launch = LaunchSpec.from(
             GuestCommand(
                 executable = "/bin/sh",
                 argv = listOf("/bin/sh"),
@@ -62,7 +62,7 @@ class EngineLaunchTest {
 
     @Test
     fun an_entry_without_a_separator_is_left_out() {
-        val launch = EngineLaunch.from(
+        val launch = LaunchSpec.from(
             GuestCommand(
                 executable = "/bin/sh",
                 argv = listOf("/bin/sh"),
@@ -77,7 +77,7 @@ class EngineLaunchTest {
 
     @Test
     fun the_working_directory_is_carried_over() {
-        val launch = EngineLaunch.from(
+        val launch = LaunchSpec.from(
             GuestCommand(
                 executable = "/bin/sh",
                 argv = listOf("/bin/sh"),
@@ -91,7 +91,7 @@ class EngineLaunchTest {
 
     @Test
     fun the_arguments_are_the_ones_after_the_program() {
-        val launch = EngineLaunch.from(
+        val launch = LaunchSpec.from(
             GuestCommand(
                 executable = "/bin/sh",
                 argv = listOf("/bin/sh", "-c", "echo hi"),

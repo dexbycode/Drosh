@@ -20,7 +20,7 @@ package dev.drosh.feature.terminal.sessions
  * the process's own name; the normalization only strips what a shell or a path
  * adds around it.
  */
-object ProgramGlyphs {
+object ProgramGlyphMap {
 
     /** Every known program, lowercased, mapped to its Simple Icons slug. */
     private val aliases: Map<String, String> = mapOf(

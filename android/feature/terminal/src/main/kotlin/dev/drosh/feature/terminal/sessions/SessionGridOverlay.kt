@@ -87,7 +87,7 @@ internal enum class SessionTab { Sessions, Groups }
  * transcript it erases is not recoverable.
  */
 @Composable
-fun SessionScreen(
+fun SessionGridOverlay(
     sessions: List<SessionSnapshot>,
     activeId: String?,
     backgroundIds: Set<String> = emptySet(),
@@ -187,7 +187,7 @@ fun SessionScreen(
 
     val glyphSlugs: Map<String, String> = remember(live, titles, localNames, programs, icons) {
         live.mapNotNull { session ->
-            ProgramGlyphs.resolve(
+            ProgramGlyphMap.resolve(
                 program = programs[session.id] ?: icons[session.id],
                 title = titles[session.id] ?: localNames[session.id] ?: session.name,
             )?.let { slug -> session.id to slug }

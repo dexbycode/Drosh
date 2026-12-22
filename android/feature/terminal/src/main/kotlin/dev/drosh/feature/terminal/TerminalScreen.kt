@@ -179,7 +179,7 @@ internal fun humanReadableBytes(bytes: Long): String {
 internal fun buildSystemInfo(
     context: Context,
     appInfo: AboutInfo?,
-): SystemInfo {
+): SystemStats {
     val version = appInfo?.version ?: "—"
 
     var ramTotal: String
@@ -206,7 +206,7 @@ internal fun buildSystemInfo(
         storageAvailable = "—"
     }
 
-    return SystemInfo(
+    return SystemStats(
         version = version,
         ramTotal = ramTotal,
         ramAvailable = ramAvailable,

@@ -104,7 +104,7 @@ internal fun TerminalPaneBody(
     inputBarState: dev.drosh.feature.terminal.input.InputBarUiState,
     motdMode: MotdMode,
     motdText: String,
-    systemInfo: SystemInfo,
+    systemInfo: SystemStats,
     motdDismissed: Boolean,
     onDismissMotd: () -> Unit,
     awaitingShellInput: Boolean,
@@ -231,7 +231,7 @@ internal fun TerminalPaneBody(
              *
              * The pane runs on the Rust engine. The engine owns its
              * session and its view, so the app hosts a pane instead of
-             * a view — see `GhosttyTerminalHost`.
+             * a view — see `TerminalSurfaceHost`.
              */
             // One engine, one host. The old Rust engine's library is not in
             // the APK any more, so the switch that chose between them was a
@@ -260,7 +260,7 @@ internal fun TerminalPaneBody(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                GhosttyTerminalHost(
+                TerminalSurfaceHost(
                     paneSlot = paneSlot,
                     terminalManager = terminalManager,
                     // The session this pane is *for*. Without it the manager never

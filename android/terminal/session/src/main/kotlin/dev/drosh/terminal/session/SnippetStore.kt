@@ -35,7 +35,7 @@ import kotlinx.serialization.json.Json
  * only notifies when the content changed, so there is no watcher, no mtime
  * race, and no polling loop.
  */
-object SnippetsStore {
+object SnippetStore {
 
     /** One alias. Sorted by alias at load so both sides see a stable order. */
     data class Snippet(val alias: String, val command: String)

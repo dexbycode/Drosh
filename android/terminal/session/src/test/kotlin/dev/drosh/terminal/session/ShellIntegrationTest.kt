@@ -16,13 +16,13 @@ class DroshShellIntegrationTest {
 
     @Test
     fun `no command adds nothing to the rc script`() {
-        assertEquals("", DroshShellIntegration.startupSnippet(""))
-        assertEquals("", DroshShellIntegration.startupSnippet("   "))
+        assertEquals("", ShellIntegration.startupSnippet(""))
+        assertEquals("", ShellIntegration.startupSnippet("   "))
     }
 
     @Test
     fun `a command is appended on its own line`() {
-        val snippet = DroshShellIntegration.startupSnippet("cd ~/projects && ls")
+        val snippet = ShellIntegration.startupSnippet("cd ~/projects && ls")
 
         assertTrue(snippet.startsWith("\n"))
         assertTrue(snippet.contains("\ncd ~/projects && ls\n"))
@@ -34,7 +34,7 @@ class DroshShellIntegrationTest {
         // is the one line in it that has no indentation: a snippet that started
         // with spaces would make that line the origin and shift the shell
         // integration out from under itself.
-        val snippet = DroshShellIntegration.startupSnippet("export FOO=1")
+        val snippet = ShellIntegration.startupSnippet("export FOO=1")
         val line = snippet.lines().first { it.contains("export FOO=1") }
         assertEquals("export FOO=1", line)
     }

@@ -54,9 +54,9 @@ import kotlinx.coroutines.withContext
  * Adapted for Drosh — dev.drosh
  *
  * Key improvements over the prior implementation:
- *  - Every session is an engine-backed pane, tracked by [SessionEntry].
+ *  - Every session is an engine-backed pane, tracked by [SessionRecord].
  *  - Exit is reported through [onSessionExited], which notifies
- *    [SessionLifecycleCallbacks] so the data layer can sync Room.
+ *    [SessionLifecycleListener] so the data layer can sync Room.
  */
 class TerminalSessionCoordinator(
     private val ubuntuBootstrap: UbuntuBootstrap,
@@ -82,7 +82,7 @@ class TerminalSessionCoordinator(
      * built it; this list is what the sidebar and the session reconciliation
      * read, so a session exists here from the moment its row is created.
      */
-    private val engineSessions: MutableList<SessionEntry> = mutableListOf()
+    private val engineSessions: MutableList<SessionRecord> = mutableListOf()
 
     /**
      * The live sessions, by their app id.
@@ -95,7 +95,7 @@ class TerminalSessionCoordinator(
      * engine's session and its pane were the same object; the two registries
      * coexist until that engine is gone.
      */
-    private val liveSessions: MutableMap<String, GhosttySession> = LinkedHashMap()
+    private val liveSessions: MutableMap<String, LiveSession> = LinkedHashMap()
 
     /**
      * Which session each slot is showing.
@@ -281,7 +281,7 @@ class TerminalSessionCoordinator(
      * Set by the data layer (SessionManagerAdapter) so Room stays in sync with
      * the live sessions.
      */
-    var lifecycleCallbacks: SessionLifecycleCallbacks? = null
+    var lifecycleCallbacks: SessionLifecycleListener? = null
 
     /**
      * Emits a non-null [ProcessExitEvent] when a terminal session's subprocess
@@ -437,7 +437,7 @@ class TerminalSessionCoordinator(
     }
 
     /** Give one session the cursor the settings ask for. */
-    private fun applyEngineCursor(session: GhosttySession) {
+    private fun applyEngineCursor(session: LiveSession) {
         val handle = session.terminalHandle
         if (handle == 0L) return
         SessionBindings.setCursor(handle, engineCursorStyle, engineCursorBlink)
@@ -470,7 +470,7 @@ class TerminalSessionCoordinator(
     )
 
     /** Give one session the theme's colours. */
-    private fun applyEngineColors(session: GhosttySession) {
+    private fun applyEngineColors(session: LiveSession) {
         val handle = session.terminalHandle
         if (handle == 0L) return
         SessionBindings.setColors(handle, engineForeground, engineBackground, enginePalette)
@@ -483,7 +483,7 @@ class TerminalSessionCoordinator(
      * rather than a start-of-session one: a user who drops it to zero gets the
      * memory back on the session they are looking at, not on the next one.
      */
-    private fun applyEngineScrollback(session: GhosttySession) {
+    private fun applyEngineScrollback(session: LiveSession) {
         val handle = session.terminalHandle
         if (handle == 0L) return
         SessionBindings.setScrollback(handle, engineScrollbackLines)
@@ -1417,7 +1417,7 @@ class TerminalSessionCoordinator(
      * A pane is a view; the session behind it is what runs. The app asks
      * about the shell, and the shell belongs to the session.
      */
-    private fun TerminalEngine.shellSession(): ShellSession? = (this as? GhosttyTerminal)?.session
+    private fun TerminalEngine.shellSession(): ShellSession? = (this as? EnginePane)?.session
 
     /**
      * The engine handle of the focused pane, or zero when there is none.
@@ -1426,11 +1426,11 @@ class TerminalSessionCoordinator(
      * Rust needs to reach that session's encoder and sticky state.
      */
     fun focusedKeyRowHandle(): Long =
-        (enginePanes[focusedPane.value] as? GhosttyTerminal)?.sessionHandle ?: 0L
+        (enginePanes[focusedPane.value] as? EnginePane)?.sessionHandle ?: 0L
 
     /** Every engine pane's live handle, for a row-wide modifier reset. */
     fun keyRowHandles(): List<Long> = enginePanes.values
-        .mapNotNull { (it as? GhosttyTerminal)?.sessionHandle }
+        .mapNotNull { (it as? EnginePane)?.sessionHandle }
         .filter { it != 0L }
 
     /** Write bytes to the focused pane, if it has one. */
@@ -1478,7 +1478,7 @@ class TerminalSessionCoordinator(
      * This is what the grid asks about a session that is not on screen: it is
      * alive, it is writing, and it has an output to preview.
      */
-    fun liveSession(persistentId: String): GhosttySession? = liveSessions[persistentId]
+    fun liveSession(persistentId: String): LiveSession? = liveSessions[persistentId]
 
     /**
      * Open a session: a grid and a process, running under this id.
@@ -1499,12 +1499,12 @@ class TerminalSessionCoordinator(
         rows: Int,
         cellWidth: Float,
         cellHeight: Float,
-    ): GhosttySession? {
+    ): LiveSession? {
         // One session per id: opening a session that is already open returns
         // the one that is running.
         liveSessions[persistentId]?.let { return it }
 
-        val session = GhosttySession(persistentId = persistentId, name = name)
+        val session = LiveSession(persistentId = persistentId, name = name)
         // The child's own name becomes the session's default display name once
         // the probe has read it. The listener goes on before the start: the
         // probe runs on a thread of the session's own and must not miss it.
@@ -1554,7 +1554,7 @@ class TerminalSessionCoordinator(
         val listed = engineSessions.find { it.persistentId == persistentId }
         if (listed == null) {
             engineSessions.add(
-                SessionEntry(
+                SessionRecord(
                     enginePane = null,
                     persistentId = persistentId,
                     name = name,
@@ -1591,7 +1591,7 @@ class TerminalSessionCoordinator(
      * Called on the main thread, because the session table is main-thread
      * state; the probe posts here rather than applying in place.
      */
-    private fun applyProcessName(persistentId: String, session: GhosttySession, processName: String) {
+    private fun applyProcessName(persistentId: String, session: LiveSession, processName: String) {
         val entry = engineSessions.find { it.persistentId == persistentId }
         val currentName = entry?.name ?: session.name
         if (!isDefaultSessionName(currentName)) return
@@ -1693,7 +1693,7 @@ class TerminalSessionCoordinator(
      * The grid's list: the sessions that are running, whether or not one of
      * them is on screen.
      */
-    fun liveSessions(): List<GhosttySession> = liveSessions.values.toList()
+    fun liveSessions(): List<LiveSession> = liveSessions.values.toList()
 
     /**
      * Record a session as live.
@@ -1701,7 +1701,7 @@ class TerminalSessionCoordinator(
      * The session is created by whoever starts it — the host, for a session the
      * user opened — and comes here so the manager can find it again by id.
      */
-    fun registerLiveSession(session: GhosttySession) {
+    fun registerLiveSession(session: LiveSession) {
         liveSessions[session.persistentId] = session
         _sessionCount.value = liveSessions.size + engineSessions.size
     }
@@ -1758,7 +1758,7 @@ class TerminalSessionCoordinator(
             val existing = engineSessions.find { it.persistentId == pane.persistentId }
             if (existing == null) {
                 engineSessions.add(
-                    SessionEntry(
+                    SessionRecord(
                         enginePane = pane,
                         persistentId = pane.persistentId,
                         name = pane.sessionName,
@@ -1911,7 +1911,7 @@ class TerminalSessionCoordinator(
         val existing = engineSessions.find { it.persistentId == persistentId }
         if (existing == null) {
             engineSessions.add(
-                SessionEntry(
+                SessionRecord(
                     enginePane = null,
                     persistentId = persistentId,
                     name = name,
@@ -2154,10 +2154,10 @@ class TerminalSessionCoordinator(
     /**
      * Snippets for the keyboard. Read fresh on every call — the file is
      * small, and the service only calls this on command-state transitions,
-     * so there is no hot loop to worry about. See [SnippetsStore] for the
+     * so there is no hot loop to worry about. See [SnippetStore] for the
      * format and the failure contract (missing or malformed reads as empty).
      */
-    fun readSnippets(): List<SnippetsStore.Snippet> = SnippetsStore.load(File(ubuntuBootstrap.rootfsDir, "home"))
+    fun readSnippets(): List<SnippetStore.Snippet> = SnippetStore.load(File(ubuntuBootstrap.rootfsDir, "home"))
 
     /**
      * Rebuilds the id→index entries from [index] onwards.
@@ -2205,7 +2205,7 @@ class TerminalSessionCoordinator(
             existing.name = name
         } else {
             engineSessions.add(
-                SessionEntry(
+                SessionRecord(
                     enginePane = pane,
                     persistentId = persistentId,
                     name = name,
@@ -2264,7 +2264,7 @@ class TerminalSessionCoordinator(
     /**
      * Look up an engine session by its persistent id.
      */
-    fun engineSessionForId(persistentId: String): SessionEntry? = engineSessions.find { it.persistentId == persistentId }
+    fun engineSessionForId(persistentId: String): SessionRecord? = engineSessions.find { it.persistentId == persistentId }
 
     fun renameTab(index: Int, name: String) {
         engineSessions.getOrNull(index)?.let { it.name = name }
@@ -2337,7 +2337,7 @@ class TerminalSessionCoordinator(
      *
      * The one place a guest session's exec image is built, and the answer both
      * terminals use: the vendored path runs it on a Java PTY, and the engine's
-     * path runs the very same image through [EngineLaunch]. One command, two
+     * path runs the very same image through [LaunchSpec]. One command, two
      * terminals — a guest that behaved differently per terminal would be a
      * guest nobody could debug.
      *
@@ -2376,7 +2376,7 @@ class TerminalSessionCoordinator(
         // The startup command rides in the rc script, not in `command`: the
         // session is an interactive shell, and `bash -c` would run the command
         // and exit, leaving the pane on a closed prompt.
-        val integration = DroshShellIntegration.install(
+        val integration = ShellIntegration.install(
             context = appContext,
             shellPath = shell,
             locale = shellLocale,

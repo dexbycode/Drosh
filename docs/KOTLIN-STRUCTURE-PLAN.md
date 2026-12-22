@@ -139,6 +139,15 @@ file, `DeviceBadge`/`DeviceIdentityViewModel` moved into `:feature:settings/devi
 so `:designsystem` holds no `*Screen`/`*ViewModel`, and shared resources
 (R, strings, fonts) stay in `:designsystem` as the resource owner.
 
+P7 (type and file renames) is partially executed on `refactor/kotlin-names`:
+the §6.1 session renames (EnginePane, LiveSession, SessionRecord,
+LaunchSpec, SnippetStore, ShellIntegration, SessionLifecycleListener),
+feature renames (TerminalSurfaceHost, MotdBanner, SystemStats,
+SessionGridOverlay, SessionSearchChip, ProgramGlyphMap) and
+`Locale.kt` → `ProvideLocale.kt` are applied. Remaining P7 work: move the
+flat designsystem/settings/find files into the §4 area subpackages and
+finish the §4 tree; P8 closeout is still open.
+
 ---
 
 ## 1. Decisions (locked)

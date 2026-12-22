@@ -29,7 +29,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.terminal.PaneSlot
-import dev.drosh.terminal.session.GhosttyTerminal
+import dev.drosh.terminal.session.EnginePane
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
  * chrome — those are the next commit, not a design change.
  */
 @Composable
-fun GhosttyTerminalHost(
+fun TerminalSurfaceHost(
     paneSlot: PaneSlot,
     terminalManager: TerminalSessionCoordinator,
     sessionId: String = "",
@@ -158,7 +158,7 @@ fun GhosttyTerminalHost(
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusedPane by terminalManager.focusedPane.collectAsStateWithLifecycle()
 
-    val pane = remember { GhosttyTerminal(context) }
+    val pane = remember { EnginePane(context) }
 
     // A tap on this pane moves the app's focus to it. The manager owns which
     // pane is active, and without this a second pane could never take the
@@ -610,7 +610,7 @@ fun GhosttyTerminalHost(
     }
 }
 
-private const val TAG = "GhosttyTerminalHost"
+private const val TAG = "TerminalSurfaceHost"
 
 /** The cell a font measured, in pixels. */
 private data class CellMetrics(val width: Float, val height: Float, val fontPx: Float)

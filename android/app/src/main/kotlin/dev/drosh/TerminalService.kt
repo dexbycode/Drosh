@@ -105,7 +105,7 @@ class TerminalService : LifecycleService() {
         }
     }
 
-    private var lastPublishedSnippets: List<dev.drosh.terminal.session.SnippetsStore.Snippet> =
+    private var lastPublishedSnippets: List<dev.drosh.terminal.session.SnippetStore.Snippet> =
         emptyList()
 
     private fun publishSnippetsIfChanged() {
