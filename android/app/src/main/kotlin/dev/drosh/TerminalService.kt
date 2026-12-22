@@ -16,7 +16,7 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import dev.drosh.core.TerminalConstants
+import dev.drosh.service.TerminalNotifications
 import dev.drosh.data.di.ApplicationScope
 import dev.drosh.data.state.CommandStateBus
 import dev.drosh.data.state.CommandStateProvider
@@ -118,12 +118,12 @@ class TerminalService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            TerminalConstants.ACTION_STOP -> {
+            TerminalNotifications.ACTION_STOP -> {
                 terminalManager.destroy()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
-            TerminalConstants.ACTION_WAKE_LOCK -> {
+            TerminalNotifications.ACTION_WAKE_LOCK -> {
                 // One button, two states: the rebuild below flips the label
                 // and the icon with the lock.
                 if (wakeLock.isHeld) wakeLock.release() else wakeLock.acquire()
@@ -133,12 +133,12 @@ class TerminalService : LifecycleService() {
                 val notification = buildNotification(terminalManager.tabCount)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     startForeground(
-                        TerminalConstants.NOTIFICATION_ID,
+                        TerminalNotifications.NOTIFICATION_ID,
                         notification,
                         android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                     )
                 } else {
-                    startForeground(TerminalConstants.NOTIFICATION_ID, notification)
+                    startForeground(TerminalNotifications.NOTIFICATION_ID, notification)
                 }
                 isForeground = true
             }
@@ -219,7 +219,7 @@ class TerminalService : LifecycleService() {
     private fun refreshNotification() {
         if (!isForeground) return
         getSystemService<NotificationManager>()
-            ?.notify(TerminalConstants.NOTIFICATION_ID, buildNotification(terminalManager.tabCount))
+            ?.notify(TerminalNotifications.NOTIFICATION_ID, buildNotification(terminalManager.tabCount))
     }
 
     private fun buildNotification(sessionCount: Int): Notification {
@@ -236,14 +236,14 @@ class TerminalService : LifecycleService() {
             this,
             REQUEST_NEW_SESSION,
             Intent(this, MainActivity::class.java).apply {
-                action = TerminalConstants.ACTION_NEW_SESSION
+                action = TerminalNotifications.ACTION_NEW_SESSION
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_SINGLE_TOP
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
         val exitIntent = Intent(this, TerminalService::class.java).apply {
-            action = TerminalConstants.ACTION_STOP
+            action = TerminalNotifications.ACTION_STOP
         }
         val exitPending = PendingIntent.getService(
             this,
@@ -254,7 +254,7 @@ class TerminalService : LifecycleService() {
 
         val wakeLockHeld = wakeLock.isHeld
         val wakeToggleIntent = Intent(this, TerminalService::class.java).apply {
-            action = TerminalConstants.ACTION_WAKE_LOCK
+            action = TerminalNotifications.ACTION_WAKE_LOCK
         }
         val wakeTogglePending = PendingIntent.getService(
             this,
@@ -283,7 +283,7 @@ class TerminalService : LifecycleService() {
             }
         }
 
-        return NotificationCompat.Builder(this, TerminalConstants.CHANNEL_ID)
+        return NotificationCompat.Builder(this, TerminalNotifications.CHANNEL_ID)
             .setContentTitle(getString(R.string.terminal_service_name))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_notification)
@@ -344,7 +344,7 @@ class TerminalService : LifecycleService() {
 internal fun createTerminalNotificationChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val channel = NotificationChannel(
-        TerminalConstants.CHANNEL_ID,
+        TerminalNotifications.CHANNEL_ID,
         context.getString(R.string.terminal_service_channel_name),
         NotificationManager.IMPORTANCE_LOW,
     )

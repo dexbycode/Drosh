@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.drosh.domain.terminal.NormalizedRect
 import dev.drosh.domain.terminal.PaneLayout
-import dev.drosh.theme.DroshOutline
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurfaceHigh
-import dev.drosh.theme.DroshText
+import dev.drosh.ui.theme.DroshOutline
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurfaceHigh
+import dev.drosh.ui.theme.DroshText
 import dev.drosh.ui.DroshIcons
 import kotlin.math.abs
 import kotlin.math.roundToInt

@@ -26,9 +26,9 @@ import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.input.keyrow.KeySpec
 import dev.drosh.domain.input.keyrow.StickyState
-import dev.drosh.theme.DroshBorderSubtle
-import dev.drosh.theme.DroshSurfaceLow
-import dev.drosh.theme.KeyRowTokens
+import dev.drosh.ui.theme.DroshBorderSubtle
+import dev.drosh.ui.theme.DroshSurfaceLow
+import dev.drosh.ui.theme.KeyRowTokens
 
 /**
  * The read-only live modifier row.

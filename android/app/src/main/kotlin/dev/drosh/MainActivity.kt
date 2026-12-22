@@ -61,7 +61,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import dev.drosh.core.AppLocale
-import dev.drosh.core.TerminalConstants
+import dev.drosh.service.TerminalNotifications
 import dev.drosh.data.session.SessionManagerAdapter
 import dev.drosh.data.settings.toml.readStoredLocaleTag
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
@@ -77,12 +77,12 @@ import dev.drosh.domain.terminal.TriggerBootstrapUseCase
 import dev.drosh.feature.terminal.TerminalScreen
 import dev.drosh.linux.UbuntuSetupState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshFonts
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurfaceVariant
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.DroshFonts
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurfaceVariant
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextSecondary
 import dev.drosh.ui.LocalDroshActivity
 import dev.drosh.ui.ProvideLocale
 import dev.drosh.ui.backup.BackupRestoreRoute
@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
      * @param warmStart true from [onNewIntent] — the activity is already alive.
      */
     private fun handleNotificationAction(intent: Intent?, warmStart: Boolean) {
-        if (intent?.action != TerminalConstants.ACTION_NEW_SESSION) return
+        if (intent?.action != TerminalNotifications.ACTION_NEW_SESSION) return
         if (terminalManager.tabCount > 0) {
             lifecycleScope.launch { activeSession.createAndActivate(DEFAULT_SESSION_NAME) }
         } else if (warmStart) {

@@ -18,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.LocalFontSet
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.LocalFontSet
 import kotlinx.coroutines.delay
 
 /**

@@ -17,11 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.theme.DroshError
-import dev.drosh.theme.DroshOnPrimary
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurfaceHigh
-import dev.drosh.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshError
+import dev.drosh.ui.theme.DroshOnPrimary
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurfaceHigh
+import dev.drosh.ui.theme.DroshTextMuted
 
 /** 44dp — for labelled buttons, where the label makes the target obvious. */
 val BUTTON_HEIGHT: Dp = 44.dp

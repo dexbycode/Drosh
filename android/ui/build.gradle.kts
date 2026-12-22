@@ -27,7 +27,6 @@ dependencies {
     // agent/, terminal/, or ssh/ per AGENT.md §139.
     api(project(":domain"))
     implementation(project(":core"))
-    implementation(project(":theme"))
     // The system file picker the background-image row opens.
     implementation(libs.androidx.activity.compose)
 

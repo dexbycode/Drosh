@@ -3,20 +3,20 @@ package dev.drosh.ui.setup.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshBorderSubtle
-import dev.drosh.theme.DroshError
-import dev.drosh.theme.DroshOnPrimary
-import dev.drosh.theme.DroshOutline
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSuccess
-import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshSurfaceVariant
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextDisabled
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.theme.DroshWarning
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.DroshBorderSubtle
+import dev.drosh.ui.theme.DroshError
+import dev.drosh.ui.theme.DroshOnPrimary
+import dev.drosh.ui.theme.DroshOutline
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSuccess
+import dev.drosh.ui.theme.DroshSurface
+import dev.drosh.ui.theme.DroshSurfaceVariant
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextDisabled
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshWarning
 
 /**
  * Setup-screen design tokens — now delegates to the shared `:theme`

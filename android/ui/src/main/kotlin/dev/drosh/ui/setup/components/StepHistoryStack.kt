@@ -25,11 +25,11 @@ import androidx.compose.ui.unit.sp
 import dev.drosh.domain.terminal.BootstrapProgress
 import dev.drosh.domain.terminal.BootstrapStep
 import dev.drosh.domain.terminal.StepState
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.LocalFontSet
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurface
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.LocalFontSet
 import dev.drosh.ui.R
 import dev.drosh.ui.setup.label
 

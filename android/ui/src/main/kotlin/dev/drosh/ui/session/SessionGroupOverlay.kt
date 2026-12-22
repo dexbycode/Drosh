@@ -54,15 +54,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.drosh.domain.session.SessionSnapshot
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshBorderSubtle
-import dev.drosh.theme.DroshError
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshSurfaceVariant
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.DroshBorderSubtle
+import dev.drosh.ui.theme.DroshError
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurface
+import dev.drosh.ui.theme.DroshSurfaceVariant
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshTextSecondary
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 

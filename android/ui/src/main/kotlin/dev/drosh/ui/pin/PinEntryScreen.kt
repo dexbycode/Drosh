@@ -46,14 +46,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshError
-import dev.drosh.theme.DroshOutline
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurfaceVariant
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.DroshError
+import dev.drosh.ui.theme.DroshOutline
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurfaceVariant
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshTextSecondary
 
 /**
  * PIN entry, on the screen's own keypad.

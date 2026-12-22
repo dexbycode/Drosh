@@ -9,18 +9,14 @@ enforced present and the plan is the direction.
 
 | Module | Owns | Must not know |
 |---|---|---|
-| `:app` | Application, Activity, NavHost, services, notifications, Hilt wiring | screen internals, feature logic |
-| `:core` | Android context helpers, locale catalogs, plain palette values, TOML parser, notification constants | Compose, `:domain`, any feature |
+| `:app` | Application, Activity, NavHost, services, notification constants, Hilt wiring | screen internals, feature logic |
+| `:core` | Android context helpers, locale catalogs, plain palette values | Compose, `:domain`, any feature |
 | `:domain` | models, ports, use cases | Android, any Drosh module |
-| `:data` | Room, DataStore, settings persistence, vault, backups, update download, remote catalogs | Compose, feature UI |
+| `:data` | Room, DataStore, TOML parser, settings persistence, vault, backups, update download, remote catalogs | Compose, feature UI |
 | `:linux` | rootfs, bootstrap, chroot, guest launcher, rootfs archive | sessions, engine, UI, data |
 | `:terminal` | the engine half (JNI surface, render loop, input encoding, surface view) and the session half (session lifecycle, panes, blocks, shell integration) | Compose |
-| `:ui` | Compose design system plus the terminal, settings, onboarding, lock and backup screens | `:terminal`, `:features:*` |
-| `:theme` | Compose colors, font family and theme entry point | anything but `:core` |
-| `:features:agent` | agent chat feature (scheduled for deletion) | — |
-| `:features:terminal` | terminal feature: route, input bar, panes, session grid, sheets | `:data`, `:app` |
-| `:features:ssh` | SSH feature (scheduled for deletion) | — |
-| `:features:editor` | code editor feature (scheduled for deletion) | — |
+| `:ui` | Compose design system, app theme and font resources, plus the terminal, settings, onboarding, lock and backup screens | `:terminal`, `:feature:*` |
+| `:feature:terminal` | terminal feature: route, input bar, panes, session grid, sheets | `:data`, `:app` |
 
 `native/` is a separate Cargo crate (VT core, renderer, JNI exports), not a
 Gradle module. Its JNI symbol names and Kotlin `external` declarations must
@@ -28,23 +24,19 @@ match; `tools/check-jni-symbols.py` checks that.
 
 Known debt, recorded as ratchet entries in `android/build.gradle.kts`:
 
-- `:data` imports `:terminal` and depends on `:linux` and `:features:agent`.
+- `:data` imports `:terminal` and depends on `:linux`.
 - The engine/session split inside `:terminal` is a package rule, not a module
   boundary.
 
 ## 2. Dependency graph
 
 ```
-:app ──► :core :domain :data :terminal :linux :ui :theme :features:{agent,ssh,editor,terminal}
-:features:terminal ──► :domain :terminal :linux :ui :core :theme
-:features:agent    ──► :domain :core :ui :theme :terminal :linux
-:features:ssh      ──► :domain :ui :theme :core :terminal
-:features:editor   ──► :domain :core :theme
+:app ──► :core :domain :data :terminal :linux :ui :feature:terminal
+:feature:terminal ──► :domain :terminal :linux :ui :core
 :terminal ──► :domain :linux :core
 :linux    ──► :domain
-:data     ──► :domain :core :terminal :linux :features:agent
-:ui       ──► :domain :core :theme
-:theme    ──► :core
+:data     ──► :domain :core :terminal :linux
+:ui       ──► :domain :core
 :core     ──► (nothing)
 :domain   ──► (nothing)
 ```

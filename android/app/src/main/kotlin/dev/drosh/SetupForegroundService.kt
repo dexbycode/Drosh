@@ -10,7 +10,7 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import dev.drosh.core.TerminalConstants
+import dev.drosh.service.TerminalNotifications
 import dev.drosh.domain.terminal.BackgroundSetup
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.linux.BootstrapStatePort
@@ -177,7 +177,7 @@ class SetupForegroundService : LifecycleService() {
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return NotificationCompat.Builder(this, TerminalConstants.CHANNEL_ID)
+        return NotificationCompat.Builder(this, TerminalNotifications.CHANNEL_ID)
             .setContentTitle(getString(dev.drosh.ui.R.string.setup_service_title))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(openApp)

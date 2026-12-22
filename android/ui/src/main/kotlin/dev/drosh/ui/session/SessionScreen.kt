@@ -39,7 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.session.SessionSnapshot
 import dev.drosh.domain.session.SessionState
-import dev.drosh.theme.DroshSurface
+import dev.drosh.ui.theme.DroshSurface
 import dev.drosh.ui.R
 import kotlin.math.roundToInt
 

@@ -25,7 +25,7 @@ import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
-import dev.drosh.theme.DroshBackground
+import dev.drosh.ui.theme.DroshBackground
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 import dev.drosh.ui.session.DeviceBadge

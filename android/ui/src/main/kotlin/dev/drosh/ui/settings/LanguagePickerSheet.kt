@@ -38,14 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.drosh.core.LanguageCatalog
 import dev.drosh.core.LanguageOption
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTilePressed
-import dev.drosh.theme.DroshTileSelected
-import dev.drosh.theme.DroshTrack
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshTile
+import dev.drosh.ui.theme.DroshTilePressed
+import dev.drosh.ui.theme.DroshTileSelected
+import dev.drosh.ui.theme.DroshTrack
 import dev.drosh.ui.DroshIcons
 
 /**

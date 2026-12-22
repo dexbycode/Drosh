@@ -223,11 +223,10 @@ dependencies {
     // CI so a missing cross-build fails here, not on the device.
     implementation(project(":domain"))
     implementation(project(":data"))
-    implementation(project(":features:terminal"))
+    implementation(project(":feature:terminal"))
     implementation(project(":terminal"))
     implementation(project(":linux"))
     implementation(project(":ui"))
-    implementation(project(":theme"))
     implementation(libs.androidx.datastore.preferences)
 
     // AndroidX entry-point

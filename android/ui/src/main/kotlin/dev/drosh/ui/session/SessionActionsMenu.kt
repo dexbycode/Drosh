@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshTextSecondary
 import dev.drosh.ui.DroshDropdownMenu
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.DroshMenuItem

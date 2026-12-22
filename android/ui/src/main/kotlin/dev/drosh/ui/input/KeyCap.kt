@@ -44,10 +44,10 @@ import dev.drosh.domain.input.keyrow.KeyKind
 import dev.drosh.domain.input.keyrow.KeySpec
 import dev.drosh.domain.input.keyrow.RepeatSpec
 import dev.drosh.domain.input.keyrow.StickyState
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.KeyRowTokens
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.KeyRowTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch

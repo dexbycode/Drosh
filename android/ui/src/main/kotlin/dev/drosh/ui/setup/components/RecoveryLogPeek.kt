@@ -21,7 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.theme.LocalFontSet
+import dev.drosh.ui.theme.LocalFontSet
 import dev.drosh.ui.R
 import dev.drosh.ui.setup.theme.SetupPalette
 

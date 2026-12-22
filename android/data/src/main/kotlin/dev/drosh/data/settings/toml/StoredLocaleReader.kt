@@ -1,7 +1,7 @@
 package dev.drosh.data.settings.toml
 
 import android.content.Context
-import dev.drosh.core.toml.TomlDocument
+import dev.drosh.data.toml.TomlDocument
 import java.io.File
 import java.io.IOException
 

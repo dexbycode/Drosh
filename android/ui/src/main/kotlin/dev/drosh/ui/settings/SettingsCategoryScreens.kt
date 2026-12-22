@@ -40,7 +40,7 @@ import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.terminal.TerminalZoom
-import dev.drosh.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshPrimary
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.LocalDroshActivity
 import dev.drosh.ui.R

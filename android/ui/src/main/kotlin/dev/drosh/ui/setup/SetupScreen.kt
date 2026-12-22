@@ -27,9 +27,9 @@ import dev.drosh.domain.terminal.BootstrapProgress
 import dev.drosh.domain.terminal.BootstrapStep
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.StepState
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.LocalFontSet
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.LocalFontSet
 import dev.drosh.ui.R
 import dev.drosh.ui.setup.components.LiveLogCard
 import dev.drosh.ui.setup.components.RootfsDownloadIndicator

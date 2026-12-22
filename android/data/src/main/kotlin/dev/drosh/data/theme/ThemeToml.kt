@@ -1,7 +1,7 @@
 package dev.drosh.data.theme
 
-import dev.drosh.core.toml.TomlDocument
-import dev.drosh.core.toml.TomlParseException
+import dev.drosh.data.toml.TomlDocument
+import dev.drosh.data.toml.TomlParseException
 import dev.drosh.domain.settings.DroshTheme
 import dev.drosh.domain.settings.ThemePalette
 

@@ -1,6 +1,6 @@
 package dev.drosh.data.settings.toml
 
-import dev.drosh.core.toml.TomlDocument
+import dev.drosh.data.toml.TomlDocument
 import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.settings.AutoLockTimeout

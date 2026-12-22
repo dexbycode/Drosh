@@ -59,10 +59,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.drosh.core.copyToClipboard
 import dev.drosh.core.shareText
 import dev.drosh.core.toast
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurface
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshSurface
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextSecondary
 import dev.drosh.ui.DroshDropdownMenu
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.DroshMenuItem

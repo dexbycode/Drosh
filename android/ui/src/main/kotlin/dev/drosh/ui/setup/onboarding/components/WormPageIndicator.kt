@@ -24,8 +24,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshTextMuted
 import dev.drosh.ui.R
 
 @Composable

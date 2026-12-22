@@ -198,7 +198,7 @@ enum class ThemeMode {
  *
  * [Geist] is the default. The families themselves live in `:theme`,
  * which cannot depend on this module, so consumers resolve them by name
- * through `dev.drosh.theme.DroshFonts.byName`.
+ * through `dev.drosh.ui.theme.DroshFonts.byName`.
  */
 enum class FontPack {
     Geist,

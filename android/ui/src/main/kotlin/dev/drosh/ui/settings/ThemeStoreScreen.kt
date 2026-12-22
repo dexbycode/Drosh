@@ -53,14 +53,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.settings.DroshTheme
 import dev.drosh.domain.settings.ThemeIndexEntry
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshOutline
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTrack
+import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.ui.theme.DroshOutline
+import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshTextSecondary
+import dev.drosh.ui.theme.DroshTile
+import dev.drosh.ui.theme.DroshTrack
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 

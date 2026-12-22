@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import dev.drosh.theme.DroshPrimary
+import dev.drosh.ui.theme.DroshPrimary
 
 /**
  * The device in the circle: its product image once one has been looked up and

@@ -50,12 +50,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import dev.drosh.theme.DroshOutline
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextMuted
-import dev.drosh.theme.DroshTile
-import dev.drosh.theme.DroshTileSelected
-import dev.drosh.theme.DroshTrack
+import dev.drosh.ui.theme.DroshOutline
+import dev.drosh.ui.theme.DroshText
+import dev.drosh.ui.theme.DroshTextMuted
+import dev.drosh.ui.theme.DroshTile
+import dev.drosh.ui.theme.DroshTileSelected
+import dev.drosh.ui.theme.DroshTrack
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
 
