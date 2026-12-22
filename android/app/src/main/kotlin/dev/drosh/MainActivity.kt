@@ -87,7 +87,7 @@ import dev.drosh.ui.LocalDroshActivity
 import dev.drosh.ui.ProvideLocale
 import dev.drosh.feature.settings.backup.BackupRestoreRoute
 import dev.drosh.ui.keyboard.KeyboardWindowModeState
-import dev.drosh.ui.pin.PinEntryScreen
+import dev.drosh.feature.lock.PinEntryScreen
 import dev.drosh.feature.settings.AboutCategory
 import dev.drosh.feature.settings.FontStoreScreen
 import dev.drosh.feature.settings.GeneralCategory

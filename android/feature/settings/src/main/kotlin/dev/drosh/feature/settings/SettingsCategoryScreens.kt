@@ -519,7 +519,7 @@ fun SecurityCategory(
     }
 
     if (showPinEntry) {
-        dev.drosh.ui.pin.PinEntryScreen(
+        dev.drosh.feature.lock.PinEntryScreen(
             title = stringResource(R.string.settings_pin_title),
             subtitle = stringResource(R.string.settings_pin_subtitle),
             pinLength = settings.security.pinLength,

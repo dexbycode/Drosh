@@ -1,4 +1,4 @@
-package dev.drosh.ui.pin
+package dev.drosh.feature.lock
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
