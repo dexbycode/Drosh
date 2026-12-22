@@ -37,9 +37,9 @@ import dev.drosh.domain.terminal.PaneSlot
 import dev.drosh.feature.terminal.R
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.block.BlockEngineViewModel
-import dev.drosh.ui.block.BlockScreen
-import dev.drosh.ui.input.InputBarViewModel
+import dev.drosh.feature.terminal.block.BlockEngineViewModel
+import dev.drosh.feature.terminal.block.BlockScreen
+import dev.drosh.feature.terminal.input.InputBarViewModel
 import java.io.File
 import java.util.Properties
 
@@ -101,7 +101,7 @@ internal fun TerminalPaneBody(
      * of a bar that was never over it.
      */
     topPadding: Dp,
-    inputBarState: dev.drosh.ui.input.InputBarUiState,
+    inputBarState: dev.drosh.feature.terminal.input.InputBarUiState,
     motdMode: MotdMode,
     motdText: String,
     systemInfo: SystemInfo,

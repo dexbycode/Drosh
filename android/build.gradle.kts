@@ -131,6 +131,9 @@ val boundaryRules =
         "feature/onboarding|dev.drosh.data|0",
         "feature/onboarding|dev.drosh.app|0",
         "feature/onboarding|dev.drosh.feature.terminal|0",
+        // :feature:terminal owns the terminal screen; it never reaches data or the app.
+        "feature/terminal|dev.drosh.data|0",
+        "feature/terminal|dev.drosh.app|0",
         // :feature:lock draws the PIN screen; it never reaches terminal, data, linux or app.
         "feature/lock|dev.drosh.terminal|0",
         "feature/lock|dev.drosh.linux|0",
