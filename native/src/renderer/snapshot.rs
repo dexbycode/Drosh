@@ -425,7 +425,7 @@ mod tests {
         // letter, which is exactly how a preview came out as a coloured
         // rectangle.
         const FONT_BYTES: &[u8] =
-            include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
+            include_bytes!("../../../android/terminal/engine/src/main/res/font/jetbrains_mono_nerd.ttf");
         assert!(crate::font::set_font(FONT_BYTES));
 
         let mut frame = frame(4, 1, 0xff00_0000);

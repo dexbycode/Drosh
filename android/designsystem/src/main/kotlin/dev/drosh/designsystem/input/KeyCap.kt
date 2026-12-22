@@ -1,4 +1,4 @@
-package dev.drosh.feature.terminal.input
+package dev.drosh.designsystem.input
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
