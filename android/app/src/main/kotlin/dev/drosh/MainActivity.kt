@@ -101,9 +101,9 @@ import dev.drosh.feature.settings.SettingsViewModel
 import dev.drosh.feature.settings.ShellCategory
 import dev.drosh.feature.settings.TerminalCategory
 import dev.drosh.feature.settings.ThemeStoreScreen
-import dev.drosh.ui.setup.SetupFlowScreen
-import dev.drosh.ui.setup.SetupRecoveryScreen
-import dev.drosh.ui.splash.SplashScreen
+import dev.drosh.feature.onboarding.SetupFlowScreen
+import dev.drosh.feature.onboarding.SetupRecoveryScreen
+import dev.drosh.feature.onboarding.SplashScreen
 import dev.drosh.ui.theme.DroshAppTheme
 import dev.drosh.ui.updates.UpdatesCategory
 import java.util.Locale

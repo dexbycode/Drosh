@@ -126,6 +126,11 @@ val boundaryRules =
         "feature/settings|dev.drosh.data|0",
         "feature/settings|dev.drosh.app|0",
         "feature/settings|dev.drosh.feature.terminal|0",
+        // :feature:onboarding sits on the design system and the guest; no terminal, data or app.
+        "feature/onboarding|dev.drosh.terminal|0",
+        "feature/onboarding|dev.drosh.data|0",
+        "feature/onboarding|dev.drosh.app|0",
+        "feature/onboarding|dev.drosh.feature.terminal|0",
         // Known debt — must reach 0. `data -> terminal` clears in P3, `ssh` in P5.
         // It was 22 before the guest moved to its own module: the nine imports of
         // the rootfs, the bootstrap and the archive were part of it.

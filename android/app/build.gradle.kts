@@ -225,6 +225,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":feature:terminal"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:onboarding"))
     implementation(project(":terminal:engine"))
     implementation(project(":terminal:session"))
     implementation(project(":linux"))
