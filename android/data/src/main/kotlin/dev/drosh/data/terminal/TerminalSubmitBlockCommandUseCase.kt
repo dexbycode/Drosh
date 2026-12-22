@@ -1,14 +1,14 @@
 package dev.drosh.data.terminal
 
 import dev.drosh.domain.terminal.SubmitBlockCommandUseCase
-import dev.drosh.terminal.session.BlockEventBridge
+import dev.drosh.terminal.session.EngineBlockBridge
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Writes a command string into the currently focused terminal pane and tells
- * the [BlockEventBridge] to expect the shell's echo of that command on the next
+ * the [EngineBlockBridge] to expect the shell's echo of that command on the next
  * output line.
  *
  * CR is used as the line terminator because PTYs expect CR (Enter key) to
@@ -17,7 +17,7 @@ import javax.inject.Singleton
 @Singleton
 class TerminalSubmitBlockCommandUseCase @Inject constructor(
     private val terminalManager: TerminalSessionCoordinator,
-    private val blockEngineWire: BlockEventBridge,
+    private val blockEngineWire: EngineBlockBridge,
 ) : SubmitBlockCommandUseCase {
 
     override suspend fun submit(command: String) {

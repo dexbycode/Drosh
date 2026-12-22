@@ -6,10 +6,6 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.drosh.data.session.SessionDao
 import dev.drosh.data.session.SessionEntity
-import dev.drosh.data.ssh.SshHostDao
-import dev.drosh.data.ssh.SshHostEntity
-import dev.drosh.data.ssh.SshKeyDao
-import dev.drosh.data.ssh.SshKeyEntity
 import dev.drosh.data.workspace.WorkspaceEntity
 
 /**
@@ -28,16 +24,12 @@ import dev.drosh.data.workspace.WorkspaceEntity
     entities = [
         SessionEntity::class,
         WorkspaceEntity::class,
-        SshHostEntity::class,
-        SshKeyEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class DroshDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
-    abstract fun sshHostDao(): SshHostDao
-    abstract fun sshKeyDao(): SshKeyDao
 
     companion object {
         const val DATABASE_NAME = "irisshell.db"
@@ -322,6 +314,15 @@ abstract class DroshDatabase : RoomDatabase() {
             }
         }
 
+        /** 7 → 8: drops the SSH host and key tables. */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `ssh_keys`")
+                db.execSQL("DROP TABLE IF EXISTS `ssh_hosts`")
+                writeIdentityHash(db)
+            }
+        }
+
         /**
          * Every migration, in order.
          *
@@ -330,6 +331,6 @@ abstract class DroshDatabase : RoomDatabase() {
          * 3 all reach the current schema.
          */
         val ALL_MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
     }
 }

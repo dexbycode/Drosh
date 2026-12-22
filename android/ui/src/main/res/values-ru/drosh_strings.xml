@@ -68,14 +68,12 @@
     <string name="settings_category_terminal">Терминал</string>
     <string name="settings_category_keyboard">Клавиатура и ввод</string>
     <string name="settings_category_shell">Shell и rootfs</string>
-    <string name="settings_category_editor">Редактор</string>
     <string name="settings_category_security">Безопасность</string>
     <string name="settings_category_language">Язык</string>
     <string name="settings_category_about">О программе</string>
     <string name="settings_section_keyboard">Ввод</string>
     <string name="settings_section_shell">Shell</string>
     <string name="settings_section_rootfs">Rootfs</string>
-    <string name="settings_section_editor">Редактор</string>
     <string name="settings_terminal_keep_awake">Не выключать экран</string>
     <string name="settings_terminal_keep_awake_desc">Пока терминал на экране</string>
     <string name="settings_terminal_immersive">Автоскрытие интерфейса</string>
@@ -100,7 +98,6 @@
     <string name="settings_shell_history">Размер истории</string>
     <string name="settings_shell_history_value">%1$d строк</string>
     <string name="settings_shell_integration">Интеграция с shell</string>
-    <string name="settings_shell_integration_desc">Метки OSC 133/1337 и команда редактора</string>
     <string name="settings_rootfs_profile">Профиль пакетов</string>
     <string name="settings_rootfs_profile_minimal">Минимальный</string>
     <string name="settings_rootfs_profile_standard">Стандартный</string>
@@ -108,8 +105,6 @@
     <string name="settings_rootfs_profile_custom">Пользовательский</string>
     <string name="settings_rootfs_extra_packages">Дополнительные пакеты</string>
     <string name="settings_rootfs_extra_packages_hint">По одному пакету на строку</string>
-    <string name="settings_rootfs_dedit">Установить dedit</string>
-    <string name="settings_rootfs_dedit_desc">Пакет встроенного редактора терминала</string>
     <string name="settings_rootfs_optimize">Оптимизировать при установке</string>
     <string name="settings_rootfs_optimize_desc">Очищать кэш apt после установки</string>
     <string name="settings_rootfs_max_edit">Макс. размер редактирования</string>
@@ -186,14 +181,6 @@
     <string name="action_done">Готово</string>
     <string name="action_restore_default">Восстановить по умолчанию</string>
     <string name="action_delete">Удалить</string>
-    <string name="ssh_add_host_title">Добавить хост</string>
-    <string name="ssh_name_label">Имя</string>
-    <string name="ssh_hostname_label">Хост или IP</string>
-    <string name="ssh_port_label">Порт</string>
-    <string name="ssh_username_label">Имя пользователя</string>
-    <string name="ssh_password_label">Пароль</string>
-    <string name="ssh_private_key_label">Приватный ключ PEM</string>
-    <string name="ssh_passphrase_label">Пароль ключа (необязательно)</string>
     <string name="setup_diagnostic">Диагностика Drosh</string>
     <string name="setup_failed_message">Настройка не удалась на этапе: %1$s</string>
     <string name="setup_logs_title">Последние 50 строк лога</string>
@@ -238,7 +225,6 @@
     <string name="sidebar_sessions">SESSIONS</string>
     <string name="sidebar_settings">Настройки</string>
     <string name="sidebar_split_below">Разделить снизу</string>
-    <string name="sidebar_ssh">SSH</string>
     <string name="sidebar_swap_split">Переместить в разделение</string>
     <string name="selection_copy">Copy</string>
     <string name="selection_select_word">Word</string>

@@ -68,14 +68,12 @@
     <string name="settings_category_terminal">الطرفية</string>
     <string name="settings_category_keyboard">لوحة المفاتيح والإدخال</string>
     <string name="settings_category_shell">Shell وrootfs</string>
-    <string name="settings_category_editor">المحرر</string>
     <string name="settings_category_security">الأمان</string>
     <string name="settings_category_language">اللغة</string>
     <string name="settings_category_about">حول</string>
     <string name="settings_section_keyboard">الإدخال</string>
     <string name="settings_section_shell">Shell</string>
     <string name="settings_section_rootfs">Rootfs</string>
-    <string name="settings_section_editor">المحرر</string>
     <string name="settings_terminal_keep_awake">إبقاء الشاشة مضاءة</string>
     <string name="settings_terminal_keep_awake_desc">طالما كانت الطرفية ظاهرة على الشاشة</string>
     <string name="settings_terminal_immersive">إخفاء الواجهة تلقائيًا</string>
@@ -100,7 +98,6 @@
     <string name="settings_shell_history">حجم السجل</string>
     <string name="settings_shell_history_value">%1$d سطر</string>
     <string name="settings_shell_integration">تكامل الـ shell</string>
-    <string name="settings_shell_integration_desc">علامات OSC 133/1337 وأمر المحرر</string>
     <string name="settings_rootfs_profile">ملف حزم التثبيت</string>
     <string name="settings_rootfs_profile_minimal">الحد الأدنى</string>
     <string name="settings_rootfs_profile_standard">قياسي</string>
@@ -108,8 +105,6 @@
     <string name="settings_rootfs_profile_custom">مخصّص</string>
     <string name="settings_rootfs_extra_packages">حزم إضافية</string>
     <string name="settings_rootfs_extra_packages_hint">حزمة واحدة في كل سطر</string>
-    <string name="settings_rootfs_dedit">تثبيت dedit</string>
-    <string name="settings_rootfs_dedit_desc">حزمة المحرر داخل الطرفية</string>
     <string name="settings_rootfs_optimize">التحسين أثناء الإعداد</string>
     <string name="settings_rootfs_optimize_desc">تنظيف ذاكرة apt التخزينية المؤقتة بعد التثبيت</string>
     <string name="settings_rootfs_max_edit">الحد الأقصى لحجم التعديل</string>
@@ -186,14 +181,6 @@
     <string name="action_done">تم</string>
     <string name="action_restore_default">استعادة الافتراضي</string>
     <string name="action_delete">حذف</string>
-    <string name="ssh_add_host_title">إضافة مضيف</string>
-    <string name="ssh_name_label">الاسم</string>
-    <string name="ssh_hostname_label">اسم المضيف أو عنوان IP</string>
-    <string name="ssh_port_label">المنفذ</string>
-    <string name="ssh_username_label">اسم المستخدم</string>
-    <string name="ssh_password_label">كلمة المرور</string>
-    <string name="ssh_private_key_label">المفتاح الخاص PEM</string>
-    <string name="ssh_passphrase_label">عبارة المرور (اختياري)</string>
     <string name="setup_diagnostic">تشخيص Drosh</string>
     <string name="setup_failed_message">فشل الإعداد عند: %1$s</string>
     <string name="setup_logs_title">آخر 50 سطرًا من السجل</string>
@@ -238,7 +225,6 @@
     <string name="sidebar_sessions">SESSIONS</string>
     <string name="sidebar_settings">الإعدادات</string>
     <string name="sidebar_split_below">تقسيم للأسفل</string>
-    <string name="sidebar_ssh">SSH</string>
     <string name="sidebar_swap_split">تبديل إلى التقسيم</string>
     <string name="selection_copy">Copy</string>
     <string name="selection_select_word">Word</string>

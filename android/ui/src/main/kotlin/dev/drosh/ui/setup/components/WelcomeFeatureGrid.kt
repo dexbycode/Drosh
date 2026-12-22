@@ -47,11 +47,6 @@ fun WelcomeFeatureGrid(modifier: Modifier = Modifier) {
             detail = stringResource(R.string.welcome_feature_terminal_detail),
         ),
         WelcomeFeature(
-            icon = DroshIcons.Globe,
-            title = stringResource(R.string.welcome_feature_ssh_title),
-            detail = stringResource(R.string.welcome_feature_ssh_detail),
-        ),
-        WelcomeFeature(
             icon = DroshIcons.Pencil,
             title = stringResource(R.string.welcome_feature_editor_title),
             detail = stringResource(R.string.welcome_feature_editor_detail),

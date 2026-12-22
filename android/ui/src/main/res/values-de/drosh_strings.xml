@@ -68,14 +68,12 @@
     <string name="settings_category_terminal">Terminal</string>
     <string name="settings_category_keyboard">Tastatur &amp; Eingabe</string>
     <string name="settings_category_shell">Shell &amp; Rootfs</string>
-    <string name="settings_category_editor">Editor</string>
     <string name="settings_category_security">Sicherheit</string>
     <string name="settings_category_language">Sprache</string>
     <string name="settings_category_about">Über</string>
     <string name="settings_section_keyboard">Eingabe</string>
     <string name="settings_section_shell">Shell</string>
     <string name="settings_section_rootfs">Rootfs</string>
-    <string name="settings_section_editor">Editor</string>
     <string name="settings_terminal_keep_awake">Bildschirm an lassen</string>
     <string name="settings_terminal_keep_awake_desc">Solange ein Terminal angezeigt wird</string>
     <string name="settings_terminal_immersive">Oberfläche automatisch ausblenden</string>
@@ -100,7 +98,6 @@
     <string name="settings_shell_history">Verlaufsgröße</string>
     <string name="settings_shell_history_value">%1$d Zeilen</string>
     <string name="settings_shell_integration">Shell-Integration</string>
-    <string name="settings_shell_integration_desc">OSC-133/1337-Markierungen und der Editor-Befehl</string>
     <string name="settings_rootfs_profile">Paketprofil</string>
     <string name="settings_rootfs_profile_minimal">Minimal</string>
     <string name="settings_rootfs_profile_standard">Standard</string>
@@ -108,8 +105,6 @@
     <string name="settings_rootfs_profile_custom">Benutzerdefiniert</string>
     <string name="settings_rootfs_extra_packages">Zusätzliche Pakete</string>
     <string name="settings_rootfs_extra_packages_hint">Ein Paket pro Zeile</string>
-    <string name="settings_rootfs_dedit">dedit installieren</string>
-    <string name="settings_rootfs_dedit_desc">Das Editor-Paket im Terminal</string>
     <string name="settings_rootfs_optimize">Bei Einrichtung optimieren</string>
     <string name="settings_rootfs_optimize_desc">apt-Caches nach der Installation leeren</string>
     <string name="settings_rootfs_max_edit">Maximale Bearbeitungsgröße</string>
@@ -186,14 +181,6 @@
     <string name="action_done">Fertig</string>
     <string name="action_restore_default">Standard wiederherstellen</string>
     <string name="action_delete">Löschen</string>
-    <string name="ssh_add_host_title">Host hinzufügen</string>
-    <string name="ssh_name_label">Name</string>
-    <string name="ssh_hostname_label">Hostname oder IP</string>
-    <string name="ssh_port_label">Port</string>
-    <string name="ssh_username_label">Benutzername</string>
-    <string name="ssh_password_label">Passwort</string>
-    <string name="ssh_private_key_label">Privater Schlüssel (PEM)</string>
-    <string name="ssh_passphrase_label">Passphrase (optional)</string>
     <string name="setup_diagnostic">Drosh-Diagnose</string>
     <string name="setup_failed_message">Einrichtung fehlgeschlagen bei: %1$s</string>
     <string name="setup_logs_title">Letzte 50 Log-Zeilen</string>
@@ -238,7 +225,6 @@
     <string name="sidebar_sessions">SESSIONS</string>
     <string name="sidebar_settings">Einstellungen</string>
     <string name="sidebar_split_below">Unten teilen</string>
-    <string name="sidebar_ssh">SSH</string>
     <string name="sidebar_swap_split">In Teilung tauschen</string>
     <string name="selection_copy">Copy</string>
     <string name="selection_select_word">Word</string>

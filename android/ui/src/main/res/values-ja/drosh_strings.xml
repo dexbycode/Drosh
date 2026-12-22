@@ -68,14 +68,12 @@
     <string name="settings_category_terminal">ターミナル</string>
     <string name="settings_category_keyboard">キーボードと入力</string>
     <string name="settings_category_shell">Shell と rootfs</string>
-    <string name="settings_category_editor">エディタ</string>
     <string name="settings_category_security">セキュリティ</string>
     <string name="settings_category_language">言語</string>
     <string name="settings_category_about">このアプリについて</string>
     <string name="settings_section_keyboard">入力</string>
     <string name="settings_section_shell">Shell</string>
     <string name="settings_section_rootfs">Rootfs</string>
-    <string name="settings_section_editor">エディタ</string>
     <string name="settings_terminal_keep_awake">画面を常にオンにする</string>
     <string name="settings_terminal_keep_awake_desc">ターミナルが画面に表示されている間</string>
     <string name="settings_terminal_immersive">UI を自動的に隠す</string>
@@ -100,7 +98,6 @@
     <string name="settings_shell_history">履歴サイズ</string>
     <string name="settings_shell_history_value">%1$d 行</string>
     <string name="settings_shell_integration">Shell 連携</string>
-    <string name="settings_shell_integration_desc">OSC 133/1337 マークとエディタコマンド</string>
     <string name="settings_rootfs_profile">パッケージプロファイル</string>
     <string name="settings_rootfs_profile_minimal">最小構成</string>
     <string name="settings_rootfs_profile_standard">標準</string>
@@ -108,8 +105,6 @@
     <string name="settings_rootfs_profile_custom">カスタム</string>
     <string name="settings_rootfs_extra_packages">追加パッケージ</string>
     <string name="settings_rootfs_extra_packages_hint">1 行につき 1 つのパッケージ</string>
-    <string name="settings_rootfs_dedit">dedit をインストール</string>
-    <string name="settings_rootfs_dedit_desc">ターミナル内エディタのパッケージ</string>
     <string name="settings_rootfs_optimize">セットアップ時に最適化</string>
     <string name="settings_rootfs_optimize_desc">インストール後に apt キャッシュを削除</string>
     <string name="settings_rootfs_max_edit">最大編集サイズ</string>
@@ -186,14 +181,6 @@
     <string name="action_done">完了</string>
     <string name="action_restore_default">デフォルトに戻す</string>
     <string name="action_delete">削除</string>
-    <string name="ssh_add_host_title">ホストを追加</string>
-    <string name="ssh_name_label">名前</string>
-    <string name="ssh_hostname_label">ホスト名または IP</string>
-    <string name="ssh_port_label">ポート</string>
-    <string name="ssh_username_label">ユーザー名</string>
-    <string name="ssh_password_label">パスワード</string>
-    <string name="ssh_private_key_label">秘密鍵 PEM</string>
-    <string name="ssh_passphrase_label">パスフレーズ（任意）</string>
     <string name="setup_diagnostic">Drosh 診断</string>
     <string name="setup_failed_message">セットアップが次の手順で失敗しました: %1$s</string>
     <string name="setup_logs_title">直近 50 行のログ</string>
@@ -238,7 +225,6 @@
     <string name="sidebar_sessions">SESSIONS</string>
     <string name="sidebar_settings">設定</string>
     <string name="sidebar_split_below">下に分割</string>
-    <string name="sidebar_ssh">SSH</string>
     <string name="sidebar_swap_split">分割に入れ替え</string>
     <string name="selection_copy">Copy</string>
     <string name="selection_select_word">Word</string>

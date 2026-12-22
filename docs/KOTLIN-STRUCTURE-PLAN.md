@@ -107,6 +107,20 @@ Current counts on `main`: `:ui` 102 files / 24,329 lines (generated icons
 inflate it), `:terminal` 71 / 16,268, `:domain` 103 / 9,467, `:theme` 3 / 408
 (new `KeyRowTokens`), `data → terminal` baseline 14 (was 16).
 
+**Execution status — 2026-12-20:** P1 (agent) was executed locally on
+`refactor/remove-agent` and P2 (SSH and editor) on `refactor/remove-ssh`, both
+as stacked branches ahead of this plan's `main`. The deletion inventories above
+were verified against the executed branches and the deviations are recorded
+under §5.1/§5.2/§5.3. P3 (dead code, §5.4) is executed; `TerminalFileSheet`
+stays — it defines `GuestFileSheet` with a live caller. Room schema
+verification has **not** been run by Gradle yet (no build allowed on the
+branch): the agent tables were dropped in the 6→7 migration and the SSH tables
+in 7→8, both by hand-written migrations, with `7.json` exported under
+`android/data/schemas`. `8.json` for the SSH-tables migration is **not yet
+present** under `android/data/schemas/dev.drosh.data.local.DroshDatabase/`
+(only `3.json`–`7.json` are there), so both the 8-schema export and the
+`IDENTITY_HASH` check are pending a Gradle run.
+
 ---
 
 ## 1. Decisions (locked)
@@ -396,7 +410,14 @@ Notes:
 
 ## 5. Deletions
 
-### 5.1 Agent (branch `refactor/remove-agent`)
+### 5.1 Agent (branch `refactor/remove-agent`) — executed on `refactor/remove-agent`, 2026-12-20
+
+Deviations from the list:
+- `ToolResult` was relocated to `dev.drosh.domain.terminal` (not deleted) before
+  the agent package was removed; the `ActionButton` component moved to its own
+  file under `ui/components` (not `designsystem`) rather than being deleted here.
+- The `SecurityModule` now provides only the PIN store; the agent/SSH secret
+  store it also provided was removed as part of the deletions.
 
 Delete:
 - `android/features/agent` (89 files / 24,526 lines incl. tests)
@@ -425,7 +446,13 @@ Delete:
 Gate: `:app` compiles, `:domain:test`, `:data:test`, `:ui:test` pass, Room
 schema committed, no `dev.drosh.feature.agent`/`dev.drosh.domain.agent` references.
 
-### 5.2 SSH (branch `refactor/remove-ssh`)
+### 5.2 SSH (branch `refactor/remove-ssh`) — executed on `refactor/remove-ssh`, 2026-12-20
+
+Deviations from the list:
+- The `SecurityModule`'s SSH secret-store provisioning was removed together
+  with the SSH vault; it now provides only the PIN store.
+- The `features/ssh|dev.drosh.terminal|1` boundary rule and the `:app` →
+  `:features:ssh` dependency were deleted in this branch (not deferred to P8).
 
 Delete:
 - `android/features/ssh` (3 / 409)
@@ -438,7 +465,16 @@ Delete:
 
 Gate: same as 5.1 plus `check-jni-symbols.py` (no native change expected).
 
-### 5.3 Editor (branch `refactor/remove-editor`)
+### 5.3 Editor (branch `refactor/remove-editor`) — executed on `refactor/remove-ssh`, 2026-12-20
+
+Deviations from the list:
+- The editor was removed together with SSH on the `refactor/remove-ssh` branch
+  (the plan named a separate `refactor/remove-editor` branch; the two were
+  stacked and landed as one).
+- `desugar-jdk-libs` was removed from the Gradle configuration as part of the
+  editor's dependency cleanup.
+- `TerminalFileSheet.kt` had no editor-only action, so it was left in place for
+  P3 rather than deleted with the editor module.
 
 Delete:
 - `android/features/editor` (6 / 788) and the `:app` dependency

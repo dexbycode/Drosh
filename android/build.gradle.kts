@@ -98,7 +98,6 @@ val boundaryRules =
         "domain|dev.drosh.terminal.engine|0",
         "domain|dev.drosh.linux|0",
         "domain|dev.drosh.ui|0",
-        "domain|dev.drosh.feature.ssh|0",
         // :linux is the Linux userland — no UI, no session, no engine.
         "linux|dev.drosh.terminal|0",
         "linux|dev.drosh.terminal.engine|0",
@@ -117,8 +116,7 @@ val boundaryRules =
         // Known debt — must reach 0. `data -> terminal` clears in P3, `ssh` in P5.
         // It was 22 before the guest moved to its own module: the nine imports of
         // the rootfs, the bootstrap and the archive were part of it.
-        "features/ssh|dev.drosh.terminal|1",
-        "data|dev.drosh.terminal|14",
+        "data|dev.drosh.terminal|12",
     )
 
 // Rules inside one module: the files of a source package must not import a
@@ -136,7 +134,6 @@ val internalRules =
         "dev.drosh.terminal.engine|dev.drosh.terminal.session",
         "dev.drosh.terminal.engine|dev.drosh.linux",
         "dev.drosh.terminal.engine|dev.drosh.data",
-        "dev.drosh.terminal.engine|dev.drosh.feature.ssh",
         "dev.drosh.terminal.engine|dev.drosh.ui",
     )
 

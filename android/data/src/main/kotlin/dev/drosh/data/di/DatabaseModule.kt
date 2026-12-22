@@ -8,8 +8,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.drosh.data.local.DroshDatabase
-import dev.drosh.data.ssh.SshHostDao
-import dev.drosh.data.ssh.SshKeyDao
 import javax.inject.Singleton
 
 /**
@@ -59,9 +57,4 @@ object DatabaseModule {
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 
-    @Provides
-    fun provideSshHostDao(database: DroshDatabase): SshHostDao = database.sshHostDao()
-
-    @Provides
-    fun provideSshKeyDao(database: DroshDatabase): SshKeyDao = database.sshKeyDao()
 }

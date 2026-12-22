@@ -55,12 +55,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import dev.drosh.core.AppLocale
 import dev.drosh.core.TerminalConstants
@@ -76,7 +74,6 @@ import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.toMillis
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
-import dev.drosh.feature.editor.EditorScreen
 import dev.drosh.feature.terminal.TerminalScreen
 import dev.drosh.linux.UbuntuSetupState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
@@ -824,8 +821,6 @@ class MainActivity : ComponentActivity() {
                     onRetry = { triggerBootstrap.retry() },
                     onOpenSettings = { navController.navigate("settings") },
                     onExit = { context.finish() },
-                    onOpenEditor = { path -> navController.openEditor(path) },
-                    onOpenSsh = { navController.navigate("ssh") },
                 )
             }
 
@@ -871,35 +866,6 @@ class MainActivity : ComponentActivity() {
                 BackupRestoreRoute(onBack = { navController.popBackStack() })
             }
 
-            // SSH hosts: sidebar → SSH opens this route; tapping a host
-            // connects and drops back into the terminal with the live session.
-            composable("ssh") {
-                dev.drosh.feature.ssh.ui.SshHomeScreen(
-                    onBack = { navController.popBackStack() },
-                    onConnected = { navController.popBackStack() },
-                )
-            }
-
-            // `editor <path>` lands here. The path goes in a query argument, not a
-            // path segment: a guest path contains slashes, and a path segment
-            // would be matched against the route pattern and fail. Callers pass
-            // it through Uri.encode, which also covers the `?`, `#` and space a
-            // filename is allowed to contain.
-            composable(
-                route = "editor?guestPath={guestPath}",
-                arguments = listOf(
-                    navArgument("guestPath") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { entry ->
-                val guestPath = entry.arguments?.getString("guestPath").orEmpty()
-                EditorScreen(
-                    guestPath = guestPath,
-                    onClose = { navController.popBackStack() },
-                )
-            }
         }
     }
 }
@@ -929,17 +895,6 @@ private fun Activity.restartApp() {
         ?: return
     finishAffinity()
     startActivity(intent)
-}
-
-/**
- * Opens the editor for a guest path.
- *
- * Uri.encode, not string interpolation: a path may contain spaces, `?`, `#` or
- * `&`, all of which would otherwise truncate or split the query argument and
- * send the editor to the wrong file — or to none.
- */
-private fun NavHostController.openEditor(guestPath: String) {
-    navigate("editor?guestPath=${android.net.Uri.encode(guestPath)}")
 }
 
 /**

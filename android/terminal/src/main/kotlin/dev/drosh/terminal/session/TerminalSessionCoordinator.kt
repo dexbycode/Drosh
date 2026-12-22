@@ -62,7 +62,7 @@ class TerminalSessionCoordinator(
     private val ubuntuBootstrap: UbuntuBootstrap,
     private val bootstrapStatePort: BootstrapStatePort,
     application: Application,
-    private val blockEngineWire: BlockEventBridge? = null,
+    private val blockEngineWire: EngineBlockBridge? = null,
     private val settingsRepository: SettingsRepository,
     private val settingsStore: SettingsStore? = null,
     private val backgroundImages: BackgroundImageStore? = null,
@@ -154,9 +154,6 @@ class TerminalSessionCoordinator(
         // is the only kind there is now.
         val focusedSession = enginePanes[focusedPane.value]?.shellSession()
         commandState.bind(focusedSession)
-        // Same reasoning: `dedit` is a command, so it belongs to the session that
-        // ran it — the focused one — not to whichever tab happens to be showing.
-        editorRequests.bind(focusedSession)
     }
 
     /**
@@ -185,15 +182,6 @@ class TerminalSessionCoordinator(
      */
     val commandState: CommandStatePublisher = CommandStatePublisher(commandActivity)
 
-    /**
-     * Paths the guest asked Drosh to open in the native editor, delivered by
-     * the `editor` shell command.
-     *
-     * One-shot events, so this is a [kotlinx.coroutines.flow.Flow] rather than
-     * state: there is nothing to read, only something to react to. Collected
-     * by the terminal screen to navigate.
-     */
-    val editorRequests: EditorRequestPublisher = EditorRequestPublisher()
 
     /**
      * Ambient tint derived from the colours on screen, or null when neutral.
@@ -524,10 +512,6 @@ class TerminalSessionCoordinator(
         // so the rate is only remembered here. It is the value a blink becomes
         // when the renderer is told about the clock.
     }
-
-    /** The pane's view, or null when the pane is not on screen. */
-    // Termux view removed — engine panes own their views.
-    fun viewForPane(slot: PaneSlot): Any? = null
 
     /**
      * Host file for a path inside the Linux environment.
@@ -1149,10 +1133,6 @@ class TerminalSessionCoordinator(
         blockEngineWire?.onSessionChanged(sessionId, shellState)
     }
 
-    fun updateProotStartCommand(command: String) {
-        guestStartCommand = command
-    }
-
     /**
      * Registers [view] as the terminal view for [slot].
      *
@@ -1393,7 +1373,6 @@ class TerminalSessionCoordinator(
                     // from the engine's marks, and both are JNI calls.
                     withContext(Dispatchers.IO) {
                         commandState.poll()
-                        editorRequests.poll()
                     }
                     delay(ENGINE_SCROLL_POLL_MILLIS)
                 }
@@ -2064,47 +2043,6 @@ class TerminalSessionCoordinator(
     fun getIdForIndex(index: Int): String? = engineSessions.getOrNull(index)?.persistentId
 
     /**
-     * Registers an interactive SSH session. Not reconciled against Room rows —
-     * it lives only as long as the process.
-     *
-     * [persistentId] is supplied by the caller via the SshSessionLauncher so
-     * the launch result can be surfaced to the user.
-     */
-    fun addSshSession(
-        persistentId: String,
-        name: String,
-        pane: TerminalEngine,
-    ) {
-        pane.bindIdentity(persistentId, name)
-
-        val existing = engineSessions.find { it.persistentId == persistentId }
-        if (existing == null) {
-            engineSessions.add(
-                SessionEntry(
-                    enginePane = pane,
-                    persistentId = persistentId,
-                    name = name,
-                ),
-            )
-        } else {
-            existing.enginePane = pane
-            existing.name = name
-        }
-
-        registerPane(focusedPane.value, pane, persistentId, name)
-
-        onBlockSessionChanged(persistentId, EngineShellStateSource(pane.shellSession()))
-
-        _sessionCount.value = engineSessions.size
-        _liveSessionIds.value = liveSessionIds()
-        _noSessionsLeft.value = false
-
-        syncActiveTabIndex()
-        publishAltBufferState()
-        publishActiveId()
-    }
-
-    /**
      * Show this session in the focused slot.
      *
      * This used to be an empty body: the grid's "open" did nothing, and the
@@ -2584,7 +2522,6 @@ export COLORTERM=truecolor
 
     fun destroy() {
         commandState.unbind()
-        editorRequests.unbind()
         // The engine's panes stop watching and stop reporting: a pane that
         // is left registered keeps this manager alive through its selection
         // listener after the screens that built it are gone.

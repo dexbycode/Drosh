@@ -68,14 +68,12 @@
     <string name="settings_category_terminal">终端</string>
     <string name="settings_category_keyboard">键盘与输入</string>
     <string name="settings_category_shell">Shell 与 rootfs</string>
-    <string name="settings_category_editor">编辑器</string>
     <string name="settings_category_security">安全</string>
     <string name="settings_category_language">语言</string>
     <string name="settings_category_about">关于</string>
     <string name="settings_section_keyboard">输入</string>
     <string name="settings_section_shell">Shell</string>
     <string name="settings_section_rootfs">Rootfs</string>
-    <string name="settings_section_editor">编辑器</string>
     <string name="settings_terminal_keep_awake">保持屏幕常亮</string>
     <string name="settings_terminal_keep_awake_desc">当终端显示在屏幕上时</string>
     <string name="settings_terminal_immersive">自动隐藏界面元素</string>
@@ -100,7 +98,6 @@
     <string name="settings_shell_history">历史记录大小</string>
     <string name="settings_shell_history_value">%1$d 行</string>
     <string name="settings_shell_integration">Shell 集成</string>
-    <string name="settings_shell_integration_desc">OSC 133/1337 标记及编辑器命令</string>
     <string name="settings_rootfs_profile">软件包配置</string>
     <string name="settings_rootfs_profile_minimal">最小化</string>
     <string name="settings_rootfs_profile_standard">标准</string>
@@ -108,8 +105,6 @@
     <string name="settings_rootfs_profile_custom">自定义</string>
     <string name="settings_rootfs_extra_packages">附加软件包</string>
     <string name="settings_rootfs_extra_packages_hint">每行一个软件包</string>
-    <string name="settings_rootfs_dedit">安装 dedit</string>
-    <string name="settings_rootfs_dedit_desc">终端内编辑器软件包</string>
     <string name="settings_rootfs_optimize">安装时优化</string>
     <string name="settings_rootfs_optimize_desc">安装后清理 apt 缓存</string>
     <string name="settings_rootfs_max_edit">最大编辑大小</string>
@@ -186,14 +181,6 @@
     <string name="action_done">完成</string>
     <string name="action_restore_default">恢复默认值</string>
     <string name="action_delete">删除</string>
-    <string name="ssh_add_host_title">添加主机</string>
-    <string name="ssh_name_label">名称</string>
-    <string name="ssh_hostname_label">主机名或 IP</string>
-    <string name="ssh_port_label">端口</string>
-    <string name="ssh_username_label">用户名</string>
-    <string name="ssh_password_label">密码</string>
-    <string name="ssh_private_key_label">私钥 PEM</string>
-    <string name="ssh_passphrase_label">密钥口令（可选）</string>
     <string name="setup_diagnostic">Drosh 诊断</string>
     <string name="setup_failed_message">安装在以下步骤失败：%1$s</string>
     <string name="setup_logs_title">最近 50 行日志</string>
@@ -238,7 +225,6 @@
     <string name="sidebar_sessions">SESSIONS</string>
     <string name="sidebar_settings">设置</string>
     <string name="sidebar_split_below">在下方分割</string>
-    <string name="sidebar_ssh">SSH</string>
     <string name="sidebar_swap_split">换入分割</string>
     <string name="selection_copy">Copy</string>
     <string name="selection_select_word">Word</string>

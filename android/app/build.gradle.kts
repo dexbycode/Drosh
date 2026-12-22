@@ -118,13 +118,6 @@ android {
         buildConfigField("String", "GIT_SHA", "\"$gitShortSha\"")
     }
 
-    compileOptions {
-        // Required by :editor, which depends on sora-editor's TextMate module:
-        // it uses java.time APIs that do not exist below API 33, and this app
-        // supports API 26. Must stay in step with :editor's version.
-        isCoreLibraryDesugaringEnabled = true
-    }
-
     buildTypes {
         // Debug stays unshrunk: readable stack traces, fast iteration, and the
         // compose tooling, which reaches for classes by name.
@@ -223,7 +216,6 @@ gradle.taskGraph.whenReady {
 
 dependencies {
     // Must match :editor's coordinate — see the compileOptions comment there.
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Module dependencies — see AGENT.md data flow diagram (§149-163).
     implementation(project(":core"))
@@ -234,10 +226,8 @@ dependencies {
     implementation(project(":features:terminal"))
     implementation(project(":terminal"))
     implementation(project(":linux"))
-    implementation(project(":features:ssh"))
     implementation(project(":ui"))
     implementation(project(":theme"))
-    implementation(project(":features:editor"))
     implementation(libs.androidx.datastore.preferences)
 
     // AndroidX entry-point

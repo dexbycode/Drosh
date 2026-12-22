@@ -22,10 +22,6 @@ import dev.drosh.data.settings.DataStorePinLockRepository
 import dev.drosh.data.settings.FileBackgroundImageStore
 import dev.drosh.data.settings.TomlSettingsRepository
 import dev.drosh.data.settings.toml.TomlSettingsStore
-import dev.drosh.data.ssh.EncryptedSshCredentialVault
-import dev.drosh.data.ssh.RoomSshHostRepository
-import dev.drosh.data.ssh.RoomSshKeyRepository
-import dev.drosh.data.ssh.SshjSessionLauncher
 import dev.drosh.data.terminal.BootstrapObserver
 import dev.drosh.data.terminal.DataStorePaneLayoutRepository
 import dev.drosh.data.terminal.TerminalSubmitBlockCommandUseCase
@@ -51,10 +47,6 @@ import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.ThemeRepository
-import dev.drosh.domain.ssh.SshCredentialVault
-import dev.drosh.domain.ssh.SshHostRepository
-import dev.drosh.domain.ssh.SshKeyRepository
-import dev.drosh.domain.ssh.SshSessionLauncher
 import dev.drosh.domain.terminal.ObserveBootstrapUseCase
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.PaneLayoutRepository
@@ -126,30 +118,6 @@ abstract class BindingsModule {
     abstract fun bindSessionTelemetry(
         impl: SessionManagerAdapter,
     ): SessionTelemetry
-
-    @Binds
-    @Singleton
-    abstract fun bindSshHostRepository(
-        impl: RoomSshHostRepository,
-    ): SshHostRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindSshKeyRepository(
-        impl: RoomSshKeyRepository,
-    ): SshKeyRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindSshCredentialVault(
-        impl: EncryptedSshCredentialVault,
-    ): SshCredentialVault
-
-    @Binds
-    @Singleton
-    abstract fun bindSshSessionLauncher(
-        impl: SshjSessionLauncher,
-    ): SshSessionLauncher
 
     @Binds
     @Singleton
