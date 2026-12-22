@@ -3,7 +3,6 @@ package dev.drosh.terminal.session
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import dev.drosh.domain.terminal.ToolResult
 import dev.drosh.domain.block.ShellStateSource
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
 import dev.drosh.domain.settings.BackgroundImageStore
@@ -95,7 +94,7 @@ class TerminalSessionCoordinator(
      * engine's session and its pane were the same object; the two registries
      * coexist until that engine is gone.
      */
-    private val liveSessions: MutableMap<String, LiveSession> = LinkedHashMap()
+    private val liveSessions: MutableMap<String, TerminalSession> = LinkedHashMap()
 
     /**
      * Which session each slot is showing.
@@ -437,7 +436,7 @@ class TerminalSessionCoordinator(
     }
 
     /** Give one session the cursor the settings ask for. */
-    private fun applyEngineCursor(session: LiveSession) {
+    private fun applyEngineCursor(session: TerminalSession) {
         val handle = session.terminalHandle
         if (handle == 0L) return
         SessionBindings.setCursor(handle, engineCursorStyle, engineCursorBlink)
@@ -470,7 +469,7 @@ class TerminalSessionCoordinator(
     )
 
     /** Give one session the theme's colours. */
-    private fun applyEngineColors(session: LiveSession) {
+    private fun applyEngineColors(session: TerminalSession) {
         val handle = session.terminalHandle
         if (handle == 0L) return
         SessionBindings.setColors(handle, engineForeground, engineBackground, enginePalette)
@@ -483,7 +482,7 @@ class TerminalSessionCoordinator(
      * rather than a start-of-session one: a user who drops it to zero gets the
      * memory back on the session they are looking at, not on the next one.
      */
-    private fun applyEngineScrollback(session: LiveSession) {
+    private fun applyEngineScrollback(session: TerminalSession) {
         val handle = session.terminalHandle
         if (handle == 0L) return
         SessionBindings.setScrollback(handle, engineScrollbackLines)
@@ -1417,7 +1416,7 @@ class TerminalSessionCoordinator(
      * A pane is a view; the session behind it is what runs. The app asks
      * about the shell, and the shell belongs to the session.
      */
-    private fun TerminalEngine.shellSession(): ShellSession? = (this as? EnginePane)?.session
+    private fun TerminalEngine.shellSession(): ShellSession? = (this as? TerminalEmulator)?.session
 
     /**
      * The engine handle of the focused pane, or zero when there is none.
@@ -1426,11 +1425,11 @@ class TerminalSessionCoordinator(
      * Rust needs to reach that session's encoder and sticky state.
      */
     fun focusedKeyRowHandle(): Long =
-        (enginePanes[focusedPane.value] as? EnginePane)?.sessionHandle ?: 0L
+        (enginePanes[focusedPane.value] as? TerminalEmulator)?.sessionHandle ?: 0L
 
     /** Every engine pane's live handle, for a row-wide modifier reset. */
     fun keyRowHandles(): List<Long> = enginePanes.values
-        .mapNotNull { (it as? EnginePane)?.sessionHandle }
+        .mapNotNull { (it as? TerminalEmulator)?.sessionHandle }
         .filter { it != 0L }
 
     /** Write bytes to the focused pane, if it has one. */
@@ -1478,7 +1477,7 @@ class TerminalSessionCoordinator(
      * This is what the grid asks about a session that is not on screen: it is
      * alive, it is writing, and it has an output to preview.
      */
-    fun liveSession(persistentId: String): LiveSession? = liveSessions[persistentId]
+    fun liveSession(persistentId: String): TerminalSession? = liveSessions[persistentId]
 
     /**
      * Open a session: a grid and a process, running under this id.
@@ -1499,12 +1498,12 @@ class TerminalSessionCoordinator(
         rows: Int,
         cellWidth: Float,
         cellHeight: Float,
-    ): LiveSession? {
+    ): TerminalSession? {
         // One session per id: opening a session that is already open returns
         // the one that is running.
         liveSessions[persistentId]?.let { return it }
 
-        val session = LiveSession(persistentId = persistentId, name = name)
+        val session = TerminalSession(persistentId = persistentId, name = name)
         // The child's own name becomes the session's default display name once
         // the probe has read it. The listener goes on before the start: the
         // probe runs on a thread of the session's own and must not miss it.
@@ -1591,7 +1590,7 @@ class TerminalSessionCoordinator(
      * Called on the main thread, because the session table is main-thread
      * state; the probe posts here rather than applying in place.
      */
-    private fun applyProcessName(persistentId: String, session: LiveSession, processName: String) {
+    private fun applyProcessName(persistentId: String, session: TerminalSession, processName: String) {
         val entry = engineSessions.find { it.persistentId == persistentId }
         val currentName = entry?.name ?: session.name
         if (!isDefaultSessionName(currentName)) return
@@ -1693,7 +1692,7 @@ class TerminalSessionCoordinator(
      * The grid's list: the sessions that are running, whether or not one of
      * them is on screen.
      */
-    fun liveSessions(): List<LiveSession> = liveSessions.values.toList()
+    fun liveSessions(): List<TerminalSession> = liveSessions.values.toList()
 
     /**
      * Record a session as live.
@@ -1701,7 +1700,7 @@ class TerminalSessionCoordinator(
      * The session is created by whoever starts it — the host, for a session the
      * user opened — and comes here so the manager can find it again by id.
      */
-    fun registerLiveSession(session: LiveSession) {
+    fun registerLiveSession(session: TerminalSession) {
         liveSessions[session.persistentId] = session
         _sessionCount.value = liveSessions.size + engineSessions.size
     }
@@ -2337,7 +2336,7 @@ class TerminalSessionCoordinator(
      *
      * The one place a guest session's exec image is built, and the answer both
      * terminals use: the vendored path runs it on a Java PTY, and the engine's
-     * path runs the very same image through [LaunchSpec]. One command, two
+     * path runs the very same image through [CommandInvocation]. One command, two
      * terminals — a guest that behaved differently per terminal would be a
      * guest nobody could debug.
      *
@@ -2532,22 +2531,16 @@ export COLORTERM=truecolor
         idToIndex.clear()
     }
 
-    suspend fun executeCommand(
+    private suspend fun executeGuestCommand(
         command: String,
         timeoutSec: Long = 30L,
-        onOutput: suspend (String) -> Unit = {},
-    ): ToolResult = withContext(Dispatchers.IO) {
-        if (!ubuntuBootstrap.isInstalled) {
-            return@withContext ToolResult.Error("Ubuntu is not installed")
-        }
-
+    ): String? = withContext(Dispatchers.IO) {
+        if (!ubuntuBootstrap.isInstalled) return@withContext null
         val guestWd = guestWorkingDirectory()
-
         val cmd = guestLauncher().buildCommand(
             GuestSpec(workingDirectory = guestWd, shell = effectiveShellPath()),
             command,
         )
-
         try {
             val process = ProcessBuilder(cmd.argv)
                 .directory(File(cmd.cwd))
@@ -2562,39 +2555,21 @@ export COLORTERM=truecolor
                 }
                 .redirectErrorStream(true)
                 .start()
-
             val output = StringBuilder()
             process.inputStream.bufferedReader().use { reader ->
                 var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    val l = line!!
-                    output.appendLine(l)
-                    onOutput(l)
-                }
+                while (reader.readLine().also { line = it } != null) output.appendLine(line!!)
             }
-
-            val finished = process.waitFor(timeoutSec, TimeUnit.SECONDS)
-            if (!finished) {
+            if (!process.waitFor(timeoutSec, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                return@withContext ToolResult.Error(
-                    "Command timed out after ${timeoutSec}s: $command",
-                )
+                return@withContext null
             }
-
-            val exitCode = process.exitValue()
+            if (process.exitValue() != 0) return@withContext null
             val text = output.toString().trim()
-
-            return@withContext if (exitCode == 0) {
-                ToolResult.Success(
-                    if (text.isNotEmpty()) text else "(no output)",
-                )
-            } else {
-                ToolResult.Error(
-                    if (text.isNotEmpty()) text else "(no output)",
-                )
-            }
+            text.ifEmpty { "(no output)" }
         } catch (e: Exception) {
-            ToolResult.Error("Command execution failed: ${e.message}")
+            Log.w(TAG, "guest command failed: ${e.message}")
+            null
         }
     }
 
@@ -2637,9 +2612,8 @@ export COLORTERM=truecolor
      */
     suspend fun listGuestEntries(path: String): List<GuestEntry>? {
         val dir = path.trim().takeIf { it.startsWith("/") } ?: return null
-        val result = executeCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L)
-        if (result !is ToolResult.Success) return null
-        return result.output.lineSequence()
+        val output = executeGuestCommand("ls -1p -- ${shellQuote(dir)}", timeoutSec = 10L) ?: return null
+        return output.lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() && it != "./" && it != "../" }
             .map { line ->

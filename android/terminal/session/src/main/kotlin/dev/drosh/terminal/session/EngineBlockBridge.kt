@@ -50,7 +50,7 @@ class EngineBlockBridge(
             activeSessionId = sessionId
             blockRepository.setActiveSession(sessionId)
         }
-        val handle = (session as? LiveSession)?.terminalHandle ?: return
+        val handle = (session as? TerminalSession)?.terminalHandle ?: return
         val wire = SessionBindings.drainBlockEvents(handle)
         if (wire.isEmpty()) return
 
@@ -128,7 +128,7 @@ class EngineBlockBridge(
      * handle that a restart may have left queued.
      */
     fun reanchorEngine(session: ShellSession) {
-        val handle = (session as? LiveSession)?.terminalHandle ?: return
+        val handle = (session as? TerminalSession)?.terminalHandle ?: return
         SessionBindings.drainBlockEvents(handle)
         activeId = null
         styles.reset()

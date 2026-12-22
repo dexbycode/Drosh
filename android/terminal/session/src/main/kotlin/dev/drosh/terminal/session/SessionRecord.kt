@@ -32,11 +32,11 @@ class SessionRecord(
      * the pane that showed it: a session that is not on screen keeps running
      * and keeps its output, which is what its thumbnail is made of.
      */
-    var liveSession: LiveSession? = null,
+    var liveSession: TerminalSession? = null,
 ) {
     /**
      * The session behind the pane, or null when the pane has not been
      * registered yet.
      */
-    val session: LiveSession? get() = liveSession
+    val session: TerminalSession? get() = liveSession
 }

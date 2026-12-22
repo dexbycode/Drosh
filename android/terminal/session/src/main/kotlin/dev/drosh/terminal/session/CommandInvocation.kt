@@ -21,7 +21,7 @@ import dev.drosh.linux.GuestCommand
  * as the first argument — and proot would be handed its own name as an
  * argument, which is not a thing it understands.
  */
-data class LaunchSpec(
+data class CommandInvocation(
     /** The program to run; it becomes the argument vector's first entry. */
     val program: String,
     /** The arguments, without the program. */
@@ -38,7 +38,7 @@ data class LaunchSpec(
          * The environment arrives as `KEY=VALUE` strings and is split on the
          * first `=`, so a value may hold one of its own.
          */
-        fun from(command: GuestCommand): LaunchSpec = LaunchSpec(
+        fun from(command: GuestCommand): CommandInvocation = CommandInvocation(
             program = command.executable,
             // The executable is the argument vector's first entry already.
             args = command.argv.drop(1),

@@ -30,7 +30,7 @@ import dev.drosh.terminal.engine.surface.TerminalSurfaceView
  * both exist. The surface gets both because a resize has to reach the process
  * and a frame comes from the grid.
  */
-class EnginePane(context: Context) : TerminalEngine {
+class TerminalEmulator(context: Context) : TerminalEngine {
 
     /** The view, as the host sees it. */
     override val view: TerminalSurfaceView = TerminalSurfaceView(context)
@@ -43,7 +43,7 @@ class EnginePane(context: Context) : TerminalEngine {
      * one is on screen — which is what the grid's thumbnails are made of.
      */
     @Volatile
-    var session: LiveSession? = null
+    var session: TerminalSession? = null
         private set
 
     /**
@@ -156,7 +156,7 @@ class EnginePane(context: Context) : TerminalEngine {
      * running and keeps its output — so the grid can show it again later.
      */
     override fun showSession(session: RenderedSession) {
-        val shown = session as? LiveSession
+        val shown = session as? TerminalSession
         // The pane that was showing the old session stops being its listener:
         // the session keeps running and keeps producing output, but a pane
         // that is no longer showing it has no reason to draw.
@@ -218,7 +218,7 @@ class EnginePane(context: Context) : TerminalEngine {
             return false
         }
 
-        val opened = LiveSession(
+        val opened = TerminalSession(
             persistentId = persistentId.ifEmpty { "local" },
             name = sessionName,
         )
@@ -257,7 +257,7 @@ class EnginePane(context: Context) : TerminalEngine {
 
         // A bridged session: a grid that exists, with no process behind it. It
         // is a session like any other — the transport feeds it.
-        val bridged = LiveSession(
+        val bridged = TerminalSession(
             persistentId = persistentId.ifEmpty { "bridged" },
             name = sessionName,
         )
@@ -625,7 +625,7 @@ class EnginePane(context: Context) : TerminalEngine {
     }
 
     private companion object {
-        const val TAG = "EnginePane"
+        const val TAG = "TerminalEmulator"
         const val FIND_LIMIT = 200
 
         /** The grid a PTY starts with when the caller has not measured one. */

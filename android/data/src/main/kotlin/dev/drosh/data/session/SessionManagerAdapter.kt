@@ -15,7 +15,7 @@ import dev.drosh.domain.session.isGeneratedSessionName
 import dev.drosh.domain.session.isRuntimeProcessName
 import dev.drosh.terminal.engine.bench.RenderBench
 import dev.drosh.terminal.engine.diagnostics.EngineDiagnostics
-import dev.drosh.terminal.session.LiveSession
+import dev.drosh.terminal.session.TerminalSession
 import dev.drosh.terminal.session.SessionLifecycleListener
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import java.io.File
@@ -247,7 +247,7 @@ class SessionManagerAdapter @Inject constructor(
         )
     }
 
-    private data class LiveProcessRef(val id: String, val session: LiveSession)
+    private data class LiveProcessRef(val id: String, val session: TerminalSession)
 
     /**
      * System-wide CPU utilisation from the aggregate line of `/proc/stat`.

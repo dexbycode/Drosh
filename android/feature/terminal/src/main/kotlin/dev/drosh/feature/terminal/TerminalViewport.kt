@@ -29,7 +29,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.terminal.PaneSlot
-import dev.drosh.terminal.session.EnginePane
+import dev.drosh.terminal.session.TerminalEmulator
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -158,7 +158,7 @@ fun TerminalSurfaceHost(
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusedPane by terminalManager.focusedPane.collectAsStateWithLifecycle()
 
-    val pane = remember { EnginePane(context) }
+    val pane = remember { TerminalEmulator(context) }
 
     // A tap on this pane moves the app's focus to it. The manager owns which
     // pane is active, and without this a second pane could never take the

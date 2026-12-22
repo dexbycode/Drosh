@@ -30,17 +30,6 @@ import java.util.Locale
  * factory. Resources carry the language; the context stays the activity.
  */
 /**
- * The hosting activity.
- *
- * Provided separately from [LocalContext] because [ProvideLocale] replaces the
- * context with a localized wrapper, and anything casting the ambient context
- * to an Activity would break on that wrapper.
- */
-val LocalDroshActivity = compositionLocalOf<Activity> {
-    error("No activity provided; wrap the tree in the activity's setContent.")
-}
-
-/**
  * Applies [languageTag] to the subtree. An empty tag means "follow the system",
  * where the activity's own context is already correct and is used unchanged.
  */

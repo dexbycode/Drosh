@@ -64,8 +64,8 @@ import dev.drosh.feature.terminal.topbar.TerminalTool
 import dev.drosh.feature.terminal.topbar.TerminalTopBar
 import dev.drosh.feature.terminal.topbar.rememberTerminalSnapshot
 import dev.drosh.terminal.engine.ffi.SearchBindings
-import dev.drosh.terminal.session.LiveSession
-import dev.drosh.terminal.session.EnginePane
+import dev.drosh.terminal.session.TerminalSession
+import dev.drosh.terminal.session.TerminalEmulator
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.designsystem.theme.DroshError
 import dev.drosh.designsystem.theme.DroshPrimary
@@ -592,12 +592,12 @@ internal fun ReadyScreen(
      * searches.
      *
      * The engine's session owns the grid and its scrollback, and the engine's
-     * own text of both is what [LiveSession.search] scans. The manager hands
+     * own text of both is what [TerminalSession.search] scans. The manager hands
      * out panes, so the session is reached through the focused one and asked
      * for at the moment it is needed — a session resolved once would keep
      * answering for a terminal that is no longer on screen.
      */
-    fun focusedSession(): LiveSession? = (terminalManager.focusedTerminal() as? EnginePane)?.session
+    fun focusedSession(): TerminalSession? = (terminalManager.focusedTerminal() as? TerminalEmulator)?.session
 
     /**
      * The find matches, for whichever pane they were scanned against.
