@@ -45,13 +45,13 @@ abstract class DroshDatabase : RoomDatabase() {
          * **Update this whenever the schema changes — not when the version does.**
          * Verified by exporting two snapshots over identical entities: the hash was
          * the same, so Room derives it from the schema alone. Only a schema change
-         * invalidates it. The value here is the one in 7.json, and 5.json holds the
+         * invalidates it. The value here is the one in 8.json, and 5.json holds the
          * previous one for the schema without tool-call arguments.
          *
          * CI diffs the exported `data/schemas/` snapshot against the committed one,
          * so a missed update is a red build rather than a crash on every install.
          */
-        const val IDENTITY_HASH = "8a0654f1e81d8dd0d370e5cffc3d0ff5"
+        const val IDENTITY_HASH = "d09f0d241838846410a661d6027fcda2"
 
         /**
          * The identity hash for the version-3 schema — everything except agent

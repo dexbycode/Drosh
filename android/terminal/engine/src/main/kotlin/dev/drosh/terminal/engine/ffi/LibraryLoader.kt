@@ -19,13 +19,16 @@ package dev.drosh.terminal.engine.ffi
  */
 object LibraryLoader {
 
-    /** The application context, for the component store. Set at startup. */
+    /** The application context, for the component loader. Set at startup. */
     @Volatile
     var appContext: android.content.Context? = null
 
-    /** The component store, created from the context on first use. */
+    /**
+     * Loads the engine libraries through the component store, when the app
+     * wires one in. Without it the bundled APK copies are loaded directly.
+     */
     @Volatile
-    var store: dev.drosh.data.update.ComponentStore? = null
+    var componentLoader: ((android.content.Context) -> Boolean)? = null
 
     /** True once both libraries are loaded and the entry points are bound. */
     @Volatile
@@ -47,10 +50,15 @@ object LibraryLoader {
         failure?.let { return false }
 
         val context = appContext
-        return if (context != null) {
-            val componentStore = store ?: dev.drosh.data.update.ComponentStore(context)
-                .also { store = it }
-            dev.drosh.data.update.ComponentLoader.load(context, componentStore)
+        val loader = componentLoader
+        return if (context != null && loader != null) {
+            val ok = loader(context)
+            if (ok) {
+                loaded = true
+            } else {
+                failure = "the component loader reported a failure"
+            }
+            ok
         } else {
             // No context yet — fall back to the bundled copy so the terminal
             // still opens. The component store is not consulted.

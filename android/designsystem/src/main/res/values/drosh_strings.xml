@@ -271,7 +271,6 @@
     <string name="action_swap_panes">Swap panes</string>
     <string name="action_system_bring_back">Bring pane back</string>
     <string name="action_system_float">Float over other apps</string>
-no terminal session needed.</string>
     <string name="sidebar_clear_count">clear %1$d</string>
     <string name="sidebar_empty_sessions">No open sessions</string>
     <string name="sidebar_ended">ENDED</string>

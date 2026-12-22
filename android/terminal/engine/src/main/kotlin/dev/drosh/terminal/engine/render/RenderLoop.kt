@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.util.Log
 import android.view.Surface
+import dev.drosh.terminal.engine.ffi.FontBindings
 import dev.drosh.terminal.engine.ffi.RendererBindings
 import dev.drosh.terminal.engine.render.RenderCommand
 import dev.drosh.terminal.engine.render.TerminalRenderLoop

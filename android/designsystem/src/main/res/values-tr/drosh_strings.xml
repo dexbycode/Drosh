@@ -246,7 +246,6 @@
     <string name="action_swap_panes">Panelleri değiştir</string>
     <string name="action_system_bring_back">Pane\'yi geri getir</string>
     <string name="action_system_float">Diğer uygulamaların üzerinde yüz</string>
-terminal session açmana gerek yok.</string>
     <string name="sidebar_clear_count">%1$d tanesini temizle</string>
     <string name="sidebar_empty_sessions">Açık oturum yok</string>
     <string name="sidebar_ended">BİTTİ</string>
