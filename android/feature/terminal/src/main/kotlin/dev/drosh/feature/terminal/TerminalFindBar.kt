@@ -36,13 +36,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.drosh.feature.terminal.R
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurfaceVariant
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.DroshIcons
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.DroshIcons
 
 /**
  * The terminal's find bar: a query, where it is, and a way out.

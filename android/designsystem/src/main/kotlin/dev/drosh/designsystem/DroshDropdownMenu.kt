@@ -1,4 +1,4 @@
-package dev.drosh.ui
+package dev.drosh.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,11 +24,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshOutline
-import dev.drosh.ui.theme.DroshSurfaceVariant
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshOutline
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextSecondary
 
 enum class DroshMenuItemStyle { Default, Destructive }
 

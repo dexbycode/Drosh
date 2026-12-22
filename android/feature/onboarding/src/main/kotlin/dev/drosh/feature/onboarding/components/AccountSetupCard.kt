@@ -37,16 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.drosh.domain.terminal.SetupAccountProblem
 import dev.drosh.domain.terminal.SetupPreferences
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
 
 /**
  * The only input onboarding asks for: the account inside the Ubuntu guest.

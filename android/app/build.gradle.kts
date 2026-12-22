@@ -230,7 +230,7 @@ dependencies {
     implementation(project(":terminal:engine"))
     implementation(project(":terminal:session"))
     implementation(project(":linux"))
-    implementation(project(":ui"))
+    implementation(project(":designsystem"))
     implementation(libs.androidx.datastore.preferences)
 
     // AndroidX entry-point

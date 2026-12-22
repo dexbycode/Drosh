@@ -40,9 +40,9 @@ include(":terminal:session")
 // The Linux guest: rootfs, bootstrap, archive, and the launcher that execs a
 // shell inside it. See docs/ARCHITECTURE.md §1.
 include(":linux")
-include(":ui")
+include(":designsystem")
 // Native code editor (Rosemoe/sora-editor). Its own module so the LGPL-2.1
-// surface stays isolated and :ui keeps its "no :terminal" rule.
+// surface stays isolated and :designsystem keeps its "no :terminal" rule.
 
 // Convention plugins — included as a composite build so its plugin ids
 // (e.g. `dev.drosh.android.library`) are visible to all subprojects.

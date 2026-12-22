@@ -11,7 +11,7 @@ android {
 dependencies {
     api(project(":domain"))
     implementation(project(":core"))
-    implementation(project(":ui"))
+    implementation(project(":designsystem"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

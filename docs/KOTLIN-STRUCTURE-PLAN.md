@@ -131,6 +131,14 @@ paths updated, `internalRules` was removed from `build.gradle.kts`, and the CI
 jniLibs destination now points at `android/terminal/engine/src/main/jniLibs`.
 Gradle compile/tests for P1–P5 are still pending.
 
+P6 (feature extraction) is executed as five stacked branches:
+`refactor/feature-settings`, `refactor/feature-onboarding`,
+`refactor/feature-lock`, `refactor/feature-terminal`, `refactor/designsystem`.
+SettingsSegmented is in `:designsystem/components`, ActionButton is its own
+file, `DeviceBadge`/`DeviceIdentityViewModel` moved into `:feature:settings/device`
+so `:designsystem` holds no `*Screen`/`*ViewModel`, and shared resources
+(R, strings, fonts) stay in `:designsystem` as the resource owner.
+
 ---
 
 ## 1. Decisions (locked)

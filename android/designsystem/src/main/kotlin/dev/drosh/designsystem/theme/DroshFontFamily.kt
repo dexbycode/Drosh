@@ -1,11 +1,11 @@
-package dev.drosh.ui.theme
+package dev.drosh.designsystem.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import dev.drosh.ui.R
+import dev.drosh.designsystem.R
 
 /**
  * The fonts for one pack, as Compose families plus the raw resource the
@@ -126,7 +126,7 @@ object DroshFonts {
  * ```
  *
  * Defaults to Geist so a preview, a test, or any screen rendered outside
- * [dev.drosh.ui.theme.DroshAppTheme] still draws in a real bundled font rather
+ * [dev.drosh.designsystem.theme.DroshAppTheme] still draws in a real bundled font rather
  * than the platform default.
  */
 val LocalFontSet = staticCompositionLocalOf { DroshFonts.Geist }

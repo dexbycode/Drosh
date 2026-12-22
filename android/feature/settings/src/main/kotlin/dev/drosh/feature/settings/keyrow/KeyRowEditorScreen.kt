@@ -48,14 +48,14 @@ import dev.drosh.domain.input.keyrow.KeyModifiers
 import dev.drosh.domain.input.keyrow.KeyRowCatalog
 import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeySpec
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurfaceHigh
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.input.ModifierKeyRow
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurfaceHigh
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.input.ModifierKeyRow
 import dev.drosh.feature.settings.SettingsCategoryScreen
 import kotlin.math.roundToInt
 

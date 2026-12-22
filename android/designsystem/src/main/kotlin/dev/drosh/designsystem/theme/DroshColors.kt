@@ -1,4 +1,4 @@
-package dev.drosh.ui.theme
+package dev.drosh.designsystem.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable

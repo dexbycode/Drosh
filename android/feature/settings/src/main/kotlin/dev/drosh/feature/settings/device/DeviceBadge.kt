@@ -1,4 +1,4 @@
-package dev.drosh.ui.session
+package dev.drosh.feature.settings.device
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import dev.drosh.ui.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshPrimary
 
 /**
  * The device in the circle: its product image once one has been looked up and

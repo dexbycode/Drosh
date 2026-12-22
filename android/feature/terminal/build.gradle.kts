@@ -24,7 +24,7 @@ dependencies {
     api(project(":linux"))
 
     // Shared Compose screens and components the terminal composes.
-    implementation(project(":ui"))
+    implementation(project(":designsystem"))
     implementation(project(":core"))
 
     implementation(libs.androidx.activity.compose)

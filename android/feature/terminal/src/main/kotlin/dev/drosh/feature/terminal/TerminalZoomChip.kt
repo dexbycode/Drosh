@@ -23,9 +23,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.ui.theme.DroshOutline
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshText
+import dev.drosh.designsystem.theme.DroshOutline
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshText
 import java.util.Locale
 
 /**

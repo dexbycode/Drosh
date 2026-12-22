@@ -38,16 +38,16 @@ import dev.drosh.domain.UrlDetector
 import dev.drosh.domain.UrlDetector.UrlMatch
 import dev.drosh.domain.block.Block
 import dev.drosh.domain.block.BlockState
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.DroshDropdownMenu
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.DroshMenuItem
-import dev.drosh.ui.DroshMenuItemStyle
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.DroshDropdownMenu
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.DroshMenuItem
+import dev.drosh.designsystem.DroshMenuItemStyle
 
 @Composable
 fun PromptBlock(

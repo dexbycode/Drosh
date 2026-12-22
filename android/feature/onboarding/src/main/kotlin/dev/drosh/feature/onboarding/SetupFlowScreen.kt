@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.terminal.BootstrapStep
-import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshBackground
 import dev.drosh.feature.onboarding.components.WormPageIndicator
 
 /**

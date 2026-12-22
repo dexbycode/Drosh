@@ -67,19 +67,19 @@ import dev.drosh.terminal.engine.ffi.SearchBindings
 import dev.drosh.terminal.session.GhosttySession
 import dev.drosh.terminal.session.GhosttyTerminal
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.LocalDroshActivity
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.LocalDroshActivity
 import dev.drosh.feature.terminal.block.BlockEngineViewModel
 import dev.drosh.feature.terminal.browser.WebViewSheet
-import dev.drosh.ui.input.ModifierKeyRow
+import dev.drosh.designsystem.input.ModifierKeyRow
 import dev.drosh.feature.terminal.input.InputBarViewModel
-import dev.drosh.ui.keyboard.droshImePadding
-import dev.drosh.ui.keyboard.droshNavigationBarPadding
+import dev.drosh.designsystem.keyboard.droshImePadding
+import dev.drosh.designsystem.keyboard.droshNavigationBarPadding
 import dev.drosh.feature.terminal.pane.PaneLayoutViewModel
 import dev.drosh.feature.terminal.pane.SplitPaneHost
 import dev.drosh.feature.terminal.sessions.ProcessesSheet
@@ -259,7 +259,7 @@ internal fun ReadyScreen(
             if (!appOnScreen && bellActivity != null) {
                 val name = terminalManager.focusedTerminal()?.sessionName
                     ?.takeIf { it.isNotBlank() }
-                    ?: bellActivity.getString(dev.drosh.ui.R.string.app_name)
+                    ?: bellActivity.getString(dev.drosh.designsystem.R.string.app_name)
                 TerminalBell.notify(bellActivity, name)
             }
         }
@@ -1696,7 +1696,7 @@ internal fun ReadyScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(dev.drosh.ui.R.string.terminal_veil_hint),
+                    text = stringResource(dev.drosh.designsystem.R.string.terminal_veil_hint),
                     color = Color(0xFF6E7078),
                     fontFamily = LocalFontSet.current.sans,
                     fontSize = 13.sp,

@@ -10,7 +10,7 @@ android {
 
 dependencies {
     api(project(":domain"))
-    implementation(project(":ui"))
+    implementation(project(":designsystem"))
 
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)

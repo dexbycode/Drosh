@@ -27,10 +27,10 @@ import dev.drosh.domain.terminal.BootstrapProgress
 import dev.drosh.domain.terminal.BootstrapStep
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.domain.terminal.StepState
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.R
 import dev.drosh.feature.onboarding.components.LiveLogCard
 import dev.drosh.feature.onboarding.components.RootfsDownloadIndicator
 import dev.drosh.feature.onboarding.components.SetupHeader

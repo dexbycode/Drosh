@@ -62,17 +62,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.DroshTile
-import dev.drosh.ui.theme.DroshTilePressed
-import dev.drosh.ui.theme.DroshTileSelected
-import dev.drosh.ui.theme.DroshTrack
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshTile
+import dev.drosh.designsystem.theme.DroshTilePressed
+import dev.drosh.designsystem.theme.DroshTileSelected
+import dev.drosh.designsystem.theme.DroshTrack
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
 
 /**
  * Settings, built as a flat list of tiles on the page — no card behind them,
@@ -647,7 +647,7 @@ fun SettingsChevron(modifier: Modifier = Modifier) {
 @Composable
 fun SettingsCheck(modifier: Modifier = Modifier) {
     Icon(
-        imageVector = dev.drosh.ui.DroshIcons.Check,
+        imageVector = dev.drosh.designsystem.DroshIcons.Check,
         contentDescription = null,
         tint = DroshPrimary,
         modifier = modifier.size(18.dp),

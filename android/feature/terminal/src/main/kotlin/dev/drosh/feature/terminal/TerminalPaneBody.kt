@@ -36,7 +36,7 @@ import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.terminal.PaneSlot
 import dev.drosh.feature.terminal.R
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshBackground
 import dev.drosh.feature.terminal.block.BlockEngineViewModel
 import dev.drosh.feature.terminal.block.BlockScreen
 import dev.drosh.feature.terminal.input.InputBarViewModel

@@ -34,12 +34,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.session.SessionProcessInfo
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurfaceHigh
-import dev.drosh.ui.theme.DroshSurfaceVariant
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurfaceHigh
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.R
 
 /**
  * Bottom sheet listing the open sessions' processes. The data is the

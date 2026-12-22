@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.drosh.domain.terminal.StepState
-import dev.drosh.ui.R
+import dev.drosh.designsystem.R
 import dev.drosh.feature.onboarding.theme.SetupPalette
 
 /**

@@ -1,4 +1,4 @@
-package dev.drosh.ui.input
+package dev.drosh.designsystem.input
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -26,9 +26,9 @@ import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.input.keyrow.KeySpec
 import dev.drosh.domain.input.keyrow.StickyState
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshSurfaceLow
-import dev.drosh.ui.theme.KeyRowTokens
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshSurfaceLow
+import dev.drosh.designsystem.theme.KeyRowTokens
 
 /**
  * The read-only live modifier row.

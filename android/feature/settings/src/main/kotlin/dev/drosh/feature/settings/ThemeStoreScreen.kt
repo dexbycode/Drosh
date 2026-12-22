@@ -53,16 +53,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.settings.DroshTheme
 import dev.drosh.domain.settings.ThemeIndexEntry
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshOutline
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.DroshTile
-import dev.drosh.ui.theme.DroshTrack
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshOutline
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshTile
+import dev.drosh.designsystem.theme.DroshTrack
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
 
 /**
  * The Drosh store: a shelf, not a list.

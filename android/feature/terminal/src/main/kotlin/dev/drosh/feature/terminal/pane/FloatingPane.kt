@@ -42,12 +42,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.drosh.domain.terminal.NormalizedRect
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshSurfaceHigh
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.DroshIcons
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshSurfaceHigh
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.DroshIcons
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

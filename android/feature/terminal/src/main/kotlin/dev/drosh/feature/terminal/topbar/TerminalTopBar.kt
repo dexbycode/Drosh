@@ -71,14 +71,14 @@ import dev.drosh.feature.terminal.R
 import dev.drosh.terminal.session.TOP_BAR_REVEAL_MILLIS
 import dev.drosh.terminal.session.topBarCanHide
 import dev.drosh.terminal.session.topBarHidden
-import dev.drosh.ui.theme.DroshOutline
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshSurfaceHigh
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.DroshTile
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.DroshIcons
+import dev.drosh.designsystem.theme.DroshOutline
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshSurfaceHigh
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshTile
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.DroshIcons
 import dev.drosh.feature.terminal.sessions.SessionSwitcherViewModel
 import kotlinx.coroutines.delay
 

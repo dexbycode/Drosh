@@ -107,7 +107,7 @@ internal fun SetupFailure(
                 onClick = onRetry,
                 modifier = Modifier.padding(top = 16.dp),
             ) {
-                Text(stringResource(dev.drosh.ui.R.string.action_retry))
+                Text(stringResource(dev.drosh.designsystem.R.string.action_retry))
             }
         }
     }

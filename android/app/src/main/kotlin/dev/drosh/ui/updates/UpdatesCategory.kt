@@ -182,7 +182,7 @@ fun UpdatesCategory(
 
     // The words come from the UI module's resources; the ids stay here, where
     // the engine's own types are.
-    val bundled = context.getString(dev.drosh.ui.R.string.updates_bundled)
+    val bundled = context.getString(dev.drosh.designsystem.R.string.updates_bundled)
     val rows = ComponentId.entries.map { id ->
         val installed = viewModel.installed(id)
         val release = latest[id]

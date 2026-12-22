@@ -59,13 +59,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.drosh.core.copyToClipboard
 import dev.drosh.core.shareText
 import dev.drosh.core.toast
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.DroshDropdownMenu
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.DroshMenuItem
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.DroshDropdownMenu
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.DroshMenuItem
 import kotlinx.coroutines.launch
 
 /** Snapping points for the sheet, as a fraction of screen height. */

@@ -10,8 +10,8 @@ import androidx.compose.ui.res.stringResource
 import dev.drosh.domain.font.TerminalFontCatalog
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.ThemeMode
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
 
 /**
  * The app's own half: how it looks, what it speaks, and where its data lives.

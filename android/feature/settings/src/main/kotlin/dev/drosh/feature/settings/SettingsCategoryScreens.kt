@@ -40,10 +40,10 @@ import dev.drosh.domain.settings.PinLockRepository
 import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.terminal.TerminalZoom
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.LocalDroshActivity
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.LocalDroshActivity
+import dev.drosh.designsystem.R
 import java.util.Locale
 import kotlinx.coroutines.launch
 

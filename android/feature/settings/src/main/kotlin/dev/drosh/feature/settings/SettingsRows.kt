@@ -50,14 +50,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import dev.drosh.ui.theme.DroshOutline
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTile
-import dev.drosh.ui.theme.DroshTileSelected
-import dev.drosh.ui.theme.DroshTrack
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshOutline
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTile
+import dev.drosh.designsystem.theme.DroshTileSelected
+import dev.drosh.designsystem.theme.DroshTrack
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
 
 /**
  * Rows the settings screen grew when the settings did.

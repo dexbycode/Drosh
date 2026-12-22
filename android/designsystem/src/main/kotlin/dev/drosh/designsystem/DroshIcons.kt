@@ -1,4 +1,4 @@
-package dev.drosh.ui
+package dev.drosh.designsystem
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType

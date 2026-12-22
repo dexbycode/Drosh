@@ -49,16 +49,16 @@ import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalSettings
 import dev.drosh.terminal.session.GuestEntry
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.DroshTrack
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
-import dev.drosh.ui.components.SettingsSegmented
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshTrack
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
+import dev.drosh.designsystem.components.SettingsSegmented
 import kotlinx.coroutines.launch
 
 /**

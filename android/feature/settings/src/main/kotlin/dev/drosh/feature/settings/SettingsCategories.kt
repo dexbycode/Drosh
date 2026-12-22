@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.drosh.domain.settings.DroshSettings
-import dev.drosh.ui.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshBackground
 
 val GROUP_GAP = 18.dp
 

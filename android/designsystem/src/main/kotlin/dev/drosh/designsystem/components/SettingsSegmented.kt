@@ -1,4 +1,4 @@
-package dev.drosh.ui.components
+package dev.drosh.designsystem.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -23,10 +23,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.DroshTrack
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshTrack
 
 /**
  * Pill segmented control. The chosen segment is a solid light pill with dark

@@ -3,20 +3,20 @@ package dev.drosh.feature.onboarding.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshOnPrimary
-import dev.drosh.ui.theme.DroshOutline
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSuccess
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshSurfaceVariant
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextDisabled
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.DroshTextSecondary
-import dev.drosh.ui.theme.DroshWarning
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshOnPrimary
+import dev.drosh.designsystem.theme.DroshOutline
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSuccess
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextDisabled
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.theme.DroshWarning
 
 /**
  * Setup-screen design tokens — now delegates to the shared `:theme`

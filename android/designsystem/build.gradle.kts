@@ -14,7 +14,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.drosh.ui"
+    namespace = "dev.drosh.designsystem"
 
     defaultConfig {
         // Coil needs network security config for theme store previews — fine on Android.

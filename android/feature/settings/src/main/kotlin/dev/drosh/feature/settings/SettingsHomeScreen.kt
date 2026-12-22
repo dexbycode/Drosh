@@ -25,11 +25,11 @@ import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.R
-import dev.drosh.ui.session.DeviceBadge
-import dev.drosh.ui.session.DeviceIdentityViewModel
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.R
+import dev.drosh.feature.settings.device.DeviceBadge
+import dev.drosh.feature.settings.device.DeviceIdentityViewModel
 
 /** Content clearance for the system bar, without insetting the background. */
 @Composable

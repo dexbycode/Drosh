@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.drosh.domain.terminal.BootstrapError
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.R
 import dev.drosh.feature.onboarding.components.RecoveryActions
 import dev.drosh.feature.onboarding.components.RecoveryFailureBadge
 import dev.drosh.feature.onboarding.components.RecoveryLogPeek

@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.drosh.domain.terminal.DistroManifest
 import dev.drosh.domain.terminal.SetupPreferences
-import dev.drosh.ui.theme.DroshBackground
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.R
 import dev.drosh.feature.onboarding.components.AccountSetupCard
 import dev.drosh.feature.onboarding.components.DistroPicker
 import dev.drosh.feature.onboarding.components.PillButtonFull

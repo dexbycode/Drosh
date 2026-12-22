@@ -24,9 +24,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.R
 
 @Composable
 fun WormPageIndicator(

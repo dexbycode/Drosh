@@ -41,19 +41,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import dev.drosh.ui.theme.DroshBorderSubtle
-import dev.drosh.ui.theme.DroshError
-import dev.drosh.ui.theme.DroshPrimary
-import dev.drosh.ui.theme.DroshSurface
-import dev.drosh.ui.theme.DroshSurfaceHigh
-import dev.drosh.ui.theme.DroshSurfaceVariant
-import dev.drosh.ui.theme.DroshText
-import dev.drosh.ui.theme.DroshTextMuted
-import dev.drosh.ui.DroshDropdownMenu
-import dev.drosh.ui.DroshIcons
-import dev.drosh.ui.DroshMenuItem
-import dev.drosh.ui.DroshMenuItemStyle
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.DroshBorderSubtle
+import dev.drosh.designsystem.theme.DroshError
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurface
+import dev.drosh.designsystem.theme.DroshSurfaceHigh
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextMuted
+import dev.drosh.designsystem.DroshDropdownMenu
+import dev.drosh.designsystem.DroshIcons
+import dev.drosh.designsystem.DroshMenuItem
+import dev.drosh.designsystem.DroshMenuItemStyle
+import dev.drosh.designsystem.R
 
 /**
  * The screen's chrome: header, empty state, split pieces and the floating bar.

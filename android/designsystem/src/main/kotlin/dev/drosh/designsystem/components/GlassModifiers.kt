@@ -1,4 +1,4 @@
-package dev.drosh.ui.components
+package dev.drosh.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.drosh.ui.theme.DroshSurfaceLow
-import dev.drosh.ui.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshSurfaceLow
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
 
 /**
  * The light on the glass edge, as (position, alpha) along the top-left -> bottom-right

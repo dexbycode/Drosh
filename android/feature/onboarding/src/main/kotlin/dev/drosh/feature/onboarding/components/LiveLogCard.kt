@@ -43,8 +43,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.drosh.ui.theme.LocalFontSet
-import dev.drosh.ui.R
+import dev.drosh.designsystem.theme.LocalFontSet
+import dev.drosh.designsystem.R
 import dev.drosh.feature.onboarding.theme.SetupPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

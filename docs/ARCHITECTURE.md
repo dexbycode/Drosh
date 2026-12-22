@@ -16,8 +16,11 @@ enforced present and the plan is the direction.
 | `:linux` | rootfs, bootstrap, chroot, guest launcher, rootfs archive | sessions, engine, UI, data |
 | `:terminal:engine` | JNI bindings (ffi), render loop, protocol, input encoding, surface view, engine callbacks | sessions, linux, data, UI, Compose |
 | `:terminal:session` | session lifecycle, panes, blocks, shell integration, guest commands | Compose, data, UI, app |
-| `:ui` | Compose design system, app theme and font resources, plus the terminal, settings, onboarding, lock and backup screens | `:terminal:*`, `:feature:*` |
-| `:feature:terminal` | terminal feature: route, input bar, panes, session grid, sheets | `:data`, `:app` |
+| `:designsystem` | Compose components, glass, icons, menus, app theme, font/locale resources, IME/window interop | `:terminal:*`, `:feature:*`, screens, ViewModels |
+| `:feature:terminal` | terminal route, find bar, selection, topbar, session grid, panes, block mode, input bar, browser sheet | `:data`, `:app` |
+| `:feature:settings` | settings home/categories, theme/font stores, language, key-row editor, updates/backup UI | `:terminal:*`, `:linux`, `:data`, `:app`, other features |
+| `:feature:onboarding` | setup flow, recovery, splash, distro picker, onboarding components | `:terminal:*`, `:data`, `:app`, other features |
+| `:feature:lock` | PIN entry screen and its state | `:terminal:*`, `:linux`, `:data`, `:app`, other features |
 
 `native/` is a separate Cargo crate (VT core, renderer, JNI exports), not a
 Gradle module. Its JNI symbol names and Kotlin `external` declarations must
@@ -27,20 +30,25 @@ Known debt, recorded as ratchet entries in `android/build.gradle.kts`:
 
 - `:data` imports `:terminal:engine` and `:terminal:session` and depends on
   `:linux`.
-- The engine/session boundary is a module boundary; `internalRules` is gone.
+- `:designsystem` still carries the R/string/font resources every feature
+  imports; there is no separate resources module.
 
 ## 2. Dependency graph
 
 ```
-:app ──► :core :domain :data :terminal:engine :terminal:session :linux :ui :feature:terminal
-:feature:terminal ──► :domain :terminal:engine :terminal:session :linux :ui :core
-:terminal:session ──► :domain :terminal:engine :linux
-:terminal:engine ──► :domain
-:linux    ──► :domain
-:data     ──► :domain :core :terminal:engine :terminal:session :linux
-:ui       ──► :domain :core
-:core     ──► (nothing)
-:domain   ──► (nothing)
+:app ──► :core :domain :data :terminal:engine :terminal:session :linux :designsystem
+         :feature:terminal :feature:settings :feature:onboarding :feature:lock
+:feature:terminal   ──► :domain :terminal:engine :terminal:session :linux :designsystem :core
+:feature:settings   ──► :domain :designsystem :core
+:feature:onboarding ──► :domain :designsystem :core :linux
+:feature:lock       ──► :domain :designsystem
+:terminal:session   ──► :domain :terminal:engine :linux
+:terminal:engine    ──► :domain
+:linux              ──► :domain
+:data               ──► :domain :core :terminal:engine :terminal:session :linux
+:designsystem       ──► :domain :core
+:core               ──► (nothing)
+:domain             ──► (nothing)
 ```
 
 ## 3. Enforced boundaries

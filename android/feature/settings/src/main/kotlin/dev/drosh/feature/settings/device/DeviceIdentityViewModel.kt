@@ -1,4 +1,4 @@
-package dev.drosh.ui.session
+package dev.drosh.feature.settings.device
 
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
