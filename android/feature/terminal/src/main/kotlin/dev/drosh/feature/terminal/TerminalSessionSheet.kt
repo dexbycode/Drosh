@@ -58,7 +58,7 @@ import dev.drosh.ui.theme.DroshTextSecondary
 import dev.drosh.ui.theme.DroshTrack
 import dev.drosh.ui.DroshIcons
 import dev.drosh.ui.R
-import dev.drosh.ui.settings.SettingsSegmented
+import dev.drosh.ui.components.SettingsSegmented
 import kotlinx.coroutines.launch
 
 /**

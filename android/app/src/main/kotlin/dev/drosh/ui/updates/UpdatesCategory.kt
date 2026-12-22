@@ -186,7 +186,7 @@ fun UpdatesCategory(
     val rows = ComponentId.entries.map { id ->
         val installed = viewModel.installed(id)
         val release = latest[id]
-        dev.drosh.ui.settings.UpdateUiRow(
+        dev.drosh.feature.settings.UpdateUiRow(
             id = id.name,
             title = componentTitle(id),
             installed = installed?.let { "${it.version} · ${it.source.name.lowercase()}" } ?: bundled,
@@ -196,9 +196,9 @@ fun UpdatesCategory(
         )
     }
 
-    dev.drosh.ui.settings.UpdatesScreen(
+    dev.drosh.feature.settings.UpdatesScreen(
         onBack = onBack,
-        state = dev.drosh.ui.settings.UpdatesUiState(
+        state = dev.drosh.feature.settings.UpdatesUiState(
             channel = channel.key,
             status = status,
             busyId = busy?.name,

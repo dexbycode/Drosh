@@ -120,6 +120,12 @@ val boundaryRules =
         "ui|dev.drosh.terminal|0",
         "ui|dev.drosh.terminal.engine|0",
         "ui|dev.drosh.feature.terminal|0",
+        // :feature:settings sits on the design system; it never reaches the terminal, guest or app.
+        "feature/settings|dev.drosh.terminal|0",
+        "feature/settings|dev.drosh.linux|0",
+        "feature/settings|dev.drosh.data|0",
+        "feature/settings|dev.drosh.app|0",
+        "feature/settings|dev.drosh.feature.terminal|0",
         // Known debt — must reach 0. `data -> terminal` clears in P3, `ssh` in P5.
         // It was 22 before the guest moved to its own module: the nine imports of
         // the rootfs, the bootstrap and the archive were part of it.

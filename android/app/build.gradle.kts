@@ -224,6 +224,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":feature:terminal"))
+    implementation(project(":feature:settings"))
     implementation(project(":terminal:engine"))
     implementation(project(":terminal:session"))
     implementation(project(":linux"))
