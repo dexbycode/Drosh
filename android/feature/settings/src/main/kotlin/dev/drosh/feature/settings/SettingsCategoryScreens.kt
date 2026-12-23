@@ -1,5 +1,7 @@
 package dev.drosh.feature.settings
 
+import dev.drosh.designsystem.components.SettingsSegmented
+
 import dev.drosh.feature.settings.language.WorkingDirectoryRow
 import dev.drosh.feature.settings.language.ShellLocaleSheet
 import dev.drosh.feature.settings.language.LanguagePickerSheet

@@ -1,5 +1,7 @@
 package dev.drosh.feature.settings
 
+import dev.drosh.designsystem.components.SettingsSegmented
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable

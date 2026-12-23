@@ -1,5 +1,7 @@
 package dev.drosh.feature.settings.updates
 
+import dev.drosh.designsystem.components.SettingsSegmented
+
 import dev.drosh.feature.settings.GROUP_GAP
 import dev.drosh.feature.settings.SettingsCategoryScreen
 import dev.drosh.feature.settings.SettingsGroupColumn
