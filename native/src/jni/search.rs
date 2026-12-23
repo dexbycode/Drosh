@@ -9,7 +9,7 @@ use crate::session::Session;
 
 /// Set the needle. An empty query clears it.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSetNeedle(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSetNeedle(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -28,7 +28,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Feed the terminal's state into the search.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeFeed(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeFeed(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -45,7 +45,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Make a bounded amount of progress. Returns the status.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeTick(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeTick(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -58,7 +58,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Feed and tick until the search is caught up.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeRun(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeRun(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -88,7 +88,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Select the next match.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSelectNext(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSelectNext(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -105,7 +105,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Select the previous match.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSelectPrev(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSelectPrev(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -122,7 +122,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Set the scroll policy.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSetSelectScroll(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSetSelectScroll(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -140,7 +140,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Total matches.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeTotalMatches(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeTotalMatches(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -153,7 +153,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Selected index, or -1.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSelectedIndex(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSelectedIndex(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -169,7 +169,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Selected match viewport row/column/length, or empty.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSelectedMatch(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSelectedMatch(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -191,7 +191,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 /// active match in its own colour and the rest in the weaker one, and a
 /// match that is not on the screen is not drawn at all.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeViewportMatches(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeViewportMatches(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -210,7 +210,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Text of the selected match, or null.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeSelectedMatchText(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeSelectedMatchText(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -226,7 +226,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_native
 
 /// Free the search handle.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSearch_nativeFree(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SearchBindings_nativeFree(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,

@@ -1,5 +1,8 @@
 package dev.drosh.ui.updates
 
+import dev.drosh.feature.settings.updates.UpdatesUiState
+import dev.drosh.feature.settings.updates.UpdateUiRow
+import dev.drosh.feature.settings.updates.UpdatesScreen
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -10,15 +13,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.drosh.terminal.engine.update.ApkRepository
-import dev.drosh.terminal.engine.update.ChrootNgRepository
-import dev.drosh.terminal.engine.update.ComponentId
-import dev.drosh.terminal.engine.update.ComponentLoader
-import dev.drosh.terminal.engine.update.ComponentRelease
-import dev.drosh.terminal.engine.update.ComponentStore
-import dev.drosh.terminal.engine.update.InstallSource
-import dev.drosh.terminal.engine.update.UpdateChannel
-import dev.drosh.terminal.engine.update.UpstreamVtRepository
+import dev.drosh.data.update.ApkRepository
+import dev.drosh.data.update.ChrootNgRepository
+import dev.drosh.data.update.ComponentId
+import dev.drosh.data.update.ComponentLoader
+import dev.drosh.data.update.ComponentRelease
+import dev.drosh.data.update.ComponentStore
+import dev.drosh.data.update.InstallSource
+import dev.drosh.data.update.UpdateChannel
+import dev.drosh.data.update.UpstreamVtRepository
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -145,7 +148,7 @@ class UpdatesViewModel @Inject constructor(
         }
     }
 
-    fun installed(id: ComponentId): dev.drosh.terminal.engine.update.InstalledState? = store.installed(id)
+    fun installed(id: ComponentId): dev.drosh.data.update.InstalledState? = store.installed(id)
 }
 
 @Composable
@@ -182,11 +185,11 @@ fun UpdatesCategory(
 
     // The words come from the UI module's resources; the ids stay here, where
     // the engine's own types are.
-    val bundled = context.getString(dev.drosh.ui.R.string.updates_bundled)
+    val bundled = context.getString(dev.drosh.designsystem.R.string.updates_bundled)
     val rows = ComponentId.entries.map { id ->
         val installed = viewModel.installed(id)
         val release = latest[id]
-        dev.drosh.ui.settings.UpdateUiRow(
+        dev.drosh.feature.settings.updates.UpdateUiRow(
             id = id.name,
             title = componentTitle(id),
             installed = installed?.let { "${it.version} · ${it.source.name.lowercase()}" } ?: bundled,
@@ -196,9 +199,9 @@ fun UpdatesCategory(
         )
     }
 
-    dev.drosh.ui.settings.UpdatesScreen(
+    dev.drosh.feature.settings.updates.UpdatesScreen(
         onBack = onBack,
-        state = dev.drosh.ui.settings.UpdatesUiState(
+        state = dev.drosh.feature.settings.updates.UpdatesUiState(
             channel = channel.key,
             status = status,
             busyId = busy?.name,

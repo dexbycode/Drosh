@@ -9,13 +9,12 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.drosh.core.toml.TomlDocument
+import dev.drosh.data.toml.TomlDocument
 import dev.drosh.data.local.irisShellDataStore
 import dev.drosh.domain.settings.AutoLockTimeout
 import dev.drosh.domain.settings.CursorStyle
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.SettingsStore
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.ThemeMode
@@ -268,8 +267,6 @@ class TomlSettingsStore @Inject constructor(
             ),
             shell = base.shell.copy(
                 startupCommand = prefs[KEY_PROOT_START_COMMAND] ?: base.shell.startupCommand,
-                motdMode = MotdMode.fromString(prefs[KEY_MOTD_MODE] ?: ""),
-                motdText = prefs[KEY_MOTD_TEXT] ?: base.shell.motdText,
             ),
             security = base.security.copy(
                 autoLock = AutoLockTimeout.fromString(prefs[KEY_AUTO_LOCK_TIMEOUT] ?: ""),
@@ -451,8 +448,6 @@ class TomlSettingsStore @Inject constructor(
         val KEY_CURSOR_BLINK_RATE_MS = intPreferencesKey("cursor_blink_rate_ms")
         val KEY_AUTO_LOCK_TIMEOUT = stringPreferencesKey("auto_lock_timeout")
         val KEY_LOCALE = stringPreferencesKey("locale")
-        val KEY_MOTD_MODE = stringPreferencesKey("motd_mode")
-        val KEY_MOTD_TEXT = stringPreferencesKey("motd_text")
         val KEY_TERMINAL_FONT_SP = floatPreferencesKey("terminal_font_sp")
         val KEY_FIRST_LAUNCH_COMPLETED = booleanPreferencesKey("first_launch_completed")
         val KEY_PANE_SECONDARY_ID = stringPreferencesKey("pane_secondary_session_id")

@@ -34,7 +34,7 @@ use jni::JavaVM;
 use crate::ghostty;
 
 /// The Kotlin object the clipboard text is handed to.
-const SINK_CLASS: &str = "dev/drosh/ClipboardSink";
+const SINK_CLASS: &str = "dev/drosh/terminal/engine/callback/ClipboardSink";
 
 /// `ClipboardSink.write(String): Boolean` — true when the write was accepted.
 const SINK_METHOD: &str = "write";

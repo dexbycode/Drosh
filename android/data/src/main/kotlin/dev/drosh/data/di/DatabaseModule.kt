@@ -7,11 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.drosh.data.agent.AgentChatDao
-import dev.drosh.data.agent.AgentMessageDao
 import dev.drosh.data.local.DroshDatabase
-import dev.drosh.data.ssh.SshHostDao
-import dev.drosh.data.ssh.SshKeyDao
 import javax.inject.Singleton
 
 /**
@@ -61,22 +57,4 @@ object DatabaseModule {
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 
-    /**
-     * Agent chats.
-     *
-     * From the same database rather than a second one: the two record sets are
-     * read together on the sessions screen, and a second connection would mean a
-     * second WAL and a second thing to migrate.
-     */
-    @Provides
-    fun provideAgentChatDao(database: DroshDatabase): AgentChatDao = database.agentChatDao()
-
-    @Provides
-    fun provideAgentMessageDao(database: DroshDatabase): AgentMessageDao = database.agentMessageDao()
-
-    @Provides
-    fun provideSshHostDao(database: DroshDatabase): SshHostDao = database.sshHostDao()
-
-    @Provides
-    fun provideSshKeyDao(database: DroshDatabase): SshKeyDao = database.sshKeyDao()
 }

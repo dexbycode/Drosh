@@ -1,8 +1,6 @@
 package dev.drosh.data.settings.toml
 
-import dev.drosh.core.toml.TomlDocument
-import dev.drosh.domain.agent.ApprovalRule
-import dev.drosh.domain.agent.AutonomyLevel
+import dev.drosh.data.toml.TomlDocument
 import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.settings.AutoLockTimeout
@@ -12,7 +10,6 @@ import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.FontPack
 import dev.drosh.domain.settings.GuestIsolation
 import dev.drosh.domain.settings.KeyboardActivation
-import dev.drosh.domain.settings.MotdMode
 import dev.drosh.domain.settings.ScreenSleep
 import dev.drosh.domain.settings.TerminalMode
 import dev.drosh.domain.settings.TerminalSettings
@@ -128,29 +125,8 @@ internal object DroshSettingsToml {
             }
         }
         with(settings.shell) {
-            putString("shell", "motd_mode", motdMode.tomlName())
-            putString("shell", "motd_text", motdText)
             putString("shell", "startup_command", startupCommand)
             putString("shell", "locale", locale)
-        }
-        with(settings.agent) {
-            putString("agent", "autonomy", autonomy.key)
-            putStringList("agent", "always_allow", alwaysAllow.map { it.pattern })
-        }
-        with(settings.agentTools) {
-            // Same `[agent]` section, not a section of its own: the trust keys
-            // above and these three are all read by the same thing — a shell, a
-            // script, the agent — and splitting them would mean two places to
-            // look for "what can this agent do". TomlDocument keeps one table per
-            // section name, so two `with` blocks writing `agent` merge rather
-            // than overwrite.
-            putBoolean("agent", "web_search", webSearch)
-            putString("agent", "effort", effort)
-            // Written even when blank. A key that appears with an empty value
-            // reads as "the user has not chosen", which is what it means; a key
-            // that is absent reads as "this build does not know about it", and a
-            // file a user opened to find out would answer the wrong question.
-            putString("agent", "side_job_model", sideJobModel)
         }
         with(settings.security) {
             putString("security", "auto_lock", autoLock.tomlName())
@@ -300,19 +276,8 @@ internal object DroshSettingsToml {
                 ),
             ),
             shell = base.shell.copy(
-                motdMode = MotdMode.fromString(document.getString("shell", "motd_mode", "")),
-                motdText = document.getString("shell", "motd_text", base.shell.motdText),
                 startupCommand = document.getString("shell", "startup_command", base.shell.startupCommand),
                 locale = document.getString("shell", "locale", base.shell.locale),
-            ),
-            agentTools = base.agentTools.copy(
-                webSearch = document.getBoolean("agent", "web_search", base.agentTools.webSearch),
-                effort = document.getString("agent", "effort", base.agentTools.effort),
-                // Trimmed on the way in: a hand-edited file with a stray newline
-                // in the value would otherwise resolve to a model id no provider
-                // declares, and a side job that silently runs on the expensive
-                // model is the failure this setting exists to prevent.
-                sideJobModel = document.getString("agent", "side_job_model", base.agentTools.sideJobModel).trim(),
             ),
             security = base.security.copy(
                 autoLock = AutoLockTimeout.fromString(document.getString("security", "auto_lock", "")),
@@ -322,13 +287,6 @@ internal object DroshSettingsToml {
                     "block_screenshots",
                     base.security.blockScreenshots,
                 ),
-            ),
-            agent = base.agent.copy(
-                autonomy = AutonomyLevel.entries.firstOrNull {
-                    it.key == document.getStringOrNull("agent", "autonomy")
-                } ?: base.agent.autonomy,
-                alwaysAllow = document.getStringList("agent", "always_allow", emptyList())
-                    .map { ApprovalRule(it) },
             ),
             session = base.session.copy(
                 secondarySessionId = document.getString(
@@ -383,7 +341,6 @@ internal val SETTINGS_FILE_HEADER: String = """
 private fun ThemeMode.tomlName(): String = name.lowercase()
 private fun FontPack.tomlName(): String = name.lowercase()
 private fun CursorStyle.tomlName(): String = name.lowercase()
-private fun MotdMode.tomlName(): String = name.lowercase()
 private fun AutoLockTimeout.tomlName(): String = name.lowercase()
 private fun PanePresentation.tomlName(): String = name.lowercase()
 private fun TerminalMode.tomlName(): String = name.lowercase()

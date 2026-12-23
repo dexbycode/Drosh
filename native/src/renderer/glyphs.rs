@@ -683,7 +683,7 @@ mod tests {
     use crate::renderer::wire::{CELL_BYTES, HEADER_BYTES, MAGIC, VERSION};
 
     const FONT_BYTES: &[u8] =
-        include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
+        include_bytes!("../../../android/terminal/engine/src/main/res/font/jetbrains_mono_nerd.ttf");
 
     fn install_font() {
         assert!(crate::font::set_font(FONT_BYTES));

@@ -50,7 +50,7 @@ or a `main` nobody can trust.
 
 ## Structure that affects changes
 
-- This is an Android app plus one Rust crate. `android/app` is the composition root; `domain` is pure Kotlin; `data` owns persistence; `linux` owns the guest runtime; `terminal` owns terminal engine/session code; `features/*`, `ui`, `theme`, and `core` have separate Gradle module boundaries. See `docs/ARCHITECTURE.md` for the enforced module graph and Kotlin/Rust boundary.
+- This is an Android app plus one Rust crate. `android/app` is the composition root; `domain` is pure Kotlin; `data` owns persistence; `linux` owns the guest runtime; `terminal/engine` and `terminal/session` own the engine and session halves; `feature/*`, `designsystem`, and `core` have separate Gradle module boundaries. The app theme (`dev.drosh.designsystem.theme`) and shared resources live in `:designsystem`, and the TOML parser lives in `:data`. The enforced module graph lives in `android/build.gradle.kts` (`boundaryRules`).
 - `native/` is a separate Cargo crate. Kotlin JNI declarations and Rust JNI exports must stay in sync; CI checks them with `python3 tools/check-jni-symbols.py`.
 - When changing a Room entity/schema, preserve the migration history and update the exported schema under `android/data/schemas`; verify `DroshDatabase.IDENTITY_HASH` too. CI rejects uncommitted schema changes after building.
 - The Android application version code uses Git history. Keep full history for builds, or supply `-PversionCode=<n>` when the checkout is shallow.
@@ -58,4 +58,3 @@ or a `main` nobody can trust.
 ## Instruction sources
 
 - `.opencode/opencode.json` loads `docs/AGENT.md` as OpenCode instructions. Consult it for the project’s broader collaboration and change-safety expectations; this file is the concise repo-specific command and architecture map.
-- `docs/ARCHITECTURE.md` is normative for module boundaries and naming; the Gradle build enforces its import rules.

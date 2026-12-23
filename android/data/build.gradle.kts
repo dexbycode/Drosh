@@ -27,13 +27,10 @@ dependencies {
     implementation(project(":core"))
     // The bootstrap port lives in :terminal — :data consumes it through this seam
     // so the UI never imports Android-specific types from :terminal.
-    implementation(project(":terminal"))
+    implementation(project(":terminal:engine"))
+    implementation(project(":terminal:session"))
     // The rootfs, the bootstrap pipeline and the rootfs archive.
     implementation(project(":linux"))
-    // Phase 6: agent runtime bindings — :data wires agent/ implementations
-    // into domain/ interfaces via Hilt, keeping ui/ free of agent/ imports.
-    implementation(project(":features:agent"))
-
     // storage — DataStore
     implementation(libs.androidx.datastore.preferences)
     // security — encrypted API keys + SSH key vault

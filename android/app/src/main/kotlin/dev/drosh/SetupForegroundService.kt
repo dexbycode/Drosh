@@ -10,7 +10,7 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import dev.drosh.core.TerminalConstants
+import dev.drosh.service.TerminalNotifications
 import dev.drosh.domain.terminal.BackgroundSetup
 import dev.drosh.domain.terminal.RootfsDownloadProgress
 import dev.drosh.linux.BootstrapStatePort
@@ -75,7 +75,7 @@ class SetupForegroundService : LifecycleService() {
     private fun startSetup() {
         if (!isForeground) {
             val notification = indeterminateNotification(
-                dev.drosh.ui.R.string.setup_installing,
+                dev.drosh.designsystem.R.string.setup_installing,
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
@@ -99,11 +99,11 @@ class SetupForegroundService : LifecycleService() {
             progressJob.cancel()
             when (state) {
                 is UbuntuSetupState.Ready -> {
-                    publishMessage(dev.drosh.ui.R.string.setup_complete)
+                    publishMessage(dev.drosh.designsystem.R.string.setup_complete)
                     delay(SETUP_COMPLETE_VISIBLE_MS)
                 }
                 is UbuntuSetupState.Failed -> {
-                    publishMessage(dev.drosh.ui.R.string.setup_failed_short)
+                    publishMessage(dev.drosh.designsystem.R.string.setup_failed_short)
                     delay(SETUP_COMPLETE_VISIBLE_MS)
                 }
                 else -> Unit
@@ -117,7 +117,7 @@ class SetupForegroundService : LifecycleService() {
     private fun cancelSetup() {
         setupJob?.cancel()
         setupJob = null
-        publishMessage(dev.drosh.ui.R.string.setup_cancelled)
+        publishMessage(dev.drosh.designsystem.R.string.setup_cancelled)
         stopForeground(STOP_FOREGROUND_REMOVE)
         isForeground = false
         stopSelf()
@@ -127,14 +127,14 @@ class SetupForegroundService : LifecycleService() {
         if (!isForeground) return
         val text = if (sample.totalBytes > 0L) {
             getString(
-                dev.drosh.ui.R.string.setup_download_progress,
+                dev.drosh.designsystem.R.string.setup_download_progress,
                 sample.downloadedBytes / BYTES_PER_MB,
                 sample.totalBytes / BYTES_PER_MB,
                 sample.bytesPerSecond / BYTES_PER_MB,
             )
         } else {
             getString(
-                dev.drosh.ui.R.string.setup_download_progress_unknown,
+                dev.drosh.designsystem.R.string.setup_download_progress_unknown,
                 sample.downloadedBytes / BYTES_PER_MB,
                 sample.bytesPerSecond / BYTES_PER_MB,
             )
@@ -177,8 +177,8 @@ class SetupForegroundService : LifecycleService() {
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return NotificationCompat.Builder(this, TerminalConstants.CHANNEL_ID)
-            .setContentTitle(getString(dev.drosh.ui.R.string.setup_service_title))
+        return NotificationCompat.Builder(this, TerminalNotifications.CHANNEL_ID)
+            .setContentTitle(getString(dev.drosh.designsystem.R.string.setup_service_title))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(openApp)
             .setOngoing(true)

@@ -1,7 +1,7 @@
 //! The renderer's JNI surface: eight calls, and no terminal logic.
 //!
 //! The Kotlin side is `NativeRenderer` in
-//! `dev/drosh/terminal/engine/native/NativeRenderer.kt`. Its `external fun` names
+//! `dev/drosh/terminal/engine/ffi/RendererBindings.kt`. Its `external fun` names
 //! decide the symbols below, so moving either side is a link error on a device
 //! and nothing in the build — `tools/check-jni-symbols.py` is the check that
 //! catches it.
@@ -18,7 +18,7 @@
 //! These functions are called on the UI thread and return at once. They post a
 //! message and the render thread does the work: a GL call can wait for the panel,
 //! and a keyboard that waits for the panel drops keys. The one exception is
-//! [`Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeCreate`], which
+//! [`Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeCreate`], which
 //! takes the `ANativeWindow` from the `Surface` while the caller still owns it.
 //! The context itself is made on the render thread, because EGL makes a context
 //! current on the thread that created it.
@@ -349,7 +349,7 @@ fn post_state(renderer: &RendererHandle, change: impl FnOnce(&mut State)) {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeCreate(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeCreate(
     env: JNIEnv,
     _class: jclass,
     session: jlong,
@@ -402,7 +402,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeResize(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeResize(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -426,7 +426,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeDraw(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeDraw(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -437,7 +437,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetFont(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetFont(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -456,7 +456,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 /// A fact about the font, so it reaches the renderer as a message rather than a
 /// flag read per frame: the rows are shaped again on the render thread.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetLigatures(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetLigatures(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -469,7 +469,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetPalette(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetPalette(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -487,7 +487,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetCursor(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetCursor(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -506,7 +506,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSurfaceLost(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSurfaceLost(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -518,7 +518,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 
 /// A program rang the bell: the flash starts on the render thread's clock.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeBell(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeBell(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -530,7 +530,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 
 /// The colour the bell's wash is in, as packed ARGB.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetBellColour(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetBellColour(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -545,7 +545,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 
 /// The picture's sub-row shift, in pixels.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeSetScroll(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetScroll(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -564,7 +564,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 /// Paint the whole picture again: a selection or a highlight changed the cells
 /// without the engine marking their rows dirty.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeRepaint(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeRepaint(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -580,7 +580,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 /// The window is released here when the message could not be queued, so a
 /// renderer that died between the two calls does not leak the reference.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeAttach(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeAttach(
     env: JNIEnv,
     _class: jclass,
     handle: jlong,
@@ -617,7 +617,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeRenderer_nativeDestroy(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeDestroy(
     _env: JNIEnv,
     _class: jclass,
     handle: jlong,

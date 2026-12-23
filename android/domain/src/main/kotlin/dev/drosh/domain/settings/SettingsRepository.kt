@@ -1,5 +1,7 @@
 package dev.drosh.domain.settings
 
+import dev.drosh.domain.block.Block
+
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -13,7 +15,6 @@ import kotlinx.coroutines.flow.Flow
  *  - Terminal background color (hex string)
  *  - Accent color (hex string)
  *  - Terminal text color (hex string)
- *  - MOTD mode (Disabled / PlainText / Compose) + custom text
  *
  */
 interface SettingsRepository {
@@ -147,27 +148,6 @@ interface SettingsRepository {
 
     /** Persists the UI locale tag. Pass "" to follow the system locale. */
     suspend fun setLocale(tag: String)
-
-    // ── MOTD (Message of the Day) ─────────────────────────────────────────────
-
-    /**
-     * How the shell greeting (MOTD) is rendered when a PTY session connects.
-     * Default: [MotdMode.PlainText].
-     */
-    val motdMode: Flow<MotdMode>
-
-    /** Persists the MOTD rendering mode. */
-    suspend fun setMotdMode(mode: MotdMode)
-
-    /**
-     * Custom MOTD text shown when [motdMode] is [MotdMode.PlainText] (echoed by
-     * the shell) or [MotdMode.Compose] (rendered by the UI widget).
-     * Multi-line, ANSI-free. Default: the Drosh welcome banner.
-     */
-    val motdText: Flow<String>
-
-    /** Persists the MOTD text. */
-    suspend fun setMotdText(text: String)
 }
 
 /**
@@ -198,7 +178,7 @@ enum class ThemeMode {
  *
  * [Geist] is the default. The families themselves live in `:theme`,
  * which cannot depend on this module, so consumers resolve them by name
- * through `dev.drosh.theme.DroshFonts.byName`.
+ * through `dev.drosh.designsystem.theme.DroshFonts.byName`.
  */
 enum class FontPack {
     Geist,

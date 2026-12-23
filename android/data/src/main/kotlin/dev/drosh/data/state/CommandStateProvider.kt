@@ -5,7 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import dev.drosh.terminal.session.SnippetsStore
+import dev.drosh.terminal.session.SnippetStore
 
 /**
  * Read-only bridge from Drosh to Drosh Keyboard.
@@ -133,7 +133,7 @@ class CommandStateProvider : ContentProvider() {
      */
     private fun querySnippets(): Cursor {
         val cursor = MatrixCursor(SNIPPET_COLUMNS)
-        val snippets = homeDir()?.let(SnippetsStore::load).orEmpty()
+        val snippets = homeDir()?.let(SnippetStore::load).orEmpty()
         for (snippet in snippets) {
             cursor.addRow(arrayOf(snippet.alias, snippet.command))
         }
@@ -152,7 +152,7 @@ class CommandStateProvider : ContentProvider() {
             // alias is a conflict, not an update. Update goes through update().
             if (current.containsKey(alias)) return null
             val next = current + (alias to command)
-            if (!SnippetsStore.save(homeDir() ?: return null, next)) return null
+            if (!SnippetStore.save(homeDir() ?: return null, next)) return null
         }
         context?.contentResolver?.notifyChange(Uri.parse(URI_SNIPPETS), null)
         return Uri.parse("$URI_SNIPPETS/${Uri.encode(alias)}")
@@ -171,7 +171,7 @@ class CommandStateProvider : ContentProvider() {
         synchronized(writeLock) {
             val current = readSnippetMap() ?: return 0
             if (!current.containsKey(alias)) return 0
-            if (!SnippetsStore.save(homeDir() ?: return 0, current + (alias to command))) return 0
+            if (!SnippetStore.save(homeDir() ?: return 0, current + (alias to command))) return 0
         }
         context?.contentResolver?.notifyChange(Uri.parse(URI_SNIPPETS), null)
         return 1
@@ -187,7 +187,7 @@ class CommandStateProvider : ContentProvider() {
         synchronized(writeLock) {
             val current = readSnippetMap() ?: return 0
             if (!current.containsKey(alias)) return 0
-            if (!SnippetsStore.save(homeDir() ?: return 0, current - alias)) return 0
+            if (!SnippetStore.save(homeDir() ?: return 0, current - alias)) return 0
         }
         context?.contentResolver?.notifyChange(Uri.parse(URI_SNIPPETS), null)
         return 1
@@ -200,12 +200,12 @@ class CommandStateProvider : ContentProvider() {
 
     private fun homeDir(): java.io.File? {
         val ctx = context?.applicationContext ?: return null
-        return SnippetsStore.guestHomeDir(ctx)
+        return SnippetStore.guestHomeDir(ctx)
     }
 
     private fun readSnippetMap(): Map<String, String>? {
         val dir = homeDir() ?: return null
-        val list = SnippetsStore.load(dir)
+        val list = SnippetStore.load(dir)
         // load() already drops blanks and failures read as empty — but an
         // empty result here is ambiguous with "file missing". For writes
         // that distinction matters less than it seems: writing to a missing

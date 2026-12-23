@@ -1,6 +1,6 @@
 package dev.drosh.data.settings.toml
 
-import dev.drosh.core.toml.TomlDocument
+import dev.drosh.data.toml.TomlDocument
 import dev.drosh.domain.settings.DroshSettings
 import dev.drosh.domain.settings.TopBarStyle
 import org.junit.Assert.assertEquals

@@ -1,0 +1,56 @@
+package dev.drosh.designsystem.locale
+
+import android.app.Activity
+import android.content.res.Configuration
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import java.util.Locale
+
+/**
+ * Language selection that takes effect immediately.
+ *
+ * The previous approach called `Activity.recreate()`: a full teardown, so
+ * every screen loses its scroll, every `remember` is discarded, and the new
+ * language only appeared once it finished — tapping a language looked like
+ * nothing had happened.
+ *
+ * The locale now rides in the composition. [LocalResources] is overridden
+ * with the localized resources, which is what `stringResource` resolves
+ * against, so every string re-resolves on the next frame with no state lost.
+ *
+ * [LocalContext] is deliberately left alone. An earlier version replaced it
+ * with the localized context instead, which reads well and crashes on the
+ * first `hiltViewModel()` in the tree: `createConfigurationContext` returns
+ * a plain ContextImpl, and Hilt needs an Activity to build a ViewModel
+ * factory. Resources carry the language; the context stays the activity.
+ */
+/**
+ * Applies [languageTag] to the subtree. An empty tag means "follow the system",
+ * where the activity's own context is already correct and is used unchanged.
+ */
+@Composable
+fun ProvideLocale(languageTag: String, content: @Composable () -> Unit) {
+    val base = LocalContext.current
+    val localized = remember(base, languageTag) {
+        if (languageTag.isBlank()) {
+            base
+        } else {
+            val locale = Locale.forLanguageTag(languageTag)
+            Locale.setDefault(locale)
+            val config = Configuration(base.resources.configuration).apply { setLocale(locale) }
+            base.createConfigurationContext(config)
+        }
+    }
+    // LocalResources, not LocalContext: this is what stringResource reads, and
+    // replacing the context instead breaks every hiltViewModel() below.
+    CompositionLocalProvider(
+        LocalResources provides localized.resources,
+        LocalConfiguration provides localized.resources.configuration,
+        content = content,
+    )
+}

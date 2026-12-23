@@ -1,5 +1,7 @@
 package dev.drosh.data.session
 
+import dev.drosh.data.di.ApplicationScope
+
 import android.app.ActivityManager
 import android.content.Context
 import android.os.SystemClock
@@ -15,8 +17,8 @@ import dev.drosh.domain.session.isGeneratedSessionName
 import dev.drosh.domain.session.isRuntimeProcessName
 import dev.drosh.terminal.engine.bench.RenderBench
 import dev.drosh.terminal.engine.diagnostics.EngineDiagnostics
-import dev.drosh.terminal.session.GhosttySession
-import dev.drosh.terminal.session.SessionLifecycleCallbacks
+import dev.drosh.terminal.session.TerminalSession
+import dev.drosh.terminal.session.SessionLifecycleListener
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import java.io.File
 import javax.inject.Inject
@@ -36,7 +38,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Bridges the persistent session graph (Room) and the runtime PTY session
- * manager ([TerminalSessionCoordinator]). Implements [SessionLifecycleCallbacks] so
+ * manager ([TerminalSessionCoordinator]). Implements [SessionLifecycleListener] so
  * that when a PTY process exits, Room state is updated — closing the loop
  * that was missing in the prior implementation.
  *
@@ -56,7 +58,7 @@ class SessionManagerAdapter @Inject constructor(
     private val sessionRepository: RoomSessionRepository,
     private val terminalManager: TerminalSessionCoordinator,
     @dev.drosh.data.di.ApplicationScope private val appScope: CoroutineScope,
-) : SessionLifecycleCallbacks,
+) : SessionLifecycleListener,
     SessionTelemetry {
 
     private var reconcileJob: Job? = null
@@ -247,7 +249,7 @@ class SessionManagerAdapter @Inject constructor(
         )
     }
 
-    private data class LiveProcessRef(val id: String, val session: GhosttySession)
+    private data class LiveProcessRef(val id: String, val session: TerminalSession)
 
     /**
      * System-wide CPU utilisation from the aggregate line of `/proc/stat`.

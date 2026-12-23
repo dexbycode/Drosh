@@ -1,5 +1,7 @@
 package dev.drosh.domain.settings
 
+import dev.drosh.domain.block.Block
+
 /**
  * How the terminal should look: the application's configuration, in one piece.
  *

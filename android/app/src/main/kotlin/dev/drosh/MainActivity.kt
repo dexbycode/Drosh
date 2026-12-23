@@ -55,15 +55,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import dev.drosh.core.AppLocale
-import dev.drosh.core.TerminalConstants
+import dev.drosh.service.TerminalNotifications
 import dev.drosh.data.session.SessionManagerAdapter
 import dev.drosh.data.settings.toml.readStoredLocaleTag
 import dev.drosh.domain.session.DEFAULT_SESSION_NAME
@@ -76,43 +74,37 @@ import dev.drosh.domain.settings.ThemeMode
 import dev.drosh.domain.settings.toMillis
 import dev.drosh.domain.terminal.ObserveFirstLaunchUseCase
 import dev.drosh.domain.terminal.TriggerBootstrapUseCase
-import dev.drosh.feature.agent.ui.AgentChatScreen
-import dev.drosh.feature.agent.ui.AgentHomeScreen
-import dev.drosh.feature.editor.EditorScreen
 import dev.drosh.feature.terminal.TerminalScreen
-import dev.drosh.feature.terminal.TerminalSessionLogSource
 import dev.drosh.linux.UbuntuSetupState
 import dev.drosh.terminal.session.TerminalSessionCoordinator
-import dev.drosh.theme.DroshBackground
-import dev.drosh.theme.DroshFonts
-import dev.drosh.theme.DroshPrimary
-import dev.drosh.theme.DroshSurfaceVariant
-import dev.drosh.theme.DroshText
-import dev.drosh.theme.DroshTextSecondary
-import dev.drosh.ui.LocalDroshActivity
-import dev.drosh.ui.ProvideLocale
-import dev.drosh.ui.backup.BackupRestoreRoute
-import dev.drosh.ui.keyboard.KeyboardWindowModeState
-import dev.drosh.ui.pin.PinEntryScreen
-import dev.drosh.ui.session.SessionLogTarget
-import dev.drosh.ui.session.SessionSwitcherViewModel
-import dev.drosh.ui.settings.AboutCategory
-import dev.drosh.ui.settings.FontStoreScreen
-import dev.drosh.ui.settings.GeneralCategory
-import dev.drosh.ui.settings.KeyboardCategory
-import dev.drosh.ui.settings.keyrow.KeyRowEditorScreen
-import dev.drosh.ui.settings.OnSettingsUpdate
-import dev.drosh.ui.settings.SecurityCategory
-import dev.drosh.ui.settings.SettingsCategoryRoute
-import dev.drosh.ui.settings.SettingsHomeScreen
-import dev.drosh.ui.settings.SettingsViewModel
-import dev.drosh.ui.settings.ShellCategory
-import dev.drosh.ui.settings.TerminalCategory
-import dev.drosh.ui.settings.ThemeStoreScreen
-import dev.drosh.ui.setup.SetupFlowScreen
-import dev.drosh.ui.setup.SetupRecoveryScreen
-import dev.drosh.ui.splash.SplashScreen
-import dev.drosh.ui.theme.DroshAppTheme
+import dev.drosh.designsystem.theme.DroshBackground
+import dev.drosh.designsystem.theme.DroshFonts
+import dev.drosh.designsystem.theme.DroshPrimary
+import dev.drosh.designsystem.theme.DroshSurfaceVariant
+import dev.drosh.designsystem.theme.DroshText
+import dev.drosh.designsystem.theme.DroshTextSecondary
+import dev.drosh.designsystem.locale.LocalDroshActivity
+import dev.drosh.designsystem.locale.ProvideLocale
+import dev.drosh.feature.settings.backup.BackupRestoreRoute
+import dev.drosh.designsystem.ime.KeyboardWindowModeState
+import dev.drosh.feature.lock.PinEntryScreen
+import dev.drosh.feature.settings.AboutCategory
+import dev.drosh.feature.settings.font.FontStoreScreen
+import dev.drosh.feature.settings.GeneralCategory
+import dev.drosh.feature.settings.KeyboardCategory
+import dev.drosh.feature.settings.keyrow.KeyRowEditorScreen
+import dev.drosh.feature.settings.OnSettingsUpdate
+import dev.drosh.feature.settings.SecurityCategory
+import dev.drosh.feature.settings.SettingsCategoryRoute
+import dev.drosh.feature.settings.SettingsHomeScreen
+import dev.drosh.feature.settings.SettingsViewModel
+import dev.drosh.feature.settings.ShellCategory
+import dev.drosh.feature.settings.TerminalCategory
+import dev.drosh.feature.settings.theme.ThemeStoreScreen
+import dev.drosh.feature.onboarding.SetupFlowScreen
+import dev.drosh.feature.onboarding.SetupRecoveryScreen
+import dev.drosh.feature.onboarding.SplashScreen
+import dev.drosh.designsystem.theme.DroshAppTheme
 import dev.drosh.ui.updates.UpdatesCategory
 import java.util.Locale
 import javax.inject.Inject
@@ -168,8 +160,6 @@ class MainActivity : ComponentActivity() {
         "loading",
         "lock",
         "terminal",
-        "agent_home",
-        "agent_chat/{chatId}",
     )
 
     /**
@@ -296,7 +286,7 @@ class MainActivity : ComponentActivity() {
      * @param warmStart true from [onNewIntent] — the activity is already alive.
      */
     private fun handleNotificationAction(intent: Intent?, warmStart: Boolean) {
-        if (intent?.action != TerminalConstants.ACTION_NEW_SESSION) return
+        if (intent?.action != TerminalNotifications.ACTION_NEW_SESSION) return
         if (terminalManager.tabCount > 0) {
             lifecycleScope.launch { activeSession.createAndActivate(DEFAULT_SESSION_NAME) }
         } else if (warmStart) {
@@ -831,73 +821,6 @@ class MainActivity : ComponentActivity() {
                     onRetry = { triggerBootstrap.retry() },
                     onOpenSettings = { navController.navigate("settings") },
                     onExit = { context.finish() },
-                    onOpenEditor = { path -> navController.openEditor(path) },
-                    onOpenAgent = { navController.navigate("agent_home") },
-                    onOpenSsh = { navController.navigate("ssh") },
-                )
-            }
-
-            composable("agent_home") {
-                AgentHomeScreen(
-                    onOpenChat = { id -> navController.navigate("agent_chat/$id") },
-                    onNewChat = { navController.navigate("agent_chat/new") },
-                    onBack = { navController.popBackStack() },
-                    // The agent's own settings screen is gone; its gear lands
-                    // on the settings home instead of a route that no longer
-                    // exists.
-                    onOpenSettings = { navController.navigate("settings") },
-                )
-            }
-
-            composable("agent_chat/{chatId}") { entry ->
-                val chatId = entry.arguments?.getString("chatId")
-                val sessionSwitcherViewModel: SessionSwitcherViewModel = hiltViewModel()
-                // The sessions the log picker can read, and the reader itself.
-                //
-                // Live ones only, and live is what the terminal manager says
-                // rather than what the database says: a row can exist for a
-                // process that has exited, and offering it would open a sheet
-                // with nothing in it.
-                //
-                // There are no engine-backed sessions yet: the app still runs
-                // the vendored Termux terminal, and the engine's own screen
-                // arrives with the migration (project P3). Saying so here
-                // keeps the log reader honest — it reads the emulator's
-                // scrollback, which is where the output is.
-                val logSource = remember(terminalManager) {
-                    TerminalSessionLogSource(terminalManager)
-                }
-                val logSessions by sessionSwitcherViewModel.allSessions
-                    .collectAsStateWithLifecycle()
-                val liveSessionIds by terminalManager.liveSessionIdsFlow
-                    .collectAsStateWithLifecycle()
-                val logTargets = remember(logSessions, liveSessionIds) {
-                    logSessions
-                        .filter { it.id in liveSessionIds }
-                        .sortedByDescending { it.lastUsedAtMs }
-                        .map { SessionLogTarget(id = it.id, name = it.name) }
-                }
-
-                AgentChatScreen(
-                    chatId = chatId,
-                    onBack = { navController.popBackStack() },
-                    // Same as the home screen: the agent's settings screen was
-                    // removed, so the gear opens the settings home.
-                    onOpenSettings = { navController.navigate("settings") },
-                    // A chat created on the first send replaces this entry rather
-                    // than stacking on it, so Back from it returns to Agent Home
-                    // instead of to a placeholder chat that no longer exists.
-                    onChatCreated = { createdId ->
-                        navController.navigate("agent_chat/$createdId") {
-                            popUpTo("agent_chat/$chatId") { inclusive = true }
-                        }
-                    },
-                    sessionLogSource = logSource,
-                    sessionLogTargets = logTargets,
-                    // No "the session the user is in" here: the agent chat
-                    // is not a terminal, and the picker falls back to the only
-                    // live session rather than claiming a current one.
-                    activeSessionId = null,
                 )
             }
 
@@ -943,35 +866,6 @@ class MainActivity : ComponentActivity() {
                 BackupRestoreRoute(onBack = { navController.popBackStack() })
             }
 
-            // SSH hosts: sidebar → SSH opens this route; tapping a host
-            // connects and drops back into the terminal with the live session.
-            composable("ssh") {
-                dev.drosh.feature.ssh.ui.SshHomeScreen(
-                    onBack = { navController.popBackStack() },
-                    onConnected = { navController.popBackStack() },
-                )
-            }
-
-            // `editor <path>` lands here. The path goes in a query argument, not a
-            // path segment: a guest path contains slashes, and a path segment
-            // would be matched against the route pattern and fail. Callers pass
-            // it through Uri.encode, which also covers the `?`, `#` and space a
-            // filename is allowed to contain.
-            composable(
-                route = "editor?guestPath={guestPath}",
-                arguments = listOf(
-                    navArgument("guestPath") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { entry ->
-                val guestPath = entry.arguments?.getString("guestPath").orEmpty()
-                EditorScreen(
-                    guestPath = guestPath,
-                    onClose = { navController.popBackStack() },
-                )
-            }
         }
     }
 }
@@ -1001,17 +895,6 @@ private fun Activity.restartApp() {
         ?: return
     finishAffinity()
     startActivity(intent)
-}
-
-/**
- * Opens the editor for a guest path.
- *
- * Uri.encode, not string interpolation: a path may contain spaces, `?`, `#` or
- * `&`, all of which would otherwise truncate or split the query argument and
- * send the editor to the wrong file — or to none.
- */
-private fun NavHostController.openEditor(guestPath: String) {
-    navigate("editor?guestPath=${android.net.Uri.encode(guestPath)}")
 }
 
 /**

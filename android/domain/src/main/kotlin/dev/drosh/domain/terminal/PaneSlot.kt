@@ -1,5 +1,7 @@
 package dev.drosh.domain.terminal
 
+import dev.drosh.domain.session.SessionRepository
+
 /**
  * Which of the at-most-two panes a piece of terminal UI belongs to.
  *

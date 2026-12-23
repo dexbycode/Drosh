@@ -25,7 +25,7 @@ use crate::session::{SelectionViewport, Session};
 
 /// Select the word under (`row`, `column`) and return the text.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectWord(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectWord(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -38,7 +38,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 
 /// Select the whole line under (`row`, `column`) and return the text.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectLine(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectLine(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -51,7 +51,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 
 /// Select everything the engine holds, and return the text.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectAll(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectAll(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -107,7 +107,7 @@ fn with_selection(handle: jlong, row: jint, column: jint, word: bool) -> Option<
 
 /// Feed the selection gesture a press.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionPress(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionPress(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -133,7 +133,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 
 /// Feed the selection gesture a drag, with the geometry it reads cells with.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionDrag(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionDrag(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -167,7 +167,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 
 /// Feed the selection gesture a release.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionRelease(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionRelease(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -196,7 +196,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 /// `top_left` names the grip, not the selection's internal direction: the
 /// order the user sees is what the two handles describe.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionMoveBoundary(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionMoveBoundary(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -216,7 +216,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 
 /// The selection's visible box and handles, or an empty array.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionViewport(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionViewport(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -229,7 +229,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 
 /// Drop the terminal's selection.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionClear(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionClear(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -252,7 +252,7 @@ fn selection_array(env: &mut JNIEnv, viewport: Option<SelectionViewport>) -> jin
 
 /// The text of the terminal's current selection.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectionText(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectionText(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -271,7 +271,7 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nat
 /// The engine's API for exactly this: the nearest word between the point the
 /// finger went down on and the point it is on now.
 #[no_mangle]
-pub extern "system" fn Java_dev_drosh_terminal_engine_native_NativeSelection_nativeSelectWordBetween(
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_SelectionBindings_nativeSelectWordBetween(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,

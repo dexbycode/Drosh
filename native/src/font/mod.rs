@@ -757,7 +757,7 @@ mod tests {
     // The app's bundled font, reached from the Rust crate through the shared
     // workspace. It is only embedded in the test binary, never in the APK.
     const FONT_BYTES: &[u8] =
-        include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
+        include_bytes!("../../../android/terminal/engine/src/main/res/font/jetbrains_mono_nerd.ttf");
 
     const ONE_EMOJI: &[u8] = include_bytes!("../../testdata/one-emoji.ttf");
 

@@ -113,7 +113,7 @@ html/
 docs/tmp-translations-only-the-missing/
 
 # The cross-built core arrives from CI as an artifact, never from git.
-android/terminal/src/main/jniLibs/
+android/terminal/engine/src/main/jniLibs/
 # The chroot-ng guest runtime ships in the repository: it is a third-party
 # binary that does not change with our code, and a build that has to fetch it
 # is a build that can be made without one.

@@ -329,6 +329,20 @@ release when it ships.
 - Zoom limits are shared between the pinch gesture and the Settings slider, so
   a size set one way can be reproduced the other
 
+### Removed
+
+- Agent chat is gone. The assistant, its provider protocols, its tools and the
+  encrypted vault that held the API keys no longer ship, and any `[agent]`
+  section a `settings.toml` still carries is ignored rather than applied
+- SSH connections are gone. Hosts and keys are no longer managed in-app, and
+  the SSHJ transport that made a remote connection just another session tab is
+  removed
+- The built-in code editor is gone. `editor <path>` and `dedit` no longer open
+  a text editor inside the app
+- The MOTD greeting is gone. The banner, its three display modes, the
+  `motd_mode`/`motd_text` settings keys and the stale `.drosh_motd` file are
+  removed
+
 ### Fixed
 
 - The module boundary checker no longer passes silently when a rule names a

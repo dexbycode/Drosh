@@ -1,5 +1,7 @@
 package dev.drosh.domain.terminal
 
+import dev.drosh.domain.session.SessionRepository
+
 import kotlinx.coroutines.flow.Flow
 
 /**

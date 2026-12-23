@@ -302,7 +302,7 @@ mod tests {
     use super::*;
 
     const FONT_BYTES: &[u8] =
-        include_bytes!("../../../android/terminal/src/main/res/font/jetbrains_mono_nerd.ttf");
+        include_bytes!("../../../android/terminal/engine/src/main/res/font/jetbrains_mono_nerd.ttf");
 
     #[test]
     fn a_collection_keeps_the_primary_face_first() {

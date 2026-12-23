@@ -1,5 +1,9 @@
 package dev.drosh.data.backup
 
+import dev.drosh.data.settings.FileBackgroundImageStore
+import dev.drosh.data.settings.toml.SettingsPaths
+import dev.drosh.data.theme.FileThemeRepository
+
 import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.drosh.data.local.DroshDatabase
 import dev.drosh.domain.backup.BackupManifest
@@ -9,7 +13,7 @@ import dev.drosh.domain.backup.BackupSectionKind
 import dev.drosh.domain.input.InputPreferencesRepository
 import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowStyle
-import dev.drosh.terminal.session.SnippetsStore
+import dev.drosh.terminal.session.SnippetStore
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -74,12 +78,12 @@ data class BackupPaths(
     /**
      * The snippets file, in the guest home — its only home.
      *
-     * Derived through [SnippetsStore] rather than written out again here: the
-     * store's own [SnippetsStore.location] is what the terminal, the keyboard
+     * Derived through [SnippetStore] rather than written out again here: the
+     * store's own [SnippetStore.location] is what the terminal, the keyboard
      * and the command-state provider all call, so the backup cannot drift
      * from them.
      */
-    val snippetsFile: File get() = SnippetsStore.location(File(rootfsDir, "home"))
+    val snippetsFile: File get() = SnippetStore.location(File(rootfsDir, "home"))
 
     /** Room's write-ahead log; replayed over the main file on the next open. */
     val databaseWalFile: File get() = File(databaseFile.absolutePath + "-wal")

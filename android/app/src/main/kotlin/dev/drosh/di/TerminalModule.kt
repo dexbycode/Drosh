@@ -12,13 +12,11 @@ import dev.drosh.domain.block.BlockRepository
 import dev.drosh.domain.settings.BackgroundImageStore
 import dev.drosh.domain.settings.SettingsRepository
 import dev.drosh.domain.settings.SettingsStore
-import dev.drosh.domain.ssh.SshSessionFactory
 import dev.drosh.domain.terminal.PaneSessionBinder
 import dev.drosh.domain.terminal.SystemOverlayController
-import dev.drosh.feature.ssh.SshjSessionFactory
 import dev.drosh.linux.BootstrapStatePort
 import dev.drosh.linux.UbuntuBootstrap
-import dev.drosh.terminal.session.BlockEventBridge
+import dev.drosh.terminal.session.EngineBlockBridge
 import dev.drosh.terminal.session.TerminalSessionCoordinator
 import dev.drosh.ui.overlay.ServiceSystemOverlayController
 import javax.inject.Singleton
@@ -52,7 +50,7 @@ object TerminalModule {
         application: Application,
         ubuntuBootstrap: UbuntuBootstrap,
         bootstrapStatePort: BootstrapStatePort,
-        blockEngineWire: BlockEventBridge,
+        blockEngineWire: EngineBlockBridge,
         settingsRepository: SettingsRepository,
         settingsStore: SettingsStore,
         backgroundImages: BackgroundImageStore,
@@ -92,21 +90,15 @@ object TerminalModule {
 
     @Provides
     @Singleton
-    fun provideBlockEventBridge(
+    fun provideEngineBlockBridge(
         blockRepository: BlockRepository,
-    ): BlockEventBridge = BlockEventBridge(blockRepository)
+    ): EngineBlockBridge = EngineBlockBridge(blockRepository)
 
     @Provides
     @Singleton
     fun provideBlockEngineState(
-        wire: BlockEventBridge,
+        wire: EngineBlockBridge,
     ): BlockEngineState = wire
-
-    @Provides
-    @Singleton
-    fun provideSshSessionFactory(
-        impl: SshjSessionFactory,
-    ): SshSessionFactory = impl
 
     @Provides
     @Singleton
