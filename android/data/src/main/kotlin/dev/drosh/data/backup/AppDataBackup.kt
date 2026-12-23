@@ -1,5 +1,9 @@
 package dev.drosh.data.backup
 
+import dev.drosh.data.settings.FileBackgroundImageStore
+import dev.drosh.data.settings.toml.SettingsPaths
+import dev.drosh.data.theme.FileThemeRepository
+
 import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.drosh.data.local.DroshDatabase
 import dev.drosh.domain.backup.BackupManifest

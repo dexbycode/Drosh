@@ -1,5 +1,7 @@
 package dev.drosh.feature.onboarding.components
 
+import dev.drosh.feature.onboarding.label
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable

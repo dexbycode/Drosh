@@ -1,5 +1,7 @@
 package dev.drosh.feature.onboarding.components
 
+import dev.drosh.feature.onboarding.label
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween

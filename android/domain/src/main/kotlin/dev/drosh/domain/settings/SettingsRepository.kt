@@ -1,5 +1,7 @@
 package dev.drosh.domain.settings
 
+import dev.drosh.domain.block.Block
+
 import kotlinx.coroutines.flow.Flow
 
 /**

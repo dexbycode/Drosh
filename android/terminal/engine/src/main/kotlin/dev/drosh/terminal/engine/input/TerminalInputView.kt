@@ -1,5 +1,7 @@
 package dev.drosh.terminal.engine.input
 
+import dev.drosh.terminal.engine.surface.TerminalSurfaceView
+
 import android.content.Context
 import android.text.InputType
 import android.text.SpannableStringBuilder

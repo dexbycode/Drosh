@@ -1,5 +1,7 @@
 package dev.drosh.data.local
 
+import dev.drosh.data.di.DatabaseModule
+
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration

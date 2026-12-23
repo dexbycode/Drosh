@@ -1,5 +1,7 @@
 package dev.drosh.feature.settings.language
 
+import dev.drosh.feature.settings.SettingsCheck
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box

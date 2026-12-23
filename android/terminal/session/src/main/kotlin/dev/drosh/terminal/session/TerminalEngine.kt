@@ -1,5 +1,8 @@
 package dev.drosh.terminal.session
 
+import dev.drosh.terminal.engine.shell.Phase
+import dev.drosh.terminal.engine.surface.TerminalSurfaceView
+
 import android.view.View
 
 /**

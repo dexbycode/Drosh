@@ -1,5 +1,8 @@
 package dev.drosh.terminal.session
 
+import dev.drosh.terminal.engine.protocol.Frame
+import dev.drosh.terminal.engine.shell.Phase
+
 import dev.drosh.domain.session.isRuntimeProcessName
 import dev.drosh.linux.GuestCommand
 import dev.drosh.terminal.engine.ffi.PtyBindings

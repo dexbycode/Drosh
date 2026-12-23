@@ -1,5 +1,7 @@
 package dev.drosh.feature.onboarding.components
 
+import dev.drosh.feature.onboarding.label
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

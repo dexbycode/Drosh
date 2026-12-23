@@ -1,5 +1,9 @@
 package dev.drosh.terminal.engine.surface
 
+import dev.drosh.terminal.engine.font.TerminalFont
+import dev.drosh.terminal.engine.input.InputStats
+import dev.drosh.terminal.engine.layout.LayoutMachine
+
 import android.content.Context
 import android.text.SpannableStringBuilder
 import android.view.GestureDetector

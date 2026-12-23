@@ -1,5 +1,7 @@
 package dev.drosh.data.session
 
+import dev.drosh.data.workspace.WorkspaceEntity
+
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey

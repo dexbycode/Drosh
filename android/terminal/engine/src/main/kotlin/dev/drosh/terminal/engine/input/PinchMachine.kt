@@ -1,5 +1,7 @@
 package dev.drosh.terminal.engine.input
 
+import dev.drosh.terminal.engine.protocol.Frame
+
 /**
  * The scalar half of a pinch, with no Android in it.
  *

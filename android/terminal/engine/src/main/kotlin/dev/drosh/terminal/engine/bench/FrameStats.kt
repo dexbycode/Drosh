@@ -1,5 +1,7 @@
 package dev.drosh.terminal.engine.bench
 
+import dev.drosh.terminal.engine.protocol.Frame
+
 import java.util.Locale
 
 /**

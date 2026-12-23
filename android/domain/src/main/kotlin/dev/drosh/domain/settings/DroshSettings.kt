@@ -1,5 +1,8 @@
 package dev.drosh.domain.settings
 
+import dev.drosh.domain.block.Block
+import dev.drosh.domain.terminal.NormalizedRect
+
 import dev.drosh.domain.input.keyrow.KeyRowDensity
 import dev.drosh.domain.input.keyrow.KeyRowStyle
 import dev.drosh.domain.terminal.PanePresentation

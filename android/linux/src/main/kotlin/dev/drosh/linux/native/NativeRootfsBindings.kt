@@ -1,5 +1,7 @@
 package dev.drosh.linux.native
 
+import dev.drosh.linux.NativeRootfs
+
 /**
  * The rootfs installer's `external fun`s, one object and nothing else.
  *

@@ -1,5 +1,8 @@
 package dev.drosh.terminal.session
 
+import dev.drosh.terminal.engine.ffi.PtyBindings
+import dev.drosh.terminal.engine.shell.Phase
+
 import android.content.Context
 import android.util.Log
 import android.view.View

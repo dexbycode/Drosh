@@ -1,5 +1,7 @@
 package dev.drosh.data.session
 
+import dev.drosh.data.di.ApplicationScope
+
 import android.app.ActivityManager
 import android.content.Context
 import android.os.SystemClock

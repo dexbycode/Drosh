@@ -1,5 +1,7 @@
 package dev.drosh.feature.terminal.pane
 
+import dev.drosh.feature.terminal.TerminalPaneBody
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState

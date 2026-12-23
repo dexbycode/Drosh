@@ -1,5 +1,9 @@
 package dev.drosh.terminal.engine.diagnostics
 
+import dev.drosh.terminal.engine.bench.RenderBench
+import dev.drosh.terminal.engine.input.InputStats
+import dev.drosh.terminal.engine.protocol.FrameFormat
+
 import dev.drosh.terminal.engine.ffi.LibraryLoader
 import dev.drosh.terminal.engine.ffi.SessionBindings
 import dev.drosh.terminal.engine.ffi.SmokeCheck

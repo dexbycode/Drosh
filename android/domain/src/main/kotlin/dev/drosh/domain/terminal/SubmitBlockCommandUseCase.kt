@@ -1,5 +1,7 @@
 package dev.drosh.domain.terminal
 
+import dev.drosh.domain.block.Block
+
 /**
  * Submits a user-typed command to the active terminal session's PTY.
  *

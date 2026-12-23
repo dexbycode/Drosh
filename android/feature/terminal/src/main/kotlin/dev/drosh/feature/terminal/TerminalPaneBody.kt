@@ -1,5 +1,8 @@
 package dev.drosh.feature.terminal
 
+import dev.drosh.feature.terminal.input.InputBarUiState
+import dev.drosh.feature.terminal.pane.SplitPaneHost
+
 import dev.drosh.feature.terminal.appearance.TerminalAppearanceSource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween

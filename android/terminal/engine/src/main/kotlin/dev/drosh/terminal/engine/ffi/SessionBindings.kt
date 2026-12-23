@@ -1,5 +1,7 @@
 package dev.drosh.terminal.engine.ffi
 
+import dev.drosh.terminal.engine.protocol.FrameFormat
+
 import dev.drosh.terminal.engine.protocol.Frame
 
 /**
