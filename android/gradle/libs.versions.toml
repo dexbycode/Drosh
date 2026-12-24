@@ -20,7 +20,7 @@
 # project is on KGP 2.2.0, whose metadata reader cannot load either. 1.6.10 is
 # the newest release built with Kotlin 2.1.0.
 # Build tools
-agp = "8.13.0"
+agp = "9.5.3"
 kotlin = "2.2.0"
 ksp = "2.2.0-2.0.2"
 
