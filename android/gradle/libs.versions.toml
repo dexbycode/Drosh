@@ -78,7 +78,7 @@ lottie = "6.7.1"
 
 # Device model codename -> marketing name. Offline, Apache-2.0.
 # Pinned to 1.0.0: 1.0.10 requires compiling against SDK 37, this project is on 36.
-device-marketing-names = "1.0.0"
+device-marketing-names = "1.0.11"
 
 # Logging
 timber = "5.0.1"
@@ -91,13 +91,13 @@ androidxTestCore = "1.7.0"
 androidxTestRunner = "1.7.0"
 coroutinesTest = "1.11.0"
 mockk = "1.13.14"
-turbine = "1.2.0"
+turbine = "1.2.1"
 robolectric = "4.14.1"
 
 # Lint
 ktlint = "1.5.0"
 spotless = "7.0.2"
-detekt = "1.23.7"
+detekt = "1.23.8"
 
 [libraries]
 # AndroidX core
