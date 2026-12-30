@@ -104,6 +104,18 @@ pub trait SpriteWriter {
     /// [`SPRITE_BYTES`] long). Returns the number of cells it covers.
     fn write(&mut self, out: &mut [u8], index: u32, column: u32, grid_row: i32) -> u32;
 
+    /// Write every sprite for one cell. Most cells produce one; a combining
+    /// cluster produces one per shaped mark. The default keeps single-sprite
+    /// writers unchanged.
+    fn write_all(&mut self, out: &mut Vec<u8>, index: u32, column: u32, grid_row: i32) -> u32 {
+        let mut record = [0u8; SPRITE_BYTES];
+        let covered = self.write(&mut record, index, column, grid_row);
+        if covered > 0 {
+            out.extend_from_slice(&record);
+        }
+        covered
+    }
+
     /// The glyph atlas the sprites' texels come from, or `None` when the
     /// writer draws without one — a test's writer, or a frame with no glyphs.
     fn atlas(&self) -> Option<crate::renderer::backend::AtlasUpload<'_>> {
@@ -382,26 +394,26 @@ impl Cells {
         // both writes to `self`, and the packer's job is small enough that an
         // allocation per row is the wrong trade.
         let mut scratch = std::mem::take(&mut self.sprite_scratch);
-        scratch.resize(columns as usize * SPRITE_BYTES, 0);
+        scratch.clear();
 
-        let mut count = 0;
         let mut column = 0;
         while column < columns {
             let index = base + column;
-            let at = count as usize * SPRITE_BYTES;
-            let covered = writer.write(&mut scratch[at..at + SPRITE_BYTES], index, column, grid_row);
+            let covered = writer.write_all(&mut scratch, index, column, grid_row);
             if covered == 0 {
                 column += 1;
                 continue;
             }
-            count += 1;
             column += covered;
         }
 
-        let len = count as usize * SPRITE_BYTES;
+        let len = scratch.len();
+        if start + len > self.sprites.len() {
+            self.sprites.resize(start + len, 0);
+        }
         self.sprites[start..start + len].copy_from_slice(&scratch[..len]);
         self.sprite_scratch = scratch;
-        count
+        (len / SPRITE_BYTES) as u32
     }
 }
 

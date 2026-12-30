@@ -189,7 +189,16 @@ impl Passes {
     ) -> Result<PassReport, GlError> {
         let uniforms = self.uniforms(options);
         match pass {
-            Pass::Surface { colour } => Ok(self.surface(gl, colour, &uniforms)),
+            Pass::Surface { colour } => {
+                // Clear once, before the surface pass. A transparent surface
+                // blends over the previous frame; without this, pixels the
+                // new frame does not cover keep stale content (ghosting).
+                unsafe {
+                    gl.clear_color(0.0, 0.0, 0.0, 0.0);
+                    gl.clear(glow::COLOR_BUFFER_BIT);
+                }
+                Ok(self.surface(gl, colour, &uniforms))
+            }
             Pass::Backgrounds { cells, damage } => self.backgrounds(gl, cells, damage, &uniforms),
             Pass::Cursor { cursor } => Ok(self.cursor(gl, cursor, &uniforms)),
             Pass::Text { cells, upload, atlas, colour } => {
@@ -222,6 +231,12 @@ impl Passes {
         images: &[ImageDraw],
         uniforms: &Uniforms,
     ) -> Result<PassReport, GlError> {
+        // Drop textures for pictures/generations no longer in the frame;
+        // otherwise every kitty redraw leaves its old GPU texture behind.
+        let live: std::collections::HashSet<(u32, u64)> =
+            images.iter().map(|image| (image.id, image.generation)).collect();
+        self.picture_textures.retain(|key, _| live.contains(key));
+
         let mut draw_calls = 0;
         let mut drawn = 0;
         for image in images.iter().filter(|image| image.layer == layer) {
@@ -490,7 +505,7 @@ impl Passes {
         self.cursor.set_vec4("uRect", cursor.rect);
         self.cursor.set_vec4("uColor", cursor.colour);
         self.cursor.set_float("uHollow", if cursor.hollow { 1.0 } else { 0.0 });
-        self.cursor.set_float("uEdge", cursor.edge);
+        self.cursor.set_vec2("uEdge", cursor.edge);
         self.empty_array.bind();
         unsafe { gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4) };
         PassReport { draw_calls: 1, drawn: 1 }

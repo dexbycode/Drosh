@@ -227,14 +227,21 @@ fun TerminalSurfaceHost(
     var liveZoomSp by remember { mutableStateOf(0f) }
     val effectiveSp = if (liveZoomSp > 0f) liveZoomSp else fontSizeSp
 
-    val cell = remember(effectiveSp, lineHeight, context) {
-        val density = context.resources.displayMetrics.scaledDensity
+    val terminalTypeface = dev.drosh.terminal.engine.font.TerminalFont.of(context)
+    val cell = remember(effectiveSp, lineHeight, context, terminalTypeface) {
+        val displayMetrics = context.resources.displayMetrics
         val paint = android.graphics.Paint().apply {
             // The same face the atlas rasterises with: a cell measured in one
             // face and a glyph drawn in another is text that does not fit its
             // own advance.
-            typeface = dev.drosh.terminal.engine.font.TerminalFont.of(context)
-            textSize = effectiveSp * density
+            typeface = terminalTypeface
+            // applyDimension follows Android 14+ non-linear font scaling;
+            // scaledDensity is deprecated and linear-only.
+            textSize = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP,
+                effectiveSp,
+                displayMetrics,
+            )
             isAntiAlias = true
         }
         val metrics = paint.fontMetrics
@@ -293,6 +300,7 @@ fun TerminalSurfaceHost(
             slop = ViewConfiguration.get(context).scaledTouchSlop,
             timeoutMillis = TAP_TIMEOUT_MILLIS,
             cellSize = { currentCell.value.width to currentCell.value.height },
+            scrollOffsetPx = { pane.view.selectionScrollOffsetPx() },
             // Read at tap time: a program can turn its tracking mode on or off
             // mid-session, and a tap that became a click for the program is
             // not the link's to follow.

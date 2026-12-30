@@ -438,6 +438,9 @@ impl FrameSource {
             // field holds the byte offset into this table.
             let grapheme_offset = self.buffer.len();
             if !self.graphemes.is_empty() {
+                // Offset zero is the "no cluster" sentinel. Reserve it so the
+                // first real cluster is never confused with a plain cell.
+                self.buffer.extend_from_slice(&0u32.to_le_bytes());
                 for cp in &self.graphemes {
                     self.buffer.extend_from_slice(&cp.to_le_bytes());
                 }
@@ -982,7 +985,8 @@ impl FrameSource {
             if offset + 4 * (count as usize + 1) <= usize::from(u16::MAX) {
                 self.graphemes.push(count);
                 self.graphemes.extend_from_slice(&codepoints[..count as usize]);
-                put_u16(cell, 18, offset as u16);
+                // The table starts with a zero u32 sentinel.
+                put_u16(cell, 18, (offset + 4) as u16);
             }
         }
     }

@@ -71,7 +71,7 @@ impl ImageStore {
     /// Answers true when the pictures on screen changed, so the frame has to
     /// be drawn again.
     pub fn update(&mut self, bytes: &[u8], cell: CellMetrics) -> bool {
-        self.update_clipped(bytes, cell, None)
+        self.update_clipped(bytes, cell, None, 0.0)
     }
 
     /// Like [`ImageStore::update`], but clips each picture to the surface.
@@ -80,6 +80,7 @@ impl ImageStore {
         bytes: &[u8],
         cell: CellMetrics,
         surface: Option<(u32, u32)>,
+        scroll_offset_px: f32,
     ) -> bool {
         let mut at = 0usize;
         let Some(count) = read_u32(bytes, &mut at) else {
@@ -94,6 +95,10 @@ impl ImageStore {
             parsed.push(p);
         }
 
+        let live: std::collections::HashSet<(u32, u64)> = parsed
+            .iter()
+            .map(|p| (p.id, p.generation))
+            .collect();
         for p in parsed {
             // The pixels: uploaded the first time a generation is seen.
             let texture = match self.textures.get(&(p.id, p.generation)).cloned() {
@@ -135,10 +140,13 @@ impl ImageStore {
                 // Source pixels are clamped to their own image rectangle too.
                 let rect_w = p.src_width as f32;
                 let rect_h = p.src_height as f32;
+                // The shader shifts the picture down by scroll_offset_px, so
+                // clip the shifted interval while keeping rect in content
+                // coordinates; storing shifted coordinates would double-shift.
                 let left = x.max(0.0).min(sw as f32);
-                let top = y.max(0.0).min(sh as f32);
+                let top = (y + scroll_offset_px).max(0.0).min(sh as f32) - scroll_offset_px;
                 let right = (x + w).min(sw as f32).max(0.0);
-                let bottom = (y + h).min(sh as f32).max(0.0);
+                let bottom = (y + h + scroll_offset_px).min(sh as f32).max(0.0) - scroll_offset_px;
                 if right <= left || bottom <= top {
                     continue;
                 }
@@ -170,6 +178,9 @@ impl ImageStore {
                 texture,
             });
         }
+        // Keep textures only for images still referenced by the frame. Old
+        // generations otherwise lived forever, one allocation per kitty redraw.
+        self.textures.retain(|key, _| live.contains(key));
         draws.sort_by_key(|image| (image.layer.rank(), image.z));
         let keys: Vec<ImageKey> = draws
             .iter()

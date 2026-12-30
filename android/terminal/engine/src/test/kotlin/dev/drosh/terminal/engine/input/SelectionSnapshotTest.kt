@@ -55,9 +55,10 @@ class SelectionSnapshotTest {
         val selection = snapshot(2, 40, 4, 3)!!
         val box = selection.box(cellWidth = 10f, cellHeight = 20f, scrollOffsetPx = 0f)!!
 
-        assertEquals(400, box.left)
+        // Wrapped selections must never produce an inverted rectangle.
+        assertEquals(30, box.left)
         assertEquals(40, box.top)
-        assertEquals(40, box.right)
+        assertEquals(410, box.right)
         assertEquals(100, box.bottom)
     }
 

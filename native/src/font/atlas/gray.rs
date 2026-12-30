@@ -100,7 +100,20 @@ impl GrayAtlas {
             return None;
         }
 
-        let rect = self.skyline.reserve(mask.width, mask.height)?;
+        // One transparent texel around every mask: GL_LINEAR samples the
+        // neighbouring texel at glyph edges, and synthetic bold/italic sample
+        // past the edge. Edge-to-edge packing made that neighbour the next
+        // glyph.
+        const PAD: u32 = 1;
+        let reserved = self
+            .skyline
+            .reserve(mask.width + PAD * 2, mask.height + PAD * 2)?;
+        let rect = Rect {
+            x: reserved.x + PAD,
+            y: reserved.y + PAD,
+            width: mask.width,
+            height: mask.height,
+        };
         self.copy_in(rect, mask);
         self.slots.insert(key, rect);
         Some(rect)
@@ -120,8 +133,8 @@ impl GrayAtlas {
                 .copy_from_slice(&mask.coverage[source..source + width]);
         }
 
-        let top = rect.y;
-        let bottom = rect.bottom();
+        let top = rect.y.saturating_sub(1);
+        let bottom = rect.bottom().saturating_add(1).min(self.size);
         self.dirty = Some(match self.dirty {
             None => (top, bottom),
             Some((dirty_top, dirty_bottom)) => (dirty_top.min(top), dirty_bottom.max(bottom)),
@@ -179,7 +192,7 @@ mod tests {
         let mut atlas = GrayAtlas::new(64);
         atlas.glyph((0, 1), &mask(4, 6, 255)).expect("room");
 
-        assert_eq!(atlas.dirty_rows(), Some(0..6));
+        assert_eq!(atlas.dirty_rows(), Some(0..8));
     }
 
     #[test]
@@ -214,6 +227,6 @@ mod tests {
         assert_eq!(atlas.dirty_rows(), Some(0..64));
         assert!(atlas.pixels().iter().all(|texel| *texel == 0));
         let rect = atlas.glyph((0, 1), &mask(4, 4, 255)).expect("room again");
-        assert_eq!((rect.x, rect.y), (0, 0));
+        assert_eq!((rect.x, rect.y), (1, 1));
     }
 }

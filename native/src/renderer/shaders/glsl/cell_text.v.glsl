@@ -65,25 +65,18 @@ void main() {
     // the terminal's — a column is a column — so the glyph is squeezed into it.
     // A wide character owns two columns, so its target is twice the cell.
     float targetWidth = uCellSize.x * float(max(aSpan, 1u));
-    float squeeze = (drawn.x > 0.0) ? min(1.0, targetWidth / drawn.x) : 1.0;
-
-    vec2 size = vec2(drawn.x * squeeze, drawn.y);
-
-    // A glyph whose bearing already pushes it past the cell is moved back
-    // inside it: the ink of the last column would otherwise run over the screen
-    // edge and be cut there, which reads as a letter sliced down its side.
-    offset.x = min(offset.x, max(0.0, targetWidth - size.x));
-
-    // A wide glyph (CJK, a Nerd Font icon) is one glyph in two cells, and its
-    // mask is narrower than the two cells it covers: the font gives it one
-    // advance, not two. Drawing it from the pen would put the ink hard against
-    // the left edge of the pair, so it is centred in the space it was given.
-    // Narrow cells are left alone — their left bearing is the font's, and moving
-    // it would shift every stroke in the grid.
+    // Scale uniformly, not on X alone: squeezing only the width distorts the
+    // glyph's aspect ratio. A wide glyph with spare room is centred, and the
+    // final position is clamped only after that centring so positive bearings
+    // cannot push it into the next column.
+    float fit = (drawn.x > 0.0 && drawn.y > 0.0) ? min(1.0, targetWidth / drawn.x) : 1.0;
+    vec2 size = drawn * fit;
     float spare = (aSpan > 1u) ? max(0.0, targetWidth - size.x) * 0.5 : 0.0;
+    float maxX = max(0.0, targetWidth - size.x);
+    offset.x = clamp(offset.x + spare, 0.0, maxX);
 
     // Italic slants the glyph to the right at the top of the cell.
-    vec2 pen = cell + offset + vec2(spare, 0.0);
+    vec2 pen = cell + offset;
     if ((aFlags & 16u) != 0u) {
         pen.x += (1.0 - corner.y) * size.y * 0.22;
     }

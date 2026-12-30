@@ -64,12 +64,12 @@ impl Layer {
                     Blend::Plus => (s + d).min(255),
                     Blend::Multiply => d * s / 255 + d * (255 - sa) / 255 + s * (255 - da) / 255,
                     Blend::Screen => 255 - (255 - s) * (255 - d) / 255,
-                    // Darken and lighten compare the straight colours.
+                    // Darken/lighten use the W3C compositing formula with
+                    // straight colours: weight each source by the other
+                    // layer's alpha, then mix the picked colour by both alphas.
                     Blend::Darken | Blend::Lighten => {
-                        let sf = straight(s, sa);
-                        let df = straight(d, da);
-                        let picked = if mode == Blend::Darken { sf.min(df) } else { sf.max(df) };
-                        picked * (s + d * (255 - sa) / 255) / 255.max(1)
+                        let picked = if mode == Blend::Darken { s.min(d) } else { s.max(d) };
+                        ((255 - sa) * d + (255 - da) * s + sa * da * picked / 255) / 255
                     }
                     Blend::Over => s + d * (255 - sa) / 255,
                 }

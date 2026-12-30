@@ -197,6 +197,17 @@ impl StickySet {
         self.states = [Sticky::Off; 3];
     }
 
+    /// Every modifier currently held, without consuming it.
+    pub fn active(&self) -> Modifiers {
+        let mut mask = Modifiers::EMPTY;
+        for modifier in Modifier::ALL {
+            if self.get(modifier) != Sticky::Off {
+                mask.insert(modifier);
+            }
+        }
+        mask
+    }
+
     /// Consume every held modifier, returning those that were held as a mask.
     ///
     /// This is what a non-modifier key does to the row: the armed modifiers

@@ -11,7 +11,7 @@ uniform highp vec4 uRect;
 // The thickness is a real width on the screen, so it is worked out where the
 // cell's size is known — here the uniform would be the *fragment* stage's own,
 // which is not the one the vertex stage sets.
-uniform highp float uEdge;
+uniform highp vec2 uEdge;
 
 in highp vec2 vLocal;
 
@@ -26,13 +26,13 @@ void main() {
         // At least a pixel and a half on the screen, and never more than a
         // quarter of the cell — a frame measured only in cell fractions is
         // invisible on a small cell and a slab on a large one.
-        float edge = uEdge;
+        vec2 edge = uEdge;
         float left = vLocal.x;
         float right = uRect.z - vLocal.x;
         float top = vLocal.y;
         float bottom = uRect.w - vLocal.y;
-        float border = min(min(left, right), min(top, bottom));
-        if (border > edge) discard;
+        vec2 border = vec2(min(left, right), min(top, bottom));
+        if (border.x > edge.x && border.y > edge.y) discard;
     }
     fragColor = uColor;
 }

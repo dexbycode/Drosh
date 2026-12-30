@@ -324,7 +324,9 @@ impl ColorPainter for Painter<'_> {
         self.layers.push((Layer::empty(width, height), Blend::Over));
     }
 
-    fn pop_layer(&mut self) {}
+    fn pop_layer(&mut self) {
+        self.pop_layer_with_mode(CompositeMode::SrcOver);
+    }
 
     fn pop_layer_with_mode(&mut self, composite_mode: CompositeMode) {
         if self.layers.len() < 2 || self.depth == 0 {

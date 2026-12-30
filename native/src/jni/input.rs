@@ -161,8 +161,6 @@ fn unshifted_of(text: &str) -> u32 {
 ///
 /// Returns the number of bytes written, 0 when the key produced nothing, or a
 /// negative code.
-// UNTESTED — verify before use (mirrors nativeWrite's raw-pointer borrow and
-// nativeEncodeKey's encode path; nothing here was compiled or run)
 #[no_mangle]
 pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEncodeWriteKey(
     _env: JNIEnv,
@@ -177,9 +175,15 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEn
     // The character as UTF-8, on the stack: one key produces at most four
     // bytes, and a `String` for them was an allocation per keystroke.
     let mut utf8 = [0u8; 4];
-    let text: &str = char::from_u32(unicode as u32)
-        .map(|c| c.encode_utf8(&mut utf8) as &str)
-        .unwrap_or("");
+    // Android uses 0 for "no character", and a negative/high-bit unicodeChar
+    // for a dead key. Only a real scalar value carries text.
+    let text: &str = if unicode > 0 {
+        char::from_u32(unicode as u32)
+            .map(|c| c.encode_utf8(&mut utf8) as &str)
+            .unwrap_or("")
+    } else {
+        ""
+    };
 
     let mut scratch = [0u8; KEY_SEQUENCE_MAX];
     let written = {
@@ -193,8 +197,13 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_InputBindings_nativeEn
         // consume: the press already did, and a release that consumed would
         // drop an armed modifier the user meant for the next key.
         let mut mods = mods_for(meta_state);
-        if action != 1 {
+        let produces_key = key != ghostty::GHOSTTY_KEY_UNIDENTIFIED || !text.is_empty();
+        if action == 0 && produces_key {
             mods |= engine_mods(session.sticky_mut().consume_active());
+        } else if action == 2 && produces_key {
+            // Repeat belongs to the press that already spent an armed bit;
+            // locked modifiers stay active without being consumed again.
+            mods |= engine_mods(session.sticky().active());
         }
         let key_action = match action {
             1 => ghostty::GHOSTTY_KEY_ACTION_RELEASE,

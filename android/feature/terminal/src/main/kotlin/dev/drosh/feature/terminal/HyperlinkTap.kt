@@ -30,6 +30,8 @@ internal class HyperlinkTap(
     private val timeoutMillis: Long,
     /** The pane's cell, in pixels, read at tap time. */
     private val cellSize: () -> Pair<Float, Float>,
+    /** The picture's sub-row scroll shift, in pixels. */
+    private val scrollOffsetPx: () -> Float,
     /** Whether touch is being reported to the program as mouse events. */
     private val mouseActive: () -> Boolean,
     /** The engine's link for a viewport cell, or null. */
@@ -41,6 +43,7 @@ internal class HyperlinkTap(
     private var downX = 0f
     private var downY = 0f
     private var downAt = 0L
+    private var lastTapAt = 0L
 
     /** True while the touch could still become a tap. */
     private var candidate = false
@@ -67,13 +70,16 @@ internal class HyperlinkTap(
             }
 
             MotionEvent.ACTION_UP -> {
-                val wasTap = candidate && SystemClock.uptimeMillis() - downAt <= timeoutMillis
+                val now = SystemClock.uptimeMillis()
+                val wasTap = candidate && now - downAt <= timeoutMillis
+                val multiTap = now - lastTapAt <= MULTI_TAP_MILLIS
+                lastTapAt = now
                 candidate = false
                 // Under mouse reporting the tap is the program's click: the
                 // surface has already sent it, and opening a link on top of
                 // the click the user did not ask for would be two actions for
-                // one touch.
-                if (wasTap && !mouseActive()) followLink(event.x, event.y)
+                // one touch. A multi-tap is word/line selection, not a link.
+                if (wasTap && !multiTap && !mouseActive()) followLink(event.x, event.y)
             }
 
             MotionEvent.ACTION_CANCEL -> candidate = false
@@ -87,12 +93,10 @@ internal class HyperlinkTap(
     private fun followLink(x: Float, y: Float) {
         val (width, height) = cellSize()
         if (width <= 0f || height <= 0f) return
-        // Viewport coordinates: the grid is drawn from the surface's origin, so
-        // the cell under the finger is the finger divided by the cell. The
-        // sub-line scroll remainder is not applied — a tap after a scroll can
-        // be one row out until the picture has settled on a whole row.
+        // The picture is shifted down by the sub-row scroll remainder; undo
+        // that so a tap resolves the cell actually drawn under the finger.
         val column = (x / width).toInt()
-        val row = (y / height).toInt()
+        val row = ((y - scrollOffsetPx()) / height).toInt()
         if (column < 0 || row < 0) return
         val uri = resolve(row, column) ?: return
         if (uri.isNotEmpty()) onLink(uri)
@@ -107,3 +111,6 @@ internal class HyperlinkTap(
  * move a pixel should scroll, not follow a link.
  */
 internal const val TAP_TIMEOUT_MILLIS = 250L
+
+/** A second tap inside this window belongs to a multi-tap gesture. */
+private const val MULTI_TAP_MILLIS = 300L

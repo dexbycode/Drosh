@@ -37,7 +37,9 @@ void main() {
             underlined = y > 1.0 - rule ||
                 (y > 1.0 - 3.0 * rule && y < 1.0 - 2.0 * rule);
         } else if (style < 3.5) {
-            float wave = 1.0 - 1.6 * rule + sin(x * 25.0) * rule;
+            // Whole cycles per cell: the phase and slope match at x=0 and x=1,
+            // so the wave is continuous across adjacent columns.
+            float wave = 1.0 - 1.6 * rule + sin(x * 6.28318530718 * 2.0) * rule;
             underlined = abs(y - wave) < rule * 0.5;
         } else if (style < 4.5) {
             underlined = y > 1.0 - rule && mod(x * 28.0, 2.0) < 1.0;
@@ -46,14 +48,15 @@ void main() {
         }
     }
 
+    // Decorations are independent: a cell may carry overline, strike and
+    // underline at once. Previously an else-if chain hid every later one.
     if (vOverline.a > 0.0 && vLocal.y < rule) {
         fragColor = vec4(vOverline.rgb, 1.0);
-    } else if (vStrikethrough.a > 0.0 && abs(vLocal.y - 0.35) < rule * 0.5) {
-        // Through the middle of the lowercase letters, which is where a
-        // strikethrough reads as one rather than as an underline that happened
-        // to be short.
+    }
+    if (vStrikethrough.a > 0.0 && abs(vLocal.y - 0.55) < rule * 0.5) {
         fragColor = vec4(vStrikethrough.rgb, 1.0);
-    } else if (underlined) {
+    }
+    if (underlined) {
         fragColor = vec4(vUnderline.rgb, 1.0);
     }
 }
