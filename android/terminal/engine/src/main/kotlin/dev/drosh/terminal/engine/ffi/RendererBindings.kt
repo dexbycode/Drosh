@@ -145,6 +145,16 @@ object RendererBindings {
         }
     }
 
+    /** The measured font cell changed, in pixels. */
+    fun setCell(handle: Long, widthPx: Float, heightPx: Float) {
+        if (handle <= 0L || widthPx <= 0f || heightPx <= 0f) return
+        if (!LibraryLoader.ensureLoaded()) return
+        try {
+            nativeSetCell(handle, widthPx, heightPx)
+        } catch (_: UnsatisfiedLinkError) {
+        }
+    }
+
     /** Ask for one frame. Drawing happens on the render thread. */
     fun draw(handle: Long) {
         if (handle <= 0L) return
@@ -243,6 +253,8 @@ object RendererBindings {
         heightPx: Int,
         scale: Float,
     )
+
+    private external fun nativeSetCell(handle: Long, widthPx: Float, heightPx: Float)
 
     private external fun nativeDraw(handle: Long)
 

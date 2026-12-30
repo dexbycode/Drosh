@@ -110,7 +110,9 @@ class TerminalSurfaceView(context: Context) :
         holder.addCallback(this)
         // The surface draws its own pixels; the platform must not clear it to
         // the window background between frames.
-        holder.setFormat(android.graphics.PixelFormat.OPAQUE)
+        // Translucent so a background image / transparent palette can show
+        // through; an opaque format makes alpha impossible at the window layer.
+        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         setZOrderOnTop(false)
 
         // The face, before the loop starts: the atlas rasterises with it and
@@ -161,7 +163,7 @@ class TerminalSurfaceView(context: Context) :
                     // row, asked for by row. A resize that loses the position
                     // throws the user back to the live edge while the keyboard
                     // is still moving.
-                    SessionBindings.scroll(session, SessionBindings.SCROLL_ROW, after.offset)
+                    SessionBindings.scroll(session, SessionBindings.SCROLL_ROW, before.offset)
                 }
                 // Reflow changes every cell's row and column. The selection
                 // is kept by the engine in grid references, so it survives the
@@ -871,6 +873,9 @@ class TerminalSurfaceView(context: Context) :
         // screen has already carried the view. Reconciling mid-gesture is what
         // made the scroll stutter — the engine is always one event behind.
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // A new touch stops an in-flight fling immediately instead of
+            // competing with the scroller for the same viewport.
+            fling?.forceFinished(true)
             gesturePointers = 1
             pinchSeen = false
             pinchLocked = false
@@ -1169,7 +1174,7 @@ class TerminalSurfaceView(context: Context) :
             // The engine may have refused the move: the picture goes where the
             // engine is, and the shift is zero either way.
             val after = SessionBindings.scrollbar(session)
-            if (after != null && after.offset < bar.offset + target.delta) {
+            if (after != null && after.offset != bar.offset + target.delta) {
                 scrollMachine.snapToEngine()
             }
         }
@@ -1283,12 +1288,27 @@ class TerminalSurfaceView(context: Context) :
      * or when a key arrives before the IME commits it.
      */
     private val composing = SpannableStringBuilder()
+    private var deadKey = 0
+
+    private fun normalizeNewlines(text: String): String =
+        dev.drosh.terminal.engine.input.TerminalTextEditing.normalizeNewlines(text)
 
     private fun flushComposing() {
         if (composing.isEmpty()) return
         val text = composing.toString()
         composing.clear()
-        send(text.replace('\n', '\r').toByteArray(Charsets.UTF_8))
+        send(normalizeNewlines(text).toByteArray(Charsets.UTF_8))
+    }
+
+    private fun deleteBefore(count: Int, codePoints: Boolean) {
+        val removed = dev.drosh.terminal.engine.input.TerminalTextEditing.removeBefore(
+            composing.toString(),
+            count,
+            codePoints,
+        )
+        composing.clear()
+        composing.append(removed.text)
+        repeat(removed.deletesInTerminal) { send(DEL_BYTES) }
     }
 
     override fun onCheckIsTextEditor(): Boolean = true
@@ -1326,26 +1346,99 @@ class TerminalSurfaceView(context: Context) :
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-                composing.clear()
-                // The same one-byte array every time: a DEL per deletion was
-                // an allocation the child cannot tell from a reused one.
-                repeat(beforeLength) { send(DEL_BYTES) }
+                // Composing text never reached the PTY: remove it locally and
+                // only send DEL for what is still left of the request.
+                deleteBefore(beforeLength, codePoints = false)
+                return true
+            }
+
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+                deleteBefore(beforeLength, codePoints = true)
                 return true
             }
 
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
-                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                    flushComposing()
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) flushComposing()
+                if (event.action == android.view.KeyEvent.ACTION_DOWN ||
+                    event.action == android.view.KeyEvent.ACTION_UP
+                ) {
                     sendKey(event)
+                    return true
                 }
-                return true
+                return super.sendKeyEvent(event)
             }
         }
     }
 
+    private fun isTerminalKey(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK) return false
+        if (event.unicodeChar != 0) return true
+        return when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_UP,
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+            android.view.KeyEvent.KEYCODE_ENTER,
+            android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+            android.view.KeyEvent.KEYCODE_DEL,
+            android.view.KeyEvent.KEYCODE_FORWARD_DEL,
+            android.view.KeyEvent.KEYCODE_ESCAPE,
+            android.view.KeyEvent.KEYCODE_TAB,
+            android.view.KeyEvent.KEYCODE_MOVE_HOME,
+            android.view.KeyEvent.KEYCODE_MOVE_END,
+            android.view.KeyEvent.KEYCODE_PAGE_UP,
+            android.view.KeyEvent.KEYCODE_PAGE_DOWN,
+            android.view.KeyEvent.KEYCODE_INSERT,
+            android.view.KeyEvent.KEYCODE_F1,
+            android.view.KeyEvent.KEYCODE_F2,
+            android.view.KeyEvent.KEYCODE_F3,
+            android.view.KeyEvent.KEYCODE_F4,
+            android.view.KeyEvent.KEYCODE_F5,
+            android.view.KeyEvent.KEYCODE_F6,
+            android.view.KeyEvent.KEYCODE_F7,
+            android.view.KeyEvent.KEYCODE_F8,
+            android.view.KeyEvent.KEYCODE_F9,
+            android.view.KeyEvent.KEYCODE_F10,
+            android.view.KeyEvent.KEYCODE_F11,
+            android.view.KeyEvent.KEYCODE_F12,
+            -> true
+            else -> event.isCtrlPressed || event.isAltPressed
+        }
+    }
+
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (!isTerminalKey(keyCode, event)) return super.onKeyDown(keyCode, event)
+        val raw = event.unicodeChar
+        if (raw and android.view.KeyCharacterMap.COMBINING_ACCENT != 0) {
+            // A dead key arms a combining accent; the next key composes with it.
+            deadKey = raw and android.view.KeyCharacterMap.COMBINING_ACCENT.inv()
+            return true
+        }
+        if (deadKey != 0 && raw != 0) {
+            val combined = android.view.KeyCharacterMap.getDeadChar(deadKey, raw)
+            deadKey = 0
+            if (combined != 0) {
+                flushComposing()
+                commitViaKeyRow(String(Character.toChars(combined)))
+                return true
+            }
+        }
         flushComposing()
         sendKey(event)
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (!isTerminalKey(keyCode, event)) return super.onKeyUp(keyCode, event)
+        sendKey(event)
+        return true
+    }
+
+    override fun onKeyMultiple(keyCode: Int, repeatCount: Int, event: android.view.KeyEvent): Boolean {
+        if (!isTerminalKey(keyCode, event)) return super.onKeyMultiple(keyCode, repeatCount, event)
+        flushComposing()
+        val count = repeatCount.coerceIn(1, 64)
+        repeat(count) { sendKey(event) }
         return true
     }
 
@@ -1369,28 +1462,42 @@ class TerminalSurfaceView(context: Context) :
         val pty = ptyHandle
         if (pty == 0L) return
 
+        val rawUnicode = event.unicodeChar
+        val unicode = if (rawUnicode and android.view.KeyCharacterMap.COMBINING_ACCENT != 0) 0 else rawUnicode
+        if (unicode == 0 && event.keyCode == android.view.KeyEvent.KEYCODE_BACK) return
+        val action = when {
+            event.action == android.view.KeyEvent.ACTION_UP -> InputBindings.ACTION_RELEASE
+            event.action == android.view.KeyEvent.ACTION_MULTIPLE -> InputBindings.ACTION_REPEAT
+            event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 0 -> InputBindings.ACTION_REPEAT
+            else -> InputBindings.ACTION_PRESS
+        }
+        if (action != InputBindings.ACTION_RELEASE && !atLiveEdge()) {
+            val current = sessionHandle
+            if (current != 0L) {
+                SessionBindings.scroll(current, SessionBindings.SCROLL_BOTTOM, 0)
+                scrollMachine.reset()
+                postScrollOffset(0f)
+                syncSelectionAfterViewportChange()
+            }
+        }
         val started = System.nanoTime()
         val written = InputBindings.encodeWriteKey(
             session = session,
             pty = pty,
             keyCode = event.keyCode,
             metaState = event.metaState,
-            action = when (event.action) {
-                android.view.KeyEvent.ACTION_DOWN -> InputBindings.ACTION_PRESS
-                android.view.KeyEvent.ACTION_UP -> InputBindings.ACTION_RELEASE
-                else -> InputBindings.ACTION_PRESS
-            },
-            // Zero when the key produced no character; the engine reads the
-            // character's own bytes from it, so no String is made per key.
-            unicode = event.unicodeChar,
+            action = action,
+            unicode = unicode,
         )
         dev.drosh.terminal.engine.input.InputStats.key(
             event.keyCode,
             written,
             System.nanoTime() - started,
         )
-        // The row's armed modifiers may have been spent by this physical key.
-        KeyRowStateTracker.consumed(session)
+        if (written > 0) {
+            KeyRowStateTracker.consumed(session)
+            renderThread.invalidate()
+        }
     }
 
     /**
@@ -1403,21 +1510,23 @@ class TerminalSurfaceView(context: Context) :
      * the raw write as before.
      */
     private fun commitViaKeyRow(text: String) {
+        val normalized = normalizeNewlines(text)
         val session = sessionHandle
         if (session != 0L) {
-            // Four bytes per UTF-16 unit is the widest a character can encode to.
-            val out = ByteArray(text.length * 4 + 1)
-            val written = KeyRowBindings.text(session, text, out)
+            // Kitty sequences for modified keys are much longer than four
+            // bytes per character; the native ceiling is 256 per key.
+            val out = ByteArray(maxOf(256, normalized.toByteArray(Charsets.UTF_8).size + normalized.length * 16 + 16))
+            val written = KeyRowBindings.text(session, normalized, out)
             if (written > 0) {
                 send(out.copyOf(written))
                 KeyRowStateTracker.consumed(session)
                 return
             }
-            if (written == 0) return
+            if (written < 0) return
         }
         // AOSP keyboards send Enter as text, not as a key event. A terminal
         // wants CR: the tty's ICRNL turns it into a newline for the shell.
-        send(text.replace('\n', '\r').toByteArray(Charsets.UTF_8))
+        send(normalized.toByteArray(Charsets.UTF_8))
     }
 
     /**

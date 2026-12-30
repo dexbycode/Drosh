@@ -505,6 +505,24 @@ mod tests {
     }
 
     #[test]
+    fn the_first_grapheme_cluster_is_not_confused_with_the_no_cluster_sentinel() {
+        let mut bytes = frame(2, 1, 0);
+        let table = bytes.len();
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // sentinel at offset 0
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&u32::from('e').to_le_bytes());
+        bytes.extend_from_slice(&0x0301u32.to_le_bytes());
+        bytes[84..88].copy_from_slice(&(table as u32).to_le_bytes());
+        bytes[88..92].copy_from_slice(&(4u32 + 12u32).to_le_bytes());
+        let cell = cell_at(&mut bytes, 0);
+        cell[17] = CELL_FLAG_GRAPHEME;
+        cell[18..20].copy_from_slice(&4u16.to_le_bytes());
+
+        let grid = WireGrid::parse(&bytes).unwrap();
+        assert_eq!(grid.grapheme(grid.cell(0).unwrap().grapheme_at), vec![u32::from('e'), 0x0301]);
+    }
+
+    #[test]
     fn a_grapheme_cell_says_so() {
         let mut bytes = frame(2, 1, 0);
         cell_at(&mut bytes, 0)[17] = CELL_FLAG_GRAPHEME;

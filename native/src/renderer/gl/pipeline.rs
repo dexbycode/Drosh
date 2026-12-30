@@ -135,6 +135,13 @@ impl Pipeline {
         }
     }
 
+    /// Set one `vec2` uniform the pass draws with, by name.
+    pub fn set_vec2(&self, name: &str, value: [f32; 2]) {
+        if let Some(at) = self.uniform(name) {
+            unsafe { self.gl.uniform_2_f32_slice(Some(at), &value) };
+        }
+    }
+
     /// Set one `float` uniform the pass draws with, by name.
     pub fn set_float(&self, name: &str, value: f32) {
         if let Some(at) = self.uniform(name) {

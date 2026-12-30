@@ -55,21 +55,38 @@ pub struct Cursor {
     pub rect: [f32; 4],
     /// True when the quad is a frame rather than a filled box.
     pub hollow: bool,
-    /// The frame's thickness, in cells. Zero for a filled cursor.
-    pub edge: f32,
+    /// The frame's thickness on X and Y, in cells. Zero for a filled cursor.
+    pub edge: [f32; 2],
 }
 
 impl Cursor {
     /// A cursor of `shape` at `column`, `row`, in `colour`.
     pub fn new(column: u32, row: i32, shape: CursorShape, colour: [f32; 4]) -> Self {
+        Self::new_in_cell(column, row, shape, colour, 1.0, 1.0)
+    }
+
+    /// A cursor whose thickness is a common pixel width on both axes.
+    pub fn new_in_cell(
+        column: u32,
+        row: i32,
+        shape: CursorShape,
+        colour: [f32; 4],
+        cell_width: f32,
+        cell_height: f32,
+    ) -> Self {
         let x = column as f32;
         let y = row as f32;
+        let w = cell_width.max(1.0);
+        let h = cell_height.max(1.0);
+        let thickness_px = w.min(h) * THICKNESS;
+        let tx = (thickness_px / w).min(0.25);
+        let ty = (thickness_px / h).min(0.25);
         let (rect, hollow, edge) = match shape {
-            CursorShape::Block | CursorShape::HollowBlock => ([x, y, 1.0, 1.0], shape == CursorShape::HollowBlock, THICKNESS),
-            CursorShape::Bar => ([x, y, THICKNESS, 1.0], false, 0.0),
-            // The underline hangs from the bottom edge: `row + 1 - thickness` is
-            // the cell's bottom minus the line's own height.
-            CursorShape::Underline => ([x, y + 1.0 - THICKNESS, 1.0, THICKNESS], false, 0.0),
+            CursorShape::Block | CursorShape::HollowBlock => {
+                ([x, y, 1.0, 1.0], shape == CursorShape::HollowBlock, [tx, ty])
+            }
+            CursorShape::Bar => ([x, y, tx, 1.0], false, [0.0, 0.0]),
+            CursorShape::Underline => ([x, y + 1.0 - ty, 1.0, ty], false, [0.0, 0.0]),
         };
         Self { column, row, shape, colour, rect, hollow, edge }
     }
@@ -84,11 +101,12 @@ impl Cursor {
     /// Nothing for a cursor on a row that does not exist — the overscan row above
     /// the viewport — because a cell index there is not part of the grid and
     /// would swap the cell at the end of the last row instead.
-    pub fn inverted_cell(&self, columns: u32) -> Option<u32> {
+    pub fn inverted_cell(&self, columns: u32, overscan_above: u32) -> Option<u32> {
         if self.shape != CursorShape::Block || self.row < 0 || self.column >= columns {
             return None;
         }
-        Some(self.row as u32 * columns + self.column)
+        let row = self.row as u32 + overscan_above;
+        Some(row * columns + self.column)
     }
 }
 
@@ -128,7 +146,7 @@ mod tests {
         let hollow = cursor(CursorShape::HollowBlock);
 
         assert!(hollow.hollow);
-        assert_eq!(hollow.edge, THICKNESS);
+        assert_eq!(hollow.edge, [THICKNESS, THICKNESS]);
         assert_eq!(hollow.rect, cursor(CursorShape::Block).rect);
     }
 
@@ -136,18 +154,24 @@ mod tests {
     fn only_a_block_cursor_swaps_the_cells_colours() {
         // A bar or an underline over the text leaves the text's colours alone; a
         // block cursor is the cell, so the cell is drawn inverted.
-        assert_eq!(cursor(CursorShape::Block).inverted_cell(80), Some(2 * 80 + 3));
-        assert_eq!(cursor(CursorShape::Bar).inverted_cell(80), None);
-        assert_eq!(cursor(CursorShape::Underline).inverted_cell(80), None);
-        assert_eq!(cursor(CursorShape::HollowBlock).inverted_cell(80), None);
+        assert_eq!(cursor(CursorShape::Block).inverted_cell(80, 0), Some(2 * 80 + 3));
+        assert_eq!(cursor(CursorShape::Bar).inverted_cell(80, 0), None);
+        assert_eq!(cursor(CursorShape::Underline).inverted_cell(80, 0), None);
+        assert_eq!(cursor(CursorShape::HollowBlock).inverted_cell(80, 0), None);
+    }
+
+    #[test]
+    fn a_block_cursor_is_indexed_with_the_captured_overscan_rows() {
+        let block = Cursor::new(3, 2, CursorShape::Block, [0.0; 4]);
+        assert_eq!(block.inverted_cell(80, 1), Some(3 * 80 + 3));
     }
 
     #[test]
     fn a_cursor_outside_the_grid_inverts_nothing() {
         // The overscan row above the viewport: its cell index belongs to no row
         // the user can see.
-        assert_eq!(Cursor::new(3, -1, CursorShape::Block, [0.0; 4]).inverted_cell(80), None);
+        assert_eq!(Cursor::new(3, -1, CursorShape::Block, [0.0; 4]).inverted_cell(80, 0), None);
         // A column past the last one is a cursor that has not been reflowed yet.
-        assert_eq!(Cursor::new(80, 0, CursorShape::Block, [0.0; 4]).inverted_cell(80), None);
+        assert_eq!(Cursor::new(80, 0, CursorShape::Block, [0.0; 4]).inverted_cell(80, 0), None);
     }
 }

@@ -77,9 +77,14 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
     private var height = 0
     private var cellWidth = 1f
     private var cellHeight = 1f
+    private var cellReady = false
 
     /** The size glyphs are rasterised at. Zero until the host measures one. */
     private var fontPx = 0f
+    private var appliedFontPx = 0f
+
+    /** Ligature setting kept here so a renderer created after it is told. */
+    private var ligatures: Boolean? = null
 
     private var background = 0
     private var transparent = false
@@ -96,6 +101,11 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
         // surface is not re-sent when only the session behind it changes.
         release()
         this.session = session
+        // A new session starts with no grid shape reported: the previous
+        // session's columns do not describe it.
+        columns = 0
+        rows = 0
+        scrollOffset = 0f
         create()
     }
 
@@ -169,14 +179,28 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
             }
 
             is RenderCommand.Cell -> {
-                cellWidth = command.width.coerceAtLeast(1f)
-                cellHeight = command.height.coerceAtLeast(1f)
+                val width = command.width.coerceAtLeast(1f)
+                val height = command.height.coerceAtLeast(1f)
+                val cellChanged = !cellReady ||
+                    kotlin.math.abs(width - cellWidth) > 0.001f ||
+                    kotlin.math.abs(height - cellHeight) > 0.001f
+                cellWidth = width
+                cellHeight = height
+                cellReady = true
+                val current = handle
+                if (current != 0L && cellChanged) {
+                    RendererBindings.setCell(current, cellWidth, cellHeight)
+                }
                 if (command.fontPx > 0f) {
                     fontPx = command.fontPx
-                    val current = handle
-                    if (current != 0L) RendererBindings.setFont(current, fontPx)
+                    if (current != 0L && kotlin.math.abs(fontPx - appliedFontPx) > 0.001f) {
+                        appliedFontPx = fontPx
+                        RendererBindings.setFont(current, fontPx)
+                    }
                 }
-                reportGrid()
+                // A live pinch changes the cell but not the grid: moving the
+                // grid/PTY on every gesture step is the reflow stutter.
+                if (command.reflow) reportGrid()
                 draw()
             }
 
@@ -193,6 +217,7 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
             }
 
             is RenderCommand.Ligatures -> {
+                ligatures = command.enabled
                 val current = handle
                 if (current != 0L) RendererBindings.setLigatures(current, command.enabled)
                 draw()
@@ -255,7 +280,7 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
      * right.
      */
     private fun reportGrid() {
-        if (width <= 0 || height <= 0) return
+        if (!cellReady || width <= 0 || height <= 0) return
         val nextColumns = (width / cellWidth).toInt().coerceAtLeast(1)
         val nextRows = (height / cellHeight).toInt().coerceAtLeast(1)
         if (nextColumns == columns && nextRows == rows) return
@@ -288,7 +313,13 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
         }
         handle = created
         failure = null
-        if (fontPx > 0f) RendererBindings.setFont(created, fontPx)
+        appliedFontPx = 0f
+        if (cellReady) RendererBindings.setCell(created, cellWidth, cellHeight)
+        if (fontPx > 0f) {
+            appliedFontPx = fontPx
+            RendererBindings.setFont(created, fontPx)
+        }
+        ligatures?.let { RendererBindings.setLigatures(created, it) }
         if (bellColour != 0) RendererBindings.setBellColour(created, bellColour)
         applyPalette()
         reportGrid()
@@ -324,6 +355,9 @@ class RenderLoop(context: Context) : TerminalRenderLoop {
     }
 
     private fun draw() {
+        // Before the cell is measured there is no valid geometry to draw: a
+        // default 1px cell would stretch the first frame across the surface.
+        if (!cellReady) return
         val current = handle
         if (current == 0L) return
         RendererBindings.draw(current)

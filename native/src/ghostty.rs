@@ -403,6 +403,7 @@ pub const GHOSTTY_KEY_ENTER: GhosttyKey = GhosttyKey_GHOSTTY_KEY_ENTER;
 pub const GHOSTTY_KEY_BACKSPACE: GhosttyKey = GhosttyKey_GHOSTTY_KEY_BACKSPACE;
 pub const GHOSTTY_KEY_ESCAPE: GhosttyKey = GhosttyKey_GHOSTTY_KEY_ESCAPE;
 pub const GHOSTTY_KEY_TAB: GhosttyKey = GhosttyKey_GHOSTTY_KEY_TAB;
+pub const GHOSTTY_KEY_SPACE: GhosttyKey = GhosttyKey_GHOSTTY_KEY_SPACE;
 pub const GHOSTTY_KEY_HOME: GhosttyKey = GhosttyKey_GHOSTTY_KEY_HOME;
 pub const GHOSTTY_KEY_END: GhosttyKey = GhosttyKey_GHOSTTY_KEY_END;
 pub const GHOSTTY_KEY_PAGE_UP: GhosttyKey = GhosttyKey_GHOSTTY_KEY_PAGE_UP;

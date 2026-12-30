@@ -57,6 +57,9 @@ extern "C" {
 struct RendererHandle {
     /// The render thread, which owns the context and the buffers.
     thread: RenderThread,
+    /// The latest surface/cell/scroll options, kept so a resize or attach does
+    /// not reset the fields it did not mean to change.
+    options: Mutex<Options>,
     /// What the app last asked for, as one value.
     ///
     /// Kept here and not on the render thread because it is the app's, not the
@@ -147,6 +150,14 @@ impl Target for SurfaceTarget {
         self.gl()?.resize(options)
     }
 
+    fn cell(&mut self, cell: CellMetrics) -> Result<(), Self::Error> {
+        self.size.cell = cell;
+        if self.lost {
+            return Ok(());
+        }
+        self.gl()?.cell(cell)
+    }
+
     fn rebuild(&mut self, size_px: f32) -> Result<(), Self::Error> {
         // The size is remembered even while there is no renderer: a font that
         // arrived before the surface is the first size the atlases are made at.
@@ -211,18 +222,19 @@ impl Target for SurfaceTarget {
         if window == 0 {
             return Ok(());
         }
-        self.size = Options { scroll_offset_px: 0.0, ..options };
+        self.size = options;
         self.lost = false;
         let previous = self.window;
+        let had_producer = self.producer.is_some();
         self.window = window;
         let size = self.size;
         let producer = self.gl()?;
-        // The new window is attached before the old one is released: EGL's own
-        // surface still names the old window until the attach destroys it, and
-        // releasing an `ANativeWindow` under a live EGL surface is a driver
-        // crash rather than an error.
-        unsafe { producer.attach(window as *mut c_void)? };
-        producer.resize(size)?;
+        if had_producer {
+            // A fresh producer was already attached by `gl`; only an existing
+            // context needs to move to the new window.
+            unsafe { producer.attach(window as *mut c_void)? };
+            producer.resize(size)?;
+        }
         if previous != 0 && previous != window {
             unsafe { ANativeWindow_release(previous as *mut c_void) };
         }
@@ -384,7 +396,11 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativ
                 log::info!(
                     "drosh-native: renderer up for a {width}x{height} surface at {scale}"
                 );
-                let handle = RendererHandle { thread, state: Mutex::new(State::default()) };
+                let handle = RendererHandle {
+                    thread,
+                    options: Mutex::new(size),
+                    state: Mutex::new(State::default()),
+                };
                 let id = next_id();
                 let mut registry = registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 registry.insert(id, Arc::new(Mutex::new(Some(handle))));
@@ -414,14 +430,34 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativ
         if width <= 0 || height <= 0 || scale <= 0.0 {
             return;
         }
-        let options = Options {
-            width: width as u32,
-            height: height as u32,
-            scale,
-            cell: CellMetrics::default(),
-            scroll_offset_px: 0.0,
-        };
-        let _ = with(handle, |renderer| renderer.thread.post(Message::Resize(options)));
+        let _ = with(handle, |renderer| {
+            let mut options = renderer.options.lock().unwrap_or_else(|p| p.into_inner());
+            options.width = width as u32;
+            options.height = height as u32;
+            options.scale = scale;
+            renderer.thread.post(Message::Resize(*options));
+        });
+    });
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativeSetCell(
+    _env: JNIEnv,
+    _class: jclass,
+    handle: jlong,
+    width: jfloat,
+    height: jfloat,
+) {
+    let _ = catch_unwind(|| {
+        if width <= 0.0 || height <= 0.0 {
+            return;
+        }
+        let cell = CellMetrics { width, height };
+        let _ = with(handle, |renderer| {
+            let mut options = renderer.options.lock().unwrap_or_else(|p| p.into_inner());
+            options.cell = cell;
+            renderer.thread.post(Message::Cell(cell));
+        });
     });
 }
 
@@ -556,6 +592,9 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativ
             return;
         }
         let _ = with(handle, |renderer| {
+            if let Ok(mut options) = renderer.options.lock() {
+                options.scroll_offset_px = offset_px;
+            }
             renderer.thread.post(Message::ScrollOffset(offset_px))
         });
     });
@@ -598,17 +637,14 @@ pub extern "system" fn Java_dev_drosh_terminal_engine_ffi_RendererBindings_nativ
             log::error!("drosh-native: the surface has no native window");
             return;
         }
-        let options = Options {
-            width: width as u32,
-            height: height as u32,
-            scale,
-            cell: CellMetrics::default(),
-            scroll_offset_px: 0.0,
-        };
         let queued = with(handle, |renderer| {
+            let mut options = renderer.options.lock().unwrap_or_else(|p| p.into_inner());
+            options.width = width as u32;
+            options.height = height as u32;
+            options.scale = scale;
             renderer
                 .thread
-                .post(Message::Attach { window: window as usize, options })
+                .post(Message::Attach { window: window as usize, options: *options })
         });
         if queued != Some(true) {
             unsafe { ANativeWindow_release(window) };

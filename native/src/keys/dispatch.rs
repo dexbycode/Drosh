@@ -111,19 +111,57 @@ pub fn press_into(
 /// with the armed modifiers, consuming them, otherwise. `None` when the text
 /// does not fit: a partial write is refused, not truncated.
 pub fn write_text_into(session: &mut Session, text: &str, out: &mut [u8]) -> Option<usize> {
-    if session.sticky().mask() == 0 {
-        return raw_text_into(text, out);
+    let mut armed = if session.sticky().mask() == 0 {
+        None
+    } else {
+        Some(session.sticky_mut().consume_active())
+    };
+    let mut used = 0usize;
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        // CRLF is one carriage return, and a bare LF is a carriage return too.
+        let ch = if ch == '\r' {
+            if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            '\r'
+        } else if ch == '\n' {
+            '\r'
+        } else {
+            ch
+        };
+        let mut utf8 = [0u8; 4];
+        let piece: &str = ch.encode_utf8(&mut utf8);
+        let rest = out.get_mut(used..)?;
+        if let Some(mods) = armed.take() {
+            // A sticky modifier applies to the next key, not to the whole
+            // committed string. Encode one character with it, then continue
+            // with the unmodified text.
+            if rest.len() < KEY_SEQUENCE_MAX {
+                return None;
+            }
+            let count = session.encode_key_into(
+                ghostty::GHOSTTY_KEY_UNIDENTIFIED,
+                engine_mods(mods),
+                ghostty::GHOSTTY_KEY_ACTION_PRESS,
+                piece,
+                unshifted_of(piece),
+                rest,
+            );
+            if count == 0 {
+                return None;
+            }
+            used += count;
+        } else {
+            let bytes = piece.as_bytes();
+            if bytes.len() > rest.len() {
+                return None;
+            }
+            rest[..bytes.len()].copy_from_slice(bytes);
+            used += bytes.len();
+        }
     }
-    let mods = session.sticky_mut().consume_active();
-    let count = session.encode_key_into(
-        ghostty::GHOSTTY_KEY_UNIDENTIFIED,
-        engine_mods(mods),
-        ghostty::GHOSTTY_KEY_ACTION_PRESS,
-        text,
-        unshifted_of(text),
-        out,
-    );
-    Some(count)
+    Some(used)
 }
 
 /// UTF-8 with a newline typed as carriage return, the raw write's rule.
@@ -148,9 +186,10 @@ pub fn key_for(android: i32) -> Option<ghostty::GhosttyKey> {
         20 => ghostty::GHOSTTY_KEY_ARROW_DOWN,
         21 => ghostty::GHOSTTY_KEY_ARROW_LEFT,
         22 => ghostty::GHOSTTY_KEY_ARROW_RIGHT,
-        23 | 66 => ghostty::GHOSTTY_KEY_ENTER,
+        23 | 66 | 160 => ghostty::GHOSTTY_KEY_ENTER,
         67 => ghostty::GHOSTTY_KEY_BACKSPACE,
-        4 | 111 => ghostty::GHOSTTY_KEY_ESCAPE,
+        111 => ghostty::GHOSTTY_KEY_ESCAPE,
+        62 => ghostty::GHOSTTY_KEY_SPACE,
         61 => ghostty::GHOSTTY_KEY_TAB,
         122 => ghostty::GHOSTTY_KEY_HOME,
         123 => ghostty::GHOSTTY_KEY_END,

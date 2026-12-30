@@ -44,6 +44,9 @@ pub const MAILBOX: usize = 64;
 pub enum Message {
     /// The surface has a new size, in pixels.
     Resize(Options),
+    /// The measured cell changed; the renderer must not re-derive it from the
+    /// surface and grid, which are a different question.
+    Cell(super::size::CellMetrics),
     /// The font changed: every sprite has to be built again, at the new size
     /// in pixels.
     ///
@@ -101,6 +104,7 @@ impl Message {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Resize(_) => "resize",
+            Self::Cell(_) => "cell",
             Self::Rebuild(_) => "rebuild",
             Self::Ligatures(_) => "ligatures",
             Self::State(_) => "state",

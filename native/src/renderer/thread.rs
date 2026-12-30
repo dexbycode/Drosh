@@ -56,6 +56,12 @@ pub trait Target: Send + 'static {
     /// The surface has a new size.
     fn resize(&mut self, options: Options) -> Result<(), Self::Error>;
 
+    /// The measured font cell changed.
+    fn cell(&mut self, cell: super::size::CellMetrics) -> Result<(), Self::Error> {
+        let _ = cell;
+        Ok(())
+    }
+
     /// The font changed to `size_px`: every sprite has to be built again.
     fn rebuild(&mut self, size_px: f32) -> Result<(), Self::Error>;
 
@@ -229,6 +235,7 @@ fn run<T: Target>(mut target: T, shared: Arc<Shared>, health: Health) {
                 }
                 Message::Draw => draw(&mut target, &health),
                 Message::Resize(options) => report(&health, target.resize(options), "resize"),
+                Message::Cell(cell) => report(&health, target.cell(cell), "cell"),
                 Message::Rebuild(size_px) => report(&health, target.rebuild(size_px), "rebuild"),
                 Message::Ligatures(enabled) => report(&health, target.ligatures(enabled), "ligatures"),
                 Message::State(state) => report(&health, target.set_state(state), "set state"),

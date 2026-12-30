@@ -88,8 +88,9 @@ class TerminalKeyRow(
     override fun writeText(text: String) {
         val handle = coordinator.focusedKeyRowHandle()
         if (handle == 0L) return
-        // Four bytes per UTF-16 unit is the widest a character can encode to.
-        val out = ByteArray(text.length * 4 + 1)
+        // Kitty sequences for modified keys are much longer than four bytes
+        // per character; leave room for the longest encoded sequence.
+        val out = ByteArray(maxOf(MAX_KEY_BYTES, text.toByteArray(Charsets.UTF_8).size + text.length * 16 + 16))
         val written = KeyRowBindings.text(handle, text, out)
         if (written > 0) coordinator.writeToFocused(out.copyOf(written))
         KeyRowStateTracker.refresh()

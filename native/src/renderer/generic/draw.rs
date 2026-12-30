@@ -121,7 +121,7 @@ fn cursor_inverted_range(
     source: &impl GridSource,
     columns: u32,
 ) -> Option<(u32, u32)> {
-    let cell = cursor?.inverted_cell(columns)?;
+    let cell = cursor?.inverted_cell(columns, source.overscan_above())?;
     let column = cell % columns.max(1);
     let mut head = cell;
     if source.cell_width(cell) == 0 && column > 0 {

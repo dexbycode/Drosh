@@ -251,8 +251,11 @@ internal class TerminalMouse(private val host: Host) {
             y = y,
             width = host.gridWidth.coerceAtLeast(1),
             height = host.gridHeight.coerceAtLeast(1),
-            cellWidth = host.cellWidth.toInt().coerceAtLeast(1),
-            cellHeight = host.cellHeight.toInt().coerceAtLeast(1),
+            // Truncating shifted coordinates right and down by the fractional
+            // part of every cell. The engine's geometry API is integral, so
+            // round to the nearest pixel instead.
+            cellWidth = kotlin.math.round(host.cellWidth).toInt().coerceAtLeast(1),
+            cellHeight = kotlin.math.round(host.cellHeight).toInt().coerceAtLeast(1),
             buttonPressed = buttonPressed,
         )
         InputStats.mouse(action, written, System.nanoTime() - started)

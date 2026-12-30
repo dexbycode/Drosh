@@ -72,6 +72,8 @@ pub struct Producer {
     blink_base: Instant,
     /// When the bell rang, while its flash is still running.
     bell: Option<Instant>,
+    /// Overscan rows above the viewport in the last frame.
+    overscan_above: u32,
 }
 
 impl Producer {
@@ -91,6 +93,7 @@ impl Producer {
             blink_on: true,
             blink_base: Instant::now(),
             bell: None,
+            overscan_above: 0,
         }
     }
 
@@ -100,9 +103,23 @@ impl Producer {
         self.renderer.backend_mut().resize(options)
     }
 
+    /// The measured cell changed. Placement follows the measurement, never the
+    /// surface divided by the engine's grid: those disagree while a resize is
+    /// in flight and stretching the picture to reconcile them is the bug.
+    pub fn cell(&mut self, cell: CellMetrics) -> Result<(), GlError> {
+        if cell.width <= 0.0 || cell.height <= 0.0 || cell == self.options.cell {
+            return Ok(());
+        }
+        self.options.cell = cell;
+        self.glyphs.set_cell(cell);
+        self.renderer.backend_mut().resize(self.options)?;
+        self.renderer.rebuild();
+        Ok(())
+    }
+
     /// Glyphs are rasterised at `size_px` from now on.
     pub fn font(&mut self, size_px: f32) {
-        if size_px <= 0.0 {
+        if size_px <= 0.0 || (size_px - self.glyphs.size_px()).abs() < 0.01 {
             return;
         }
         self.glyphs.set_size(size_px);
@@ -200,12 +217,24 @@ impl Producer {
             changed = true;
         }
 
+        let mut content_changed = false;
         if self.blinking && self.cursor.is_some() {
             let half = now.duration_since(self.blink_base).as_millis() / BLINK_HALF_MS;
             let on = half % 2 == 0;
             if on != self.blink_on {
                 self.blink_on = on;
                 changed = true;
+                if let Some(cursor) = self.cursor {
+                    if cursor.shape == CursorShape::Block {
+                        // A block inverts its cell's colours, so flipping it
+                        // changes the glyph's ink too, not just the background.
+                        let row = cursor.row + self.overscan_above as i32;
+                        if row >= 0 {
+                            self.renderer.mark(row as u32);
+                            content_changed = true;
+                        }
+                    }
+                }
             }
             self.show_cursor();
         }
@@ -213,7 +242,9 @@ impl Producer {
         if !changed {
             return Ok(None);
         }
-        self.renderer.redraw();
+        if !content_changed {
+            self.renderer.redraw();
+        }
         let result = self.draw()?;
         self.present()?;
         Ok(Some(result))
@@ -278,31 +309,27 @@ impl Producer {
         let Some(grid) = WireGrid::parse(bytes) else {
             return Ok(DrawResult::default());
         };
+        self.overscan_above = grid.overscan_above();
         let columns = grid.columns();
         let rows = grid.viewport_rows();
         if columns == 0 || rows == 0 || options.width == 0 || options.height == 0 {
             return Ok(DrawResult::default());
         }
 
-        // The grid's shape is the engine's, so the cell is the surface divided
-        // by it. A cell measured from the font would be a second answer to a
-        // question the engine already answered.
-        let cell = CellMetrics {
-            width: options.width as f32 / columns as f32,
-            height: options.height as f32 / rows as f32,
-        };
-        if cell != self.options.cell {
-            self.options.cell = cell;
-            self.renderer.backend_mut().resize(self.options)?;
-            // Every sprite is placed from the cell, so a new cell moves all of
-            // them, not only the ones whose cells changed.
-            self.renderer.rebuild();
-        }
+        // The host measured the cell. The renderer uses that measurement
+        // unchanged; if the engine's grid still has the old shape, the extra
+        // cells are clipped by the projection rather than stretched to fit.
+        let cell = options.cell;
         self.glyphs.set_cell(cell);
 
         // The pictures a program drew: where they are and, when new, their
         // pixels. A frame whose pictures changed is a frame to draw again.
-        if self.renderer.images_mut().update_clipped(images, cell, Some((options.width, options.height))) {
+        if self.renderer.images_mut().update_clipped(
+            images,
+            cell,
+            Some((options.width, options.height)),
+            options.scroll_offset_px,
+        ) {
             self.renderer.redraw();
         }
 
@@ -316,7 +343,10 @@ impl Producer {
         self.mark_cursor(&grid);
 
         if let Some(cursor) = grid.cursor() {
-            self.set_cursor(Some(cursor_of(cursor)), cursor.blinking);
+            self.set_cursor(
+                Some(cursor_of(cursor, options.cell.width, options.cell.height)),
+                cursor.blinking,
+            );
         } else {
             self.set_cursor(None, false);
         }
@@ -361,7 +391,9 @@ impl Producer {
         // The engine's cursor, not the one the last frame drew: in the dark
         // half of a blink the drawn cursor is `None`, and comparing against it
         // would mark the row twice a second for a cursor that never moved.
-        let cursor = grid.cursor().map(cursor_of);
+        let cursor = grid
+            .cursor()
+            .map(|cursor| cursor_of(cursor, self.options.cell.width, self.options.cell.height));
         if cursor == self.cursor {
             return;
         }
@@ -385,14 +417,21 @@ impl Producer {
 /// The engine's numbers are Ghostty's own: 0 is a bar, 1 a block, 2 an
 /// underline and 3 a hollow block. They were read as if they started at one,
 /// which drew an underline as a bar and a hollow block as an underline.
-fn cursor_of(cursor: WireCursor) -> Cursor {
+fn cursor_of(cursor: WireCursor, cell_width: f32, cell_height: f32) -> Cursor {
     let shape = match cursor.style {
         0 => CursorShape::Bar,
         2 => CursorShape::Underline,
         3 => CursorShape::HollowBlock,
         _ => CursorShape::Block,
     };
-    Cursor::new(cursor.column, cursor.row, shape, colour(cursor.colour))
+    Cursor::new_in_cell(
+        cursor.column,
+        cursor.row,
+        shape,
+        colour(cursor.colour),
+        cell_width,
+        cell_height,
+    )
 }
 
 /// A packed `R, G, B, A` colour as the shaders take it.

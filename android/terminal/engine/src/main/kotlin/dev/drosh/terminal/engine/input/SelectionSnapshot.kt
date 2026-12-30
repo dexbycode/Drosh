@@ -124,12 +124,18 @@ internal class SelectionSnapshot(
         if (!hasVisibleCells) return null
         val width = cellWidth.coerceAtLeast(1f)
         val height = cellHeight.coerceAtLeast(1f)
-        val top = firstRow * height + scrollOffsetPx
+        // Wrapped selections can arrive with the last cell before the first.
+        // Normalise both axes so callers never receive an inverted Rect.
+        val left = (minOf(firstColumn, lastColumn) * width).toInt()
+        val right = ((maxOf(firstColumn, lastColumn) + 1) * width).toInt()
+        val first = minOf(firstRow, lastRow)
+        val last = maxOf(firstRow, lastRow)
+        val boxTop = first * height + scrollOffsetPx
         return SelectionBox(
-            left = (firstColumn * width).toInt(),
-            top = top.toInt(),
-            right = ((lastColumn + 1) * width).toInt(),
-            bottom = (top + (lastRow - firstRow + 1) * height).toInt(),
+            left = left,
+            top = boxTop.toInt(),
+            right = right,
+            bottom = (boxTop + (last - first + 1) * height).toInt(),
         )
     }
 

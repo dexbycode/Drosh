@@ -25,7 +25,7 @@
 use std::collections::HashMap;
 
 use super::backend::AtlasUpload;
-use super::cells::{SpriteWriter, SPRITE_BYTES};
+use super::cells::{GridSource as _, SpriteWriter, SPRITE_BYTES};
 use super::size::CellMetrics;
 use super::wire_grid::{WireCell, WireGrid};
 use crate::font::atlas::{ColorAtlas, GrayAtlas, Rect};
@@ -132,7 +132,7 @@ pub struct GlyphWriter {
     /// Keyed by the face generation and the row: a row shaped once is drawn
     /// from the plan for as long as the faces and the text stay the same, and a
     /// frame that scrolls only shapes the rows that came in.
-    plans: HashMap<(u64, u32), Vec<Planned>>,
+    plans: HashMap<(u64, u64, u32, u32), Vec<Planned>>,
     /// How many atlases this writer has made. Bumped on every reset, so the
     /// packer can tell that sprites it already wrote point at a rectangle the
     /// new atlas does not hold.
@@ -199,6 +199,11 @@ impl GlyphWriter {
     /// Which atlas the sprites point into. See [`SpriteWriter::generation`].
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// The size glyphs are rasterised at.
+    pub fn size_px(&self) -> f32 {
+        self.size_px
     }
 
     /// The atlas as the text pass takes it.
@@ -307,23 +312,47 @@ impl GlyphWriter {
     /// Only a small correction is applied: a ratio far from one is a cell
     /// measured with something else, and shrinking the text to it would trade
     /// one wrong picture for another.
-    fn draw_size(&self, face: FaceId, glyph_id: u32) -> f32 {
-        if self.cell.width <= 0.0 || self.size_px <= 0.0 {
-            return self.size_px;
+    fn draw_size(&self, _face: FaceId, _glyph_id: u32) -> f32 {
+        // Glyphs are rasterised at the font's size. Scaling each glyph by
+        // cell.width / advance shrank two-cell CJK, emoji and ligature glyphs
+        // to half size and gave fallback glyphs arbitrary sizes. Placement in
+        // the cell is the sprite's job, not the rasteriser's.
+        self.size_px
+    }
+
+    /// A stable fingerprint of a row's cells, including grapheme clusters.
+    ///
+    /// Plans used to be keyed only by row number, so scrolling or editing a
+    /// row reused the previous row's ligature plan. The fingerprint is part of
+    /// the key, so a content change shapes the row again.
+    fn row_key(&self, grid: &WireGrid<'_>, row: u32) -> u64 {
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        let columns = grid.columns();
+        let base = row * columns;
+        for column in 0..columns {
+            let Some(cell) = grid.cell(base + column) else { break };
+            for value in [
+                cell.codepoint,
+                cell.attributes,
+                u32::from(cell.width),
+                u32::from(cell.flags),
+                u32::from(cell.grapheme_at),
+            ] {
+                hash ^= u64::from(value);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
         }
-        let Some(advance) = crate::font::advance_in(face, glyph_id, self.size_px) else {
-            return self.size_px;
-        };
-        let ratio = self.cell.width / advance;
-        if !(0.5..=1.5).contains(&ratio) {
-            return self.size_px;
-        }
-        self.size_px * ratio
+        hash
     }
 
     /// What the shaping of [row] said about [column].
     fn planned(&mut self, grid: &WireGrid<'_>, row: u32, column: u32) -> Planned {
-        let key = (crate::font::generation(), row);
+        let key = (
+            crate::font::generation(),
+            self.row_key(grid, row),
+            u32::from(crate::font::ligatures()),
+            row,
+        );
         if !self.plans.contains_key(&key) {
             if self.plans.len() > MAX_PLAN_ROWS {
                 self.plans.clear();
@@ -490,6 +519,100 @@ impl GlyphWriter {
         self.draw(out, cell, face, glyph_id, span, column, grid_row)
     }
 
+    /// Write every sprite for a cell, drawing every glyph of a combining
+    /// cluster instead of dropping everything after the first.
+    fn write_cell_all(
+        &mut self,
+        grid: &WireGrid<'_>,
+        out: &mut Vec<u8>,
+        index: u32,
+        column: u32,
+        grid_row: i32,
+        inverted: bool,
+    ) -> u32 {
+        let Some(mut cell) = grid.cell(index) else { return 0 };
+        if inverted {
+            std::mem::swap(&mut cell.foreground, &mut cell.background);
+        }
+        if !cell.has_glyph() {
+            return 0;
+        }
+        let Some(character) = char::from_u32(cell.codepoint) else { return 0 };
+        if character.is_control() {
+            return 0;
+        }
+        let row = index / grid.columns().max(1);
+        if !matches!(self.planned(grid, row, column), Planned::Cell) {
+            let mut one = [0u8; SPRITE_BYTES];
+            let covered = self.write_cell(grid, &mut one, index, column, grid_row, inverted);
+            if covered > 0 {
+                out.extend_from_slice(&one);
+            }
+            return covered;
+        }
+        let Some(face) = crate::font::face_for(character) else { return 0 };
+        let span = if cell.width >= 2 { 2u16 } else { 1u16 };
+        if cell.grapheme_at != 0 {
+            let cluster: String = grid
+                .grapheme(cell.grapheme_at)
+                .into_iter()
+                .filter_map(char::from_u32)
+                .collect();
+            if !cluster.is_empty() {
+                let shaped = crate::font::shape_in(face, &cluster, self.size_px);
+                if !shaped.is_empty() {
+                    let mut wrote = false;
+                    for glyph in &shaped {
+                        let Some(slot) = self.slot(face, glyph.glyph_id) else { continue };
+                        self.push_record(out, cell, face, slot, span, column, grid_row, glyph.offset);
+                        wrote = true;
+                    }
+                    if wrote {
+                        return u32::from(span);
+                    }
+                }
+            }
+        }
+        let Some(glyph_id) = crate::font::glyph_in(face, character) else { return 0 };
+        let Some(slot) = self.slot(face, glyph_id) else { return 0 };
+        self.push_record(out, cell, face, slot, span, column, grid_row, 0.0);
+        u32::from(span)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_record(
+        &self,
+        out: &mut Vec<u8>,
+        cell: WireCell,
+        face: FaceId,
+        slot: Slot,
+        span: u16,
+        column: u32,
+        grid_row: i32,
+        x_shift: f32,
+    ) {
+        let baseline = self.baseline(face);
+        let left = f32::from(slot.left) + x_shift;
+        let top = baseline + f32::from(slot.top);
+        let mut flags = if cell.attributes & super::wire::ATTR_BLINK != 0 { FLAG_BLINK } else { 0 };
+        if slot.colour { flags |= FLAG_COLOUR; }
+        if cell.attributes & super::wire::ATTR_BOLD != 0 { flags |= FLAG_BOLD; }
+        if cell.attributes & super::wire::ATTR_ITALIC != 0 { flags |= FLAG_ITALIC; }
+        let mut record = [0u8; SPRITE_BYTES];
+        put_u16(&mut record, 0, slot.rect.x as u16);
+        put_u16(&mut record, 2, slot.rect.y as u16);
+        put_u16(&mut record, 4, slot.width);
+        put_u16(&mut record, 6, slot.height);
+        put_i16(&mut record, 8, round_i16(left));
+        put_i16(&mut record, 10, round_i16(top));
+        put_u16(&mut record, 12, column as u16);
+        put_i16(&mut record, 14, grid_row.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
+        record[16..20].copy_from_slice(&cell.foreground.to_le_bytes());
+        put_u16(&mut record, 20, flags);
+        put_u16(&mut record, 22, span);
+        out.extend_from_slice(&record);
+    }
+
     /// Write one glyph's sprite and say how many cells it covers.
     fn draw(
         &mut self,
@@ -570,12 +693,19 @@ impl SpriteWriter for Glyphs<'_, '_, '_> {
         self.writer.write_cell(self.grid, out, index, column, grid_row, inverted)
     }
 
+    fn write_all(&mut self, out: &mut Vec<u8>, index: u32, column: u32, grid_row: i32) -> u32 {
+        let inverted = matches!(self.inverted, Some((start, len)) if index >= start && index < start + len);
+        self.writer.write_cell_all(self.grid, out, index, column, grid_row, inverted)
+    }
+
     fn set_cursor(
         &mut self,
         cursor: Option<crate::renderer::generic::cursor::Cursor>,
         columns: u32,
     ) {
-        let Some(cell) = cursor.and_then(|cursor| cursor.inverted_cell(columns)) else {
+        let Some(cell) = cursor.and_then(|cursor| {
+            cursor.inverted_cell(columns, self.grid.overscan_above())
+        }) else {
             self.inverted = None;
             return;
         };
@@ -717,20 +847,13 @@ mod tests {
     }
 
     #[test]
-    fn a_glyph_is_rasterised_at_the_cell_width() {
+    fn a_glyph_is_rasterised_at_the_font_size_not_the_cell_width() {
         let _fonts = crate::font::test_lock();
         install_font();
         let id = crate::font::glyph_id('M').unwrap();
-        // The cell is 10px wide, and the font at 20px advances about 12: the
-        // mask has to be rasterised smaller so the pen moves one cell per glyph
-        // and a full line stays inside the screen.
         let writer = GlyphWriter::new(CellMetrics { width: 10.0, height: 24.0 }, 20.0);
 
-        let size = writer.draw_size(crate::font::PRIMARY, id);
-        let advance = crate::font::advance_in(crate::font::PRIMARY, id, size).unwrap();
-
-        assert!(size < 20.0, "the mask is made smaller than the requested size");
-        assert!((advance - 10.0).abs() < 0.2, "the advance {advance} is not the cell's 10");
+        assert_eq!(writer.draw_size(crate::font::PRIMARY, id), 20.0);
     }
 
     #[test]
@@ -780,6 +903,19 @@ mod tests {
             (second.rect.x, second.rect.y),
             "each face got its own rectangle"
         );
+    }
+
+    #[test]
+    fn a_row_plan_key_changes_when_the_row_content_changes() {
+        let _fonts = crate::font::test_lock();
+        install_font();
+        let writer = GlyphWriter::new(cell(), 20.0);
+        let first = row(&[u32::from('a'), u32::from('b')]);
+        let second = row(&[u32::from('c'), u32::from('b')]);
+        let first = WireGrid::parse(&first).unwrap();
+        let second = WireGrid::parse(&second).unwrap();
+
+        assert_ne!(writer.row_key(&first, 0), writer.row_key(&second, 0));
     }
 
     #[test]
